@@ -66,12 +66,20 @@ export function mountSharedDocumentViewer({api,getProjectId}={}){
       if(typeof proc.processId!=='string')continue;
       const running=proc.state==='running';
       const succeeded=proc.state==='exited'&&proc.exitCode===0;
+      const timedOut=proc.state==='timed_out';
+      const failed=proc.state==='failed'||(proc.state==='exited'&&
+        Number.isInteger(proc.exitCode)&&proc.exitCode!==0);
+      const title=running?'Processo supervisionado em execução'
+        :succeeded?'Processo concluído · saída 0'
+        :timedOut?'Processo interrompido · tempo limite'
+        :failed?'Processo supervisionado falhou'
+        :'Processo · '+(proc.state||'estado não verificado');
+      const reason=typeof proc.reason==='string'&&proc.reason.length>0
+        ?' · motivo: '+proc.reason.slice(0,96):'';
       entries.push({stamp:proc.endedAt||proc.startedAt||proc.updatedAt,
-        key:'proc:'+proc.processId,
-        title:running?'Processo supervisionado em execução':
-          succeeded?'Processo concluído · saída 0':'Processo · '+(proc.state||'estado não verificado'),
+        key:'proc:'+proc.processId,title,
         detail:(proc.repository||'Repositório não identificado')+' · '+proc.processId.slice(-12)+
-          (Number.isInteger(proc.exitCode)?' · saída '+proc.exitCode:''),
+          (Number.isInteger(proc.exitCode)?' · saída '+proc.exitCode:'')+reason,
         excerpt:'',kind:running?'running':succeeded?'saved':'attention'});
     }
     entries.sort((a,b)=>Date.parse(b.stamp||'')-Date.parse(a.stamp||'')||b.key.localeCompare(a.key));
@@ -170,11 +178,29 @@ export function mountSharedDocumentViewer({api,getProjectId}={}){
       adminReadAt=now();
     }
     renderTimeline(eventResults,docs);
+    const knownProcesses=Array.isArray(admin?.recentRepositoryProcesses)
+      ?admin.recentRepositoryProcesses:[];
+    const runningCount=knownProcesses.filter(proc=>proc.state==='running').length;
+    const unsavedCount=docs.filter(doc=>doc.dirty).length;
+    const latestProcess=knownProcesses[0];
+    const lastFailed=latestProcess?.state==='timed_out'||latestProcess?.state==='failed'||
+      (latestProcess?.state==='exited'&&Number.isInteger(latestProcess.exitCode)&&
+        latestProcess.exitCode!==0);
     activityStatus.textContent=eventResults.some(item=>item.status==='rejected')
       ?'Histórico parcial · verifique a conexão'
-      :docs.some(d=>d.dirty)
-        ?'Rascunhos não salvos: '+docs.filter(d=>d.dirty).length
-        :'Eventos persistidos · aguardando nova operação';
+      :runningCount>0
+        ?runningCount+' processo(s) MCP em execução'+
+          (unsavedCount>0?' · '+unsavedCount+' rascunho(s) não salvos':'')
+        :lastFailed
+          ?(latestProcess.state==='timed_out'
+            ?'Último processo: tempo limite excedido'
+            :'Último processo: falha confirmada')+
+              (unsavedCount>0?' · '+unsavedCount+' rascunho(s) não salvos':'')
+          :unsavedCount>0
+            ?'Rascunhos não salvos: '+unsavedCount
+            :latestProcess?.state==='exited'&&latestProcess.exitCode===0
+              ?'Último processo: concluído · saída 0'
+              :'Eventos persistidos · aguardando nova operação';
     for(const doc of docs)seen.set(key(doc),doc.revision);
     initialized=true;
     if(isNewActivity&&follow.checked){
