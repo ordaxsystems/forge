@@ -15,6 +15,8 @@ for(const id of ['productNameHeader','productNameSettings']) {
 }
 const brandEyebrow=document.getElementById('productBrandEyebrow');
 if(brandEyebrow)brandEyebrow.textContent=PRODUCT_NAME.toUpperCase();
+const footerBrand=document.getElementById('productBrandFooter');
+if(footerBrand)footerBrand.textContent=PRODUCT_NAME+' - Interface de acompanhamento';
 const exitLabel=document.getElementById('backgroundExitApp');
 if(exitLabel)exitLabel.textContent='Sair completamente do '+PRODUCT_SHORT_NAME;
 let currentTaskId = null;

@@ -109,7 +109,14 @@ function sanitizeResult(value) {
   return result;
 }
 
-export function createHostBrowserServer({productRoot,assetsRoot,invoke,readAsset,onShutdown=()=>{},clock=Date.now}) {
+export function createHostBrowserServer({productRoot,assetsRoot,invoke,readAsset,
+  onShutdown=()=>{},clock=Date.now,presentationName=null}) {
+  // Edition branding is presentation-only. The canonical manifest provides
+  // the label; neither OAuth, profile ownership nor MCP grants come from it.
+  if(presentationName!==null&&(typeof presentationName!=='string'||
+     presentationName.length<3||presentationName.length>70||
+     presentationName.trim()!==presentationName))
+    throw Error('forge_host_presentation_name_invalid');
   if(typeof invoke!=='function')throw new TypeError('host_browser_invoke_required');
   const root=path.resolve(productRoot);
   const sessions=new Map();
@@ -138,7 +145,17 @@ export function createHostBrowserServer({productRoot,assetsRoot,invoke,readAsset
       try {
         const file=path.resolve(root,relative);
         if(!file.startsWith(root+path.sep))return json(res,404,{error:'not_found'});
-        const body=await fs.readFile(file);
+        let body=await fs.readFile(file);
+        // Reuse the canonical product-brand source. The Host may override only
+        // its presentation label, without forking the shared Forge UI.
+        if(url.pathname==='/src/product-brand.mjs'&&presentationName!==null){
+          const current=body.toString('utf8');
+          const original="export const PRODUCT_NAME = 'OrdaX Forge';";
+          if(!current.includes(original))
+            throw Error('forge_host_product_brand_contract_changed');
+          body=Buffer.from(current.replace(original,
+            'export const PRODUCT_NAME = '+JSON.stringify(presentationName)+';'),'utf8');
+        }
         res.writeHead(200,{'Content-Type':STATIC_FILES.get(url.pathname)[1],'Content-Length':body.length,'Cache-Control':'no-store',
           'X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','X-Frame-Options':'DENY',
           'Content-Security-Policy':"default-src 'none'; script-src 'self'; connect-src 'self'; img-src 'self' data:; font-src 'self'; style-src 'self' 'unsafe-inline'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"});

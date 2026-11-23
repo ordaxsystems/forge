@@ -294,6 +294,7 @@ export function createHostApplication({productRoot,dataRoot,environment=process.
   };
   const createServer=({onShutdown=()=>{}}={})=>{
     const server=createHostBrowserServer({productRoot:resolvedProductRoot,assetsRoot,invoke,
+      presentationName:selectedEdition?.label??null,
       readAsset:id=>store.getAsset(String(id)),
       onShutdown});
     hostServer=server;

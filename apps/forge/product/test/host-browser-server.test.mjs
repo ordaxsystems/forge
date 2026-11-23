@@ -230,3 +230,30 @@ test('host shutdown runs only for an authenticated same-origin browser session',
     assert.equal(shutdownCalls,1);
   } finally {await server.close();}
 });
+
+test('edition Host derives branding from manifest without a second UI or source module',async()=>{
+  const original=createHostBrowserServer({
+    productRoot,assetsRoot:path.join(productRoot,'data','assets'),invoke:async()=>null
+  });
+  const edition=createHostBrowserServer({
+    productRoot,assetsRoot:path.join(productRoot,'data','assets'),invoke:async()=>null,
+    presentationName:'Forge Achegue-se'
+  });
+  const a=await original.listen(),b=await edition.listen();
+  try{
+    const sourceA=await (await fetch(a.origin+'/src/product-brand.mjs')).text();
+    const responseB=await fetch(b.origin+'/src/product-brand.mjs');
+    const sourceB=await responseB.text();
+    assert.match(sourceA,/PRODUCT_NAME = 'OrdaX Forge'/);
+    assert.match(sourceB,/PRODUCT_NAME = "Forge Achegue-se"/);
+    assert.match(sourceB,/PRODUCT_SHORT_NAME = 'Forge'/);
+    assert.doesNotMatch(sourceB,/bearer|authorization|sessionId/i);
+    assert.match(responseB.headers.get('content-security-policy'),/default-src 'none'/);
+    assert.equal((await fetch(b.origin+'/ui.js')).status,200);
+    assert.equal((await fetch(b.origin+'/')).status,200);
+  }finally{await original.close();await edition.close();}
+  assert.throws(()=>createHostBrowserServer({
+    productRoot,assetsRoot:path.join(productRoot,'data','assets'),
+    invoke:async()=>null,presentationName:''
+  }),/forge_host_presentation_name_invalid/);
+});
