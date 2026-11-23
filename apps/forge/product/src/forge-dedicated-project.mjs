@@ -107,7 +107,7 @@ export function enforceDedicatedForgeProject(store,operation,input){
   return scope;
 }
 const REPOSITORY_READ_PORTS=new Set(['repository_inspect','repository_files_list',
-  'repository_file_read','repository_document_open','repository_git_status','repository_git_diff',
+  'repository_file_read','repository_document_open','repository_document_apply','repository_git_status','repository_git_diff',
   'repository_git_log','repository_git_branches']);
 const REPOSITORY_WRITE_PORTS=new Set(['repository_file_write','repository_document_save']);
 const REPOSITORY_PROCESS_PORTS=new Set(['repository_process_start',
