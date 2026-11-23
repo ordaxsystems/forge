@@ -12,7 +12,7 @@
     "packages/*"
   ],
   "scripts": {
-    "validate:editions": "node --test packages/edition-config/test/*.test.mjs apps/forge/product/test/forge-edition-runtime.test.mjs apps/forge/product/test/forge-edition-remote-owner.test.mjs apps/forge/product/test/forge-generic-repository.test.mjs apps/forge/product/test/forge-node-owner-mode.test.mjs apps/forge/product/test/forge-dedicated-project.test.mjs",
+    "validate:editions": "node --test packages/edition-config/test/*.test.mjs apps/forge/product/test/forge-edition-runtime.test.mjs apps/forge/product/test/forge-edition-remote-owner.test.mjs apps/forge/product/test/forge-edition-owner-read.test.mjs apps/forge/product/test/forge-generic-repository.test.mjs apps/forge/product/test/forge-node-owner-mode.test.mjs apps/forge/product/test/forge-dedicated-project.test.mjs",
     "validate:app": "npm run validate --prefix apps/forge",
     "validate:forge-git": "npm test --prefix apps/forge-git",
     "validate": "npm run validate:editions && npm run validate:app && npm run validate:forge-git"

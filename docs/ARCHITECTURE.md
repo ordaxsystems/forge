@@ -63,3 +63,7 @@ O teste forge-generic-repository.test.mjs exercita um Git temporario com origem 
 ## Node Owner remoto e identidade compartilhada
 
 A autenticação do computador é uma identidade de conta única lida do perfil Windows protegido com DPAPI. Um Forge por projeto usa uma instância separada no mesmo Forge Remote Gateway e uma base SQLite distinta. O arquivo de sessão OAuth não é copiado; ele é consultado no perfil de origem autorizado. O consentimento da instância edição é local, separado e depende do comando Owner explícito. Ferramentas SQLite trabalham com Task/claim/projeto da própria edição. Operações de arquivos, Git e processos permanecem indisponíveis até as portas físicas e grants específicos serem ligados por um Owner verificado. Nunca transformar autenticação em permissão.
+
+## Um único Owner para leitura de repositórios por edição
+
+As edições OrdaX e Achegue-se chamam ForgeLocalRepositoryOwnerBindings e ForgeRepositoryOwnerReadPort do mesmo produto. Um parâmetro explícito no processo Node Owner seleciona a raiz física; aprovação independente habilita exclusivamente READ. Somente depois do registro no Forge Gateway autenticar o subject OAuth o catálogo remoto é atualizado para anunciar leitura. O Core verifica a origem Git a cada operação, a Task associada, o claim e a identidade da raiz; nenhum nome de edição, configuração ou sessão de conta equivale a concessão de acesso. Revogar ou invalidar a raiz deve tornar as leituras indisponíveis sem ampliar permissões. Um Host passivo e uma edição sem aprovação não criam portas nativas.

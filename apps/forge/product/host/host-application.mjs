@@ -8,7 +8,8 @@ import {ORCHESTRATOR_TOOLS} from '../src/forge-contract.mjs';
 import {assertPassiveUiOperation,assertPassiveUiMcpMessage} from '../src/forge-passive-ui-policy.mjs';
 import {createHostBrowserServer} from './host-browser-server.mjs';
 import {ForgeMcpOwnerTrust} from '../src/forge-mcp-owner-trust.mjs';
-import {createForgeRemoteMcpOwner,FORGE_NODE_REMOTE_MCP_OPERATIONS,FORGE_NODE_NATIVE_REMOTE_MCP_OPERATIONS} from '../src/forge-remote-mcp-owner.mjs';
+import {createForgeRemoteMcpOwner,FORGE_NODE_REMOTE_MCP_OPERATIONS,FORGE_NODE_NATIVE_REMOTE_MCP_OPERATIONS,
+  FORGE_NODE_EDITION_READ_REMOTE_MCP_OPERATIONS} from '../src/forge-remote-mcp-owner.mjs';
 import {createForgeNodeNativeOwnerPorts} from '../src/forge-node-native-owner-ports.mjs';
 import {activateDedicatedForgeProject,readDedicatedForgeProject} from '../src/forge-dedicated-project.mjs';
 import {createForgeOrdaxRepositoryCatalog} from '../src/forge-ordax-repository-catalog.mjs';
@@ -28,14 +29,20 @@ const providerUnavailable=()=>{throw Error('provider_transport_unavailable_on_ho
  * create a provider executor, workspace authority, grant store, or Runtime.
  */
 export function createHostApplication({productRoot,dataRoot,environment=process.env,fetchImpl=globalThis.fetch,
-  credentialStore,remoteSession=null,remoteFetchImpl=fetchImpl,nativeOwner=null,edition=null,editionCheckoutRoot=null}={}) {
+  credentialStore,remoteSession=null,remoteFetchImpl=fetchImpl,nativeOwner=null,
+  edition=null,editionCheckoutRoot=null,approveEditionRepositoryRead=false}={}) {
   if(typeof productRoot!=='string'||!path.isAbsolute(productRoot)||
     typeof dataRoot!=='string'||!path.isAbsolute(dataRoot))throw Error('host_application_roots_required');
   const resolvedProductRoot=path.resolve(productRoot);
   const resolvedDataRoot=path.resolve(dataRoot);
   const selectedEdition=edition===null?null:parseEditionManifest(edition);
-  if(selectedEdition===null&&editionCheckoutRoot!==null)
+  if(selectedEdition===null&&(editionCheckoutRoot!==null||approveEditionRepositoryRead))
     throw Error('forge_edition_checkout_requires_edition');
+  if(approveEditionRepositoryRead!==false&&approveEditionRepositoryRead!==true)
+    throw Error('forge_edition_repository_read_approval_invalid');
+  if(approveEditionRepositoryRead&&
+     (remoteSession===null||editionCheckoutRoot===null))
+    throw Error('forge_edition_repository_read_owner_required');
   // Edtion-specific remote session uses the EXISTING sealed Windows OAuth
   // identity; it never creates a native Owner workspace/file/process grant.
   if(selectedEdition!==null&&nativeOwner!==null)
@@ -156,6 +163,39 @@ export function createHostApplication({productRoot,dataRoot,environment=process.
       store,appIdentity:path.dirname(resolvedDataRoot),
       scopeSignature:projectId=>'app-private:'+projectId
     }));
+  const editionOwnerRoots=selectedEdition!==null&&remoteSession!==null&&
+    editionCheckoutRoot!==null?
+    new ForgeLocalRepositoryOwnerBindings({
+      store,ownerTrust:remoteOwnerTrust,session:remoteSession,
+      repositoryCatalog:service.repositoryCatalogPort,
+      forbiddenRoots:[resolvedDataRoot,path.dirname(resolvedDataRoot),
+        environment.SystemRoot,environment.ProgramFiles,
+        environment.ProgramData,environment['ProgramFiles(x86)']]
+        .filter(p=>typeof p==='string'&&path.isAbsolute(p))
+    }):null;
+  const restoreEditionReadPort=()=>{
+    if(!editionOwnerRoots)return;
+    const scope=readDedicatedForgeProject(store);
+    if(approveEditionRepositoryRead){
+      // This flag comes from the Windows Owner launch, never MCP or browser.
+      // On restart, an existing binding is revalidated; never widened.
+      const existing=editionOwnerRoots.status({
+        projectId:scope.projectId,repository:selectedEdition.primaryRepository});
+      if(!existing.configured){
+        editionOwnerRoots.bindSelected({
+          projectId:scope.projectId,repository:selectedEdition.primaryRepository,
+          selectedRoot:editionCheckoutRoot});
+      }else if(existing.verified!==true){
+        throw Error('forge_edition_repository_existing_grant_unverified');
+      }
+    }
+    if(editionOwnerRoots.hasApprovedRoot(scope.projectId)){
+      service.repositoryReadPort=new ForgeRepositoryOwnerReadPort({
+        store,repositoryCatalog:service.repositoryCatalogPort,
+        resolveOwnerBinding:scope=>editionOwnerRoots.resolve(scope)
+      });
+    }else service.repositoryReadPort=null;
+  };
   const remoteVersion=remoteSession===null?null:
     JSON.parse(fs.readFileSync(path.join(resolvedProductRoot,'package.json'),'utf8')).version;
   if(remoteSession!==null&&(typeof remoteVersion!=='string'||remoteVersion.length>80))
@@ -164,7 +204,10 @@ export function createHostApplication({productRoot,dataRoot,environment=process.
     store,service,getContext:()=>context,ownerTrust:remoteOwnerTrust,
     session:remoteSession,version:remoteVersion,
     displayName:selectedEdition?.label??'OrdaX Forge',
-    allowedOperations:native?FORGE_NODE_NATIVE_REMOTE_MCP_OPERATIONS:FORGE_NODE_REMOTE_MCP_OPERATIONS,
+    allowedOperations:native?FORGE_NODE_NATIVE_REMOTE_MCP_OPERATIONS:
+      editionOwnerRoots?FORGE_NODE_EDITION_READ_REMOTE_MCP_OPERATIONS:
+        FORGE_NODE_REMOTE_MCP_OPERATIONS,
+    onOwnerIdentityBound:restoreEditionReadPort,
     authorizeFileRead:native?native.authorizeFileRead:()=>false,
     fetchImpl:remoteFetchImpl,
     onMutation:({operation,output})=>{

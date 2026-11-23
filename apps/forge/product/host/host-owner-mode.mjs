@@ -8,6 +8,8 @@ import {resolveEdition} from '../src/forge-edition-config.mjs';
 
 const OWNER='--forge-owner-core',APPROVED='--forge-owner-core-approved';
 const EDITION_APPROVAL='--forge-edition-mcp-approve';
+const REPO_PREFIX='--forge-edition-repository-root=';
+const REPO_READ_APPROVAL='--forge-edition-repository-read-approve';
 
 /**
  * Switch the existing Node Host from its isolated test profile to the
@@ -52,8 +54,20 @@ export function resolveForgeNodeHostMode({
   if(editions.length>1)throw Error('forge_edition_selection_ambiguous');
   const edition=editions.length===1?
     resolveEdition(path.resolve(productRoot,'../../..'),editions[0].slice('--forge-edition='.length)):null;
+  const selectedRoots=argv.filter(arg=>typeof arg==='string'&&arg.startsWith(REPO_PREFIX));
+  const readApprovals=argv.filter(arg=>arg===REPO_READ_APPROVAL);
+  if(selectedRoots.length>1||readApprovals.length>1)
+    throw Error('forge_edition_repository_selection_ambiguous');
+  const repositoryRoot=selectedRoots.length===1?selectedRoots[0].slice(REPO_PREFIX.length):null;
+  if((repositoryRoot!==null&&(!path.isAbsolute(repositoryRoot)||
+      repositoryRoot.includes('\0')||path.resolve(repositoryRoot)!==repositoryRoot))||
+     (readApprovals.length===1&&repositoryRoot===null))
+    throw Error('forge_edition_repository_root_invalid');
+  if((repositoryRoot!==null||readApprovals.length>0)&&edition===null)
+    throw Error('forge_edition_repository_requires_edition');
   if(selected===0&&approved===0){
-    if(editionApproval!==0)throw Error('forge_edition_owner_approval_requires_native_owner');
+    if(editionApproval!==0||repositoryRoot!==null||readApprovals.length!==0)
+      throw Error('forge_edition_repository_requires_native_owner');
     if(edition&&environment.ORDAX_ORCHESTRATOR_HOST_PROFILE_DIR)
       throw Error('forge_edition_profile_override_forbidden');
     return Object.freeze({owner:false,edition,
@@ -79,5 +93,6 @@ export function resolveForgeNodeHostMode({
     path.join(userRoot,'editions',edition.profile.key);
   return Object.freeze({owner:true,edition,userRoot:editionRoot,
     credentialRoot:userRoot,dataRoot:path.join(editionRoot,'data'),
-    approveEditionRemoteMcp:editionApproval===1});
+    approveEditionRemoteMcp:editionApproval===1,
+    repositoryRoot,approveEditionRepositoryRead:readApprovals.length===1});
 }
