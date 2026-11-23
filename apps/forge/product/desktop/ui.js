@@ -5,6 +5,7 @@ import { resolveProviderLoginAction } from '../src/provider-login-action.mjs';
 import { taskListStatusLabel, taskNavigationStatus } from '../src/task-navigation-status.mjs';
 import { SUPERVISOR_ROLES, supervisorRole } from '../src/supervisor-role-presets.mjs';
 import { mountOrchestratorUi } from './orchestrator-ui.mjs';
+import {mountSharedDocumentViewer} from './forge-shared-document-ui.mjs';
 import {buildStaticPreviewSource} from '../src/static-html-preview.mjs';
 const $ = selector => document.querySelector(selector);
 // A single Forge identity is shared by GPT Web, the desktop and Forge MCP.
@@ -783,6 +784,7 @@ let allTasks = [];
 let scopedTaskIds = null;
 let scopedProjectId = null;
 let orchestrationUi = null;
+let forgeSharedDocumentUi = null;
 let providerRefreshPending = false;
 let composeAvailability = { allowed:false, reason:'unverified' };
 let lastProviderStatus = null;
@@ -1920,6 +1922,7 @@ orchestrationUi=mountOrchestratorUi({api:window.ordax,onSelectRightPane:selectRi
     scopedProjectId=nextProjectId;
     if(projectChanged)void refreshForgeDevelopmentAccess();
     if(projectChanged)void refreshForgeUncertainCommands();
+    if(projectChanged)void forgeSharedDocumentUi?.refresh();
     // Do not reinitialize a verified Files view if navigation already loaded
     // this project before the work-list callback finished.
     if(projectChanged&&nextProjectId!==forgeFilesProjectId)void refreshForgeFilesPanel();
@@ -1961,6 +1964,9 @@ orchestrationUi=mountOrchestratorUi({api:window.ordax,onSelectRightPane:selectRi
 });
 const savedNavigation=workspace?.metadata?.navigation;
 await orchestrationUi.start({restoreNavigation:savedNavigation});
+forgeSharedDocumentUi=mountSharedDocumentViewer({api:window.ordax,
+  getProjectId:()=>orchestrationUi?.getProjectId?.()||null});
+void forgeSharedDocumentUi.refresh();
 void refreshForgeDevelopmentAccess();
 void refreshForgeUncertainCommands();
 window.ordax.onForgeProjectFileChanged?.(payload=>{

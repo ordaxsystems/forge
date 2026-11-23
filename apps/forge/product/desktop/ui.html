@@ -177,6 +177,16 @@
           <section class="fd-card fd-evidence-card"><h3>Memória e evidências</h3><p>Consultas e recibos verificáveis</p><div id="fdEvidenceList" class="fd-list"></div></section>
         </div>
         <section id="fdDetail" class="fd-card fd-detail" hidden><h3 id="fdDetailHeading"></h3><p id="fdDetailHint"></p><div id="fdDetailList" class="fd-list"></div></section>
+        <section id="forgeLiveDocuments" class="fd-card fd-live-documents" aria-label="Editor de arquivos compartilhados" hidden>
+          <div class="fd-live-documents-head">
+            <div><h3>Editor compartilhado</h3><p>Rascunho real do Forge MCP, antes do salvamento no projeto.</p></div>
+            <span id="forgeLiveDocumentStatus" role="status" aria-live="polite">Nenhum arquivo aberto</span>
+          </div>
+          <label for="forgeLiveDocumentSelect">Arquivo em edição</label>
+          <select id="forgeLiveDocumentSelect" aria-label="Selecionar arquivo compartilhado"></select>
+          <textarea id="forgeLiveDocumentText" aria-label="Texto real do rascunho compartilhado" readonly spellcheck="false" rows="18"></textarea>
+          <small id="forgeLiveDocumentEvidence">O GPT aplica os lotes pelo Forge MCP. O arquivo físico só muda após salvamento verificado.</small>
+        </section>
         <footer class="fd-footer"><span id="productBrandFooter">OrdaX Forge · Interface de acompanhamento</span><span>GPT (decisão) → Forge MCP (execução) → SQLite (persistência)</span></footer>
       </section>
       <div id="forgeProviderGate" class="forge-provider-gate" role="status" aria-live="polite">

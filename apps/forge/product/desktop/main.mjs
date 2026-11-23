@@ -1358,7 +1358,8 @@ function announcePersistedMcpMutation(operation,args,output){
   // not certify a filesystem effect and must not change the MCP receipt.
   try{
     const tool=ORCHESTRATOR_TOOLS.find(item=>item.operation===operation);
-    if(tool&&!tool.readOnly&&output?.status==='succeeded')
+    if(tool&&!tool.readOnly&&(output?.status==='succeeded'||
+       (operation==='repository_document_save'&&output?.externalEffectVerified===true)))
       emitRendererEvent('ordax:orchestrator:changed',{
         projectId:args?.projectId??null,source:'forge_mcp'
       });
