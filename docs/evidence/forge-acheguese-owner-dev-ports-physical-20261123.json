@@ -1,0 +1,72 @@
+{
+  "schema": "forge.acheguese.owner-dev-ports-physical/1",
+  "date": "2026-11-23",
+  "authoritativeSource": {
+    "forgeRepository": "ordaxsystems/forge",
+    "forgeMainSha": "4d88c9dfb685ac867e1395f656ea234bdb924673",
+    "forgeCi": "https://github.com/ordaxsystems/forge/actions/runs/45123281181",
+    "forgeCiJobs": [
+      "forge-app",
+      "forge-git",
+      "edition-contract"
+    ],
+    "localValidation": {
+      "passed": 132,
+      "failed": 0,
+      "groups": [
+        32,
+        28,
+        72
+      ]
+    },
+    "achegueseRepository": "washingtonmsdj/acheguese",
+    "achegueseHeadSha": "0725851470cc28c65024456227ea12e02ff33765",
+    "achegueseRemoteMainSame": true,
+    "achegueseCheckoutClean": true,
+    "achegueseFilesModified": false
+  },
+  "nativeOwner": {
+    "device": "DESKTOP-4UFL03B",
+    "uiWindowTitle": "Forge Achegue-se",
+    "uiObservedForeground": true,
+    "hostProcessRunning": true,
+    "hostUrlAtObservation": "http://127.0.0.1:51890/",
+    "hostUrlEphemeral": true,
+    "ownerSessionSealedOAuth": true,
+    "editionId": "acheguese",
+    "projectId": "project_f8aabdcf-fe1c-40b6-8a67-a452ce01ff8e",
+    "instanceId": "5441123d-00f8-4707-b67d-6720f0e2ebf7",
+    "persistentWorkspace": "existing edition SQLite",
+    "readApproved": true,
+    "writeApproved": true,
+    "processApproved": true,
+    "readApprovedVia": "prior Windows Owner root",
+    "writeApprovedVia": "explicit Windows Owner CLI only",
+    "processApprovedVia": "separate explicit Windows Owner CLI only",
+    "writeProcessRevokeSupported": true,
+    "gatewayConnected": true,
+    "catalogSynchronized": true,
+    "remoteActiveRequestCount": 0,
+    "workCount": 0
+  },
+  "gatewayProduction": {
+    "advertisedToolCount": 45,
+    "readToolPresent": true,
+    "writeToolPresent": true,
+    "processStartToolPresent": true,
+    "ordaxDevicesToolAbsent": true,
+    "catalogVerifiedFromCanonicalPlatformPostgres": true,
+    "clientSelection": "this ChatGPT OAuth client explicitly selected Forge Achegue-se",
+    "chatGptToolSchemaCountInThisConversation": 4,
+    "chatGptProjectToolsLoadedInThisConversation": false,
+    "chatGptTaskCreated": false,
+    "nativeTestPreviouslyRejectedWriteWithoutAuthenticatedRetryCorrelation": true,
+    "securityNote": "Host permission does not bypass authenticated client session marker, Task assignment, claim/lease, Git origin or receipt requirements."
+  },
+  "next": {
+    "step1": "Reload ChatGPT Forge MCP tool discovery for the selected online instance; its 45 tools are already published by the canonical Platform.",
+    "step2": "Via the actual ChatGPT Forge MCP, discover the only Achegue-se project and existing coordinator, read project_handoff, work_list, and create or resume a single Task with genuine GPT retry metadata.",
+    "step3": "Use the 45 advertised Forge operations with Task claim and repository scope to improve Achegue-se. No direct edit outside the Forge App/MCP.",
+    "step4": "Preserve owner-grant isolation, live repo binding and pending-receipt reconciliation. Revoke WRITE or PROCESS separately if requested; do not infer completion."
+  }
+}
