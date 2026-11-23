@@ -1,0 +1,57 @@
+{
+  "schema": "forge.edition-owner-read-evidence/1",
+  "date": "2026-11-23",
+  "edition": "acheguese",
+  "sourceOfTruth": {
+    "forgeRepository": "ordaxsystems/forge",
+    "forgeCommit": "5d53e04bb8e9326084453033c0203a7fae84fdfe",
+    "projectRepository": "washingtonmsdj/acheguese",
+    "projectMainSha": "0725851470cc28c65024456227ea12e02ff33765"
+  },
+  "physical": {
+    "device": "DESKTOP-4UFL03B",
+    "checkoutLocation": "Windows Documents/GitHub/acheguese",
+    "checkoutClean": true,
+    "checkoutMatchesRemoteMain": true,
+    "ownerSelectedCheckout": true,
+    "gitOriginVerified": true,
+    "coreProject": "Achegue-se"
+  },
+  "remoteGateway": {
+    "provider": "existing Forge MCP gateway",
+    "instanceId": "5441123d-00f8-4707-b67d-6720f0e2ebf7",
+    "connected": true,
+    "catalogSynchronized": true,
+    "sameInstanceAfterRestart": true,
+    "persistedReadApprovalReusedWithoutApprovalFlag": true,
+    "lastError": null,
+    "connectorSelectedInThisChat": false
+  },
+  "capabilities": {
+    "physicalRepositoryCatalogAvailable": true,
+    "readPortAvailable": true,
+    "writePortAvailable": false,
+    "processPortAvailable": false,
+    "rootPathExposedToMcp": false
+  },
+  "validation": {
+    "localTests": {
+      "edition": 25,
+      "forgeApp": 28,
+      "forgeGit": 72,
+      "total": 125,
+      "failed": 0
+    },
+    "githubActionsRun": "https://github.com/ordaxsystems/forge/actions/runs/45104773220",
+    "githubActionsPassed": true,
+    "ownerReadIntegrationFixturePassed": true,
+    "physicalRestartExitCode": 0,
+    "restartCheckedViaAuthenticatedLoopback": true
+  },
+  "outstanding": [
+    "Connector of this ChatGPT conversation is still bound to prior offline OrdaX Forge instance",
+    "A remote tool call initiated by this chat through the Achegue-se instance is not yet proven",
+    "Repository WRITE and PROCESS capabilities are intentionally not enabled",
+    "Forge installation packaging and removal from ordax-apps require separate cutover evidence"
+  ]
+}
