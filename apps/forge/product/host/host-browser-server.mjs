@@ -13,6 +13,7 @@ const STATIC_FILES = new Map([
   ['/ui.css',['desktop/ui.css','text/css; charset=utf-8']],
   ['/ui.js',['desktop/ui.js','text/javascript; charset=utf-8']],
   ['/ui-stage.mjs',['desktop/ui-stage.mjs','text/javascript; charset=utf-8']],
+  ['/forge-shared-document-ui.mjs',['desktop/forge-shared-document-ui.mjs','text/javascript; charset=utf-8']],
   ['/orchestrator-ui.mjs',['desktop/orchestrator-ui.mjs','text/javascript; charset=utf-8']],
   ['/host-browser-bridge.js',['desktop/host-browser-bridge.js','text/javascript; charset=utf-8']],
   ['/src/product-brand.mjs',['src/product-brand.mjs','text/javascript; charset=utf-8']],
