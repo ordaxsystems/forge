@@ -14,7 +14,8 @@ const repo='washingtonmsdj/acheguese',file='src/modules/business/Gallery.tsx';
 const head='a'.repeat(40);
 function fixture(t){
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),'forge-shared-doc-'));
-  const store=new Store(path.join(dir,'forge.sqlite'));
+  const filePath=path.join(dir,'forge.sqlite');
+  const store=new Store(filePath);
   let disk='first photo';
   let writeCalls=0;
   const source=()=>({repository:repo,path:file,content:disk,sha256:sha(disk),
@@ -34,7 +35,7 @@ function fixture(t){
     ...(!ORCHESTRATOR_TOOLS.find(t=>t.operation===operation).readOnly
       ?{requestId:'shared_doc_request_'+(++seq)}:{}),...input});
   t.after(()=>{store.close();fs.rmSync(dir,{recursive:true,force:true})});
-  return {store,service,run,source,changeDisk:v=>{disk=v},get disk(){return disk},
+  return {store,filePath,service,run,source,changeDisk:v=>{disk=v},get disk(){return disk},
     get writes(){return writeCalls}};
 }
 async function setup(f){
@@ -103,7 +104,9 @@ test('Draft and event history survive Forge restart with one SQLite SSOT',async 
   const f=fixture(t),id=await setup(f);
   await f.run('repository_document_open',id);
   await f.run('repository_document_apply',{...id,expectedRevision:0,start:0,end:0,text:'A '});
-  const reopened=new ForgeSharedDocuments(f.store);
+  const secondStore=new Store(f.filePath);
+  const reopened=new ForgeSharedDocuments(secondStore);
+  t.after(()=>secondStore.close());
   const snap=reopened.snapshot(id);
   assert.equal(snap.revision,1);
   assert.equal(snap.content,'A first photo');
