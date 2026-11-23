@@ -77,7 +77,8 @@ test('edition catalogue verifies the selected physical Git origin; it grants not
 
 test('same Forge MCP reads Achegue-se via real Git and existing Owner claim/grant ports',async t=>{
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),'forge-generic-mcp-'));
-  const checkout=path.join(dir,'checkout');fs.mkdirSync(checkout);
+  const rawCheckout=path.join(dir,'checkout');fs.mkdirSync(rawCheckout);
+  const checkout=fs.realpathSync.native(rawCheckout);
   git(checkout,'init','-q');git(checkout,'config','user.name','Forge Test');
   git(checkout,'config','user.email','forge-test@example.invalid');
   git(checkout,'remote','add','origin','https://github.com/washingtonmsdj/acheguese.git');
@@ -91,6 +92,7 @@ test('same Forge MCP reads Achegue-se via real Git and existing Owner claim/gran
   const project=activateDedicatedForgeProject(svc,edition);
   const catalog=createForgeEditionRepositoryCatalog({edition,selectedRoot:checkout});
   svc.repositoryCatalogPort=catalog;
+  assert.equal(catalog.read().available,true,catalog.read().reason);
   const administrators=(await svc.invoke(ctx,'orchestrators_list',{projectId:project.projectId})).orchestrators;
   const work=await svc.invoke(ctx,'work_create',{projectId:project.projectId,
     orchestratorId:administrators[0].id,title:'Verificar código Achegue-se',requestId:'ache_work_1'});
