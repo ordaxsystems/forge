@@ -3,6 +3,8 @@
 **/coverage/
 **/dist/
 **/.cache/
+**/.host-profile/
+**/host-process.lock
 **/*.log
 **/*.sqlite
 **/*.sqlite-*

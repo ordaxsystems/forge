@@ -1,4 +1,5 @@
 import {test} from 'node:test';
+import {execFileSync} from 'node:child_process';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -41,4 +42,14 @@ test('registry refuses duplicate storage authority',()=>{
     }
     assert.throws(()=>loadEditionRegistry(root),/storage_collision/);
   } finally {fs.rmSync(root,{recursive:true,force:true});}
+});
+
+test('local runtime profiles and process locks are excluded from Forge source',()=>{
+  const tracked=execFileSync('git',['ls-files'],{cwd:repoRoot,encoding:'utf8',windowsHide:true})
+    .split(/\r?\n/).filter(file=>file.includes('/.host-profile/')||
+      /(^|\/)host-process\.lock$/.test(file));
+  assert.deepEqual(tracked,[],'no profile-specific runtime process locks or stores in Git');
+  const ignore=fs.readFileSync(path.join(repoRoot,'.gitignore'),'utf8');
+  assert.match(ignore,/\*\*\/\.host-profile\//);
+  assert.match(ignore,/\*\*\/host-process\.lock/);
 });
