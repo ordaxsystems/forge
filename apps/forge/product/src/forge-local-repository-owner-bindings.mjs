@@ -82,7 +82,7 @@ export class ForgeLocalRepositoryOwnerBindings {
        this.forbidden.some(blocked=>within(blocked,root)||within(root,blocked)))
       throw Error('forge_local_repository_root_denied');
     const git=args=>String(this.git('git',['-C',root,...args],{
-      encoding:'utf8',timeout:access==='process'?12000:4000,maxBuffer:4096,windowsHide:true,
+      encoding:'utf8',timeout:12000,maxBuffer:4096,windowsHide:true,
        env:{...forgeExternalProcessEnvironment(),GIT_OPTIONAL_LOCKS:'0',
         GIT_TERMINAL_PROMPT:'0'}
     })).trim();

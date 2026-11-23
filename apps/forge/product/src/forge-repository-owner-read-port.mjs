@@ -99,7 +99,7 @@ export class ForgeRepositoryOwnerReadPort {
        physicalIdentity(root)!==grant.rootIdentity)
       throw Error('forge_repository_root_reparse_denied');
     const cmd=args=>String(this.git('git',['-C',root,...args],{
-      encoding:'utf8',timeout:access==='process'?12000:4000,maxBuffer:2048,windowsHide:true,
+      encoding:'utf8',timeout:12000,maxBuffer:2048,windowsHide:true,
       env:{...forgeExternalProcessEnvironment(),GIT_OPTIONAL_LOCKS:'0',
         GIT_TERMINAL_PROMPT:'0'}
     })).trim();
