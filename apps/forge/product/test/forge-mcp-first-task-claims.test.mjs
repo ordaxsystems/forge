@@ -275,24 +275,24 @@ test('Proven Owner pre-spawn failures permit Task takeover without rewriting the
 
   // Match the durable owner process state captured after spawn() rejects the
   // command before a child exists. A text checkpoint alone cannot clear it.
-  f.store.db.exec(\`CREATE TABLE IF NOT EXISTS forge_repository_process_runs (
+  f.store.db.exec(`CREATE TABLE IF NOT EXISTS forge_repository_process_runs (
     id TEXT PRIMARY KEY, workspace_session_id TEXT, project_id TEXT,
     task_id TEXT, repository TEXT, command_id TEXT UNIQUE, state TEXT,
-    pid INTEGER, exit_code INTEGER, reason TEXT, ended_at TEXT)\`);
+    pid INTEGER, exit_code INTEGER, reason TEXT, ended_at TEXT)`);
   const session=f.store.getWorkspaceSession().id;
   const commandId='command_11111111-1111-4111-8111-111111111111';
   const now=new Date().toISOString();
-  f.store.db.prepare(\`INSERT INTO lab_command_receipts
+  f.store.db.prepare(`INSERT INTO lab_command_receipts
     (id,workspace_session_id,actor_id,client_id,request_id,project_id,
      operation,input_hash,status,result,created_at,updated_at)
-    VALUES(?,?,?,?,?,?,?,?,?,?,?,?)\`).run(
+    VALUES(?,?,?,?,?,?,?,?,?,?,?,?)`).run(
       commandId,session,'authorized-owner','previous-chat','failed_process_probe',
       p.projectId,'repository_process_start','f'.repeat(64),'uncertain',
       JSON.stringify({taskId:p.auth,reason:'forge_repository_process_outcome_uncertain'}),
       now,now);
-  f.store.db.prepare(\`INSERT INTO forge_repository_process_runs
+  f.store.db.prepare(`INSERT INTO forge_repository_process_runs
     (id,workspace_session_id,project_id,task_id,repository,command_id,
-      state,pid,exit_code,reason,ended_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)\`).run(
+      state,pid,exit_code,reason,ended_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)`).run(
         'process_11111111-1111-4111-8111-111111111111',session,p.projectId,
         p.auth,'washingtonmsdj/acheguese',commandId,'failed',null,null,
         'forge_process_spawn_failed',now);
@@ -311,22 +311,22 @@ test('A process that may have spawned never qualifies as proven pre-spawn failur
   await acquire(f,'previous-chat',p.projectId,p.auth,'Chat anterior');
   f.store.db.prepare('UPDATE lab_work_claims SET lease_until=? WHERE task_id=?')
     .run('2020-01-01T00:00:00.000Z',p.auth);
-  f.store.db.exec(\`CREATE TABLE forge_repository_process_runs (
+  f.store.db.exec(`CREATE TABLE forge_repository_process_runs (
     id TEXT PRIMARY KEY,workspace_session_id TEXT,project_id TEXT,task_id TEXT,
     repository TEXT,command_id TEXT UNIQUE,state TEXT,pid INTEGER,
-    exit_code INTEGER,reason TEXT,ended_at TEXT)\`);
+    exit_code INTEGER,reason TEXT,ended_at TEXT)`);
   const session=f.store.getWorkspaceSession().id,now=new Date().toISOString();
   const commandId='command_22222222-2222-4222-8222-222222222222';
-  f.store.db.prepare(\`INSERT INTO lab_command_receipts
+  f.store.db.prepare(`INSERT INTO lab_command_receipts
     (id,workspace_session_id,actor_id,client_id,request_id,project_id,
      operation,input_hash,status,result,created_at,updated_at)
-    VALUES(?,?,?,?,?,?,?,?,?,?,?,?)\`).run(
+    VALUES(?,?,?,?,?,?,?,?,?,?,?,?)`).run(
       commandId,session,'authorized-owner','previous-chat','maybe_spawned',
       p.projectId,'repository_process_start','e'.repeat(64),'uncertain',
       JSON.stringify({taskId:p.auth}),now,now);
-  f.store.db.prepare(\`INSERT INTO forge_repository_process_runs
+  f.store.db.prepare(`INSERT INTO forge_repository_process_runs
     (id,workspace_session_id,project_id,task_id,repository,command_id,
-      state,pid,exit_code,reason,ended_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)\`).run(
+      state,pid,exit_code,reason,ended_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)`).run(
       'process_22222222-2222-4222-8222-222222222222',session,p.projectId,
       p.auth,'washingtonmsdj/acheguese',commandId,'failed',1234,null,
       'forge_process_spawn_failed',now);
