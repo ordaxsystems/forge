@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {verifiedForgeEditionSourceUrl} from '../desktop/orchestrator-ui.mjs';
+import {verifiedForgeEditionSourceUrl,forgeEditionConnectionProjection} from '../desktop/orchestrator-ui.mjs';
 import {resolveEdition} from '../src/forge-edition-config.mjs';
 import {loadForgeEditionWorkspaceGuide} from '../src/forge-edition-workspace-guide.mjs';
 
@@ -63,4 +63,36 @@ test('Achegue-se guide maps real owners without duplicating lifecycle or exposin
   assert.ok(guide.sections.flatMap(x=>x.sources).some(x=>
     x.path==='src/app/config/platformCapabilityRegistry.ts'));
   assert.doesNotMatch(JSON.stringify(guide),/"status":|"grants":|"active":/);
+});
+
+
+test('Achegue-se App never treats gateway presence as this ChatGPT client binding',()=>{
+  const empty=forgeEditionConnectionProjection(null);
+  assert.equal(empty.gatewayConnected,false);
+  assert.equal(empty.clientBindingVerified,false);
+  assert.match(empty.gatewayLabel,/não confirmado/);
+  assert.match(empty.accessLabel,/escrita não autorizada/);
+  const connected=forgeEditionConnectionProjection({
+    remoteGateway:{configured:true,running:true,connected:true,
+      catalogSynchronized:true,instanceId:'5441123d-00f8-4707-b67d-6720f0e2ebf7'},
+    repositoryReadPortAvailable:true,
+    repositoryWritePortAvailable:false,
+    repositoryProcessPortAvailable:false
+  });
+  assert.equal(connected.gatewayConnected,true);
+  assert.equal(connected.catalogSynchronized,true);
+  assert.equal(connected.clientBindingVerified,false);
+  assert.match(connected.clientLabel,/forge_instances_list/);
+  assert.match(connected.gatewayLabel,/5441123d/);
+  assert.match(connected.accessLabel,/Leitura autorizada/);
+  assert.match(connected.accessLabel,/processos não autorizados/);
+  const deceptive=forgeEditionConnectionProjection({
+    remoteGateway:{configured:true,running:true,connected:false,
+      catalogSynchronized:true,instanceId:'not-a-uuid'},
+    repositoryReadPortAvailable:false,
+    repositoryWritePortAvailable:false,
+    repositoryProcessPortAvailable:false
+  });
+  assert.equal(deceptive.catalogSynchronized,false);
+  assert.doesNotMatch(deceptive.gatewayLabel,/instância/);
 });

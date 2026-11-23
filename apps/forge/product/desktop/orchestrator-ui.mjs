@@ -89,6 +89,36 @@ export function describeWorkspaceConnection(state) {
 
 // A source link must be tied to the EXACT checkout Git identity verified by
 // the Owner catalogue. Guide pointers alone are NOT a Git read grant.
+// Read-only status derived from the existing Host status operation. It never
+// infers which ChatGPT OAuth client is bound to this instance or invents grants.
+export function forgeEditionConnectionProjection(status){
+  const gateway=status?.remoteGateway;
+  const connected=gateway?.configured===true&&gateway?.running===true&&
+    gateway?.connected===true;
+  const synced=connected&&gateway?.catalogSynchronized===true;
+  const instance=typeof gateway?.instanceId==='string'&&
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(gateway.instanceId)
+      ?gateway.instanceId.slice(0,8):null;
+  const gatewayLabel=connected
+    ?'Host conectado'+(synced?' · catálogo sincronizado':' · catálogo não confirmado')+
+      (instance?' · instância '+instance:'')
+    :gateway?.configured===true?'Host sem conexão remota confirmada':
+      'Gateway MCP não confirmado neste Host';
+  const read=status?.repositoryReadPortAvailable===true;
+  const write=status?.repositoryWritePortAvailable===true;
+  const process=status?.repositoryProcessPortAvailable===true;
+  return Object.freeze({
+    gatewayConnected:connected,catalogSynchronized:synced,
+    clientBindingVerified:false,
+    gatewayLabel,
+    clientLabel:'A escolha desta conversa ChatGPT não é visível no Host; consulte forge_instances_list no conector.',
+    accessLabel:'Leitura '+(read?'autorizada':'não confirmada')+
+      ' · escrita '+(write?'autorizada':'não autorizada')+
+      ' · processos '+(process?'autorizados':'não autorizados'),
+    hasRepositoryWrite:write,hasRepositoryProcess:process
+  });
+}
+
 export function verifiedForgeEditionSourceUrl(scope,catalog,sourcePath,kind='file'){
   const repository=scope?.primaryRepository;
   if(scope?.mode!=='dedicated'||!catalog?.available||catalog.checkedOrigin!==true||
@@ -132,7 +162,7 @@ export function mountOrchestratorUi({api,onScopeChange,onOpenWork,onShowCoordina
   const call=(operation,input={})=>api.orchestratorInvoke(operation,input);
   // The dedicated dashboard is a read-only projection of the existing Work,
   // repository and memory results. No second store, timer, GPT dispatch or IPC write.
-  let fdView='overview',fdWorks=null,fdRepositories=null,fdCoordinations=null,fdMemory=null;
+  let fdView='overview',fdWorks=null,fdRepositories=null,fdCoordinations=null,fdMemory=null,fdHostStatus=null;
   const fd=id=>$(id);
   const fdLabels={running:'Em andamento',ready:'Aguardando',attention:'Revisar',completed:'Concluída'};
   const fdSections={overview:'Visão geral',architecture:'Arquitetura',tasks:'Tarefas',agents:'Agentes',
@@ -396,6 +426,14 @@ export function mountOrchestratorUi({api,onScopeChange,onOpenWork,onShowCoordina
       renderEditionSourceMap(fd('fdSourceMap'),5);
     }
     const evidence=fd('fdEvidenceList');evidence.replaceChildren();
+    if(dedicatedScope?.editionId==='acheguese'){
+      const connection=forgeEditionConnectionProjection(fdHostStatus);
+      fdLine(evidence,'Gateway Forge MCP',connection.gatewayLabel,
+        connection.catalogSynchronized?'ready':'attention');
+      fdLine(evidence,'Vínculo deste ChatGPT',connection.clientLabel,'attention');
+      fdLine(evidence,'Acesso físico ao projeto',connection.accessLabel,
+        connection.hasRepositoryWrite&&connection.hasRepositoryProcess?'ready':'attention');
+    }
     fdLine(evidence,'Memória do projeto',fdMemory?'Projeção de memória disponível':'Nenhuma projeção confirmada');
     fdLine(evidence,'Evidências e recibos','Resultados exigem comprovação; o App não executa tarefas.');
     fdLine(evidence,'Sessões GPT',fdCoordinations
@@ -1468,8 +1506,13 @@ export function mountOrchestratorUi({api,onScopeChange,onOpenWork,onShowCoordina
   async function refreshProjects() {
     const generation=++projectRefreshGeneration;
     const result=await call('projects_list');
+    // Exactly one additional local read per dedicated project refresh: use
+    // the existing status API instead of another polling loop or endpoint.
+    const hostStatus=result.projectScope?.mode==='dedicated'
+      ?await call('status').catch(()=>null):null;
     // Only the newest discovery may repopulate the project selector.
     if(generation!==projectRefreshGeneration)return projectsCache;
+    fdHostStatus=hostStatus;
     projectsCache=result.projects;
     dedicatedScope=result.projectScope?.mode==='dedicated'?result.projectScope:null;
     dedicatedProject=dedicatedScope!==null;
