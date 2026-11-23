@@ -60,6 +60,12 @@ export class ForgeSharedDocuments {
   snapshot(input){
     return shape(this.row(input));
   }
+  list(projectId){
+    const rows=this.db.prepare('SELECT id,task_id AS taskId,repository,path,revision,saved_revision AS savedRevision,updated_at AS updatedAt FROM forge_shared_documents WHERE project_id=? ORDER BY updated_at DESC,id LIMIT 100').all(projectId);
+    return {schema:'forge.shared-document-list/1',projectId,documents:rows.map(row=>({
+      ...row,dirty:row.revision!==row.savedRevision
+    })),source:'canonical_forge_sqlite',filesystemEffectVerified:false};
+  }
   open(input,source){
     const id=identity(input);
     if(!source||source.repository!==input.repository||source.path!==input.path||
