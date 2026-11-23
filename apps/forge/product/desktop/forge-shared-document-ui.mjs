@@ -9,7 +9,7 @@ export function mountSharedDocumentViewer({api,getProjectId}={}){
   if(!root||!selection||!viewer||!status||!evidence||
      typeof api?.orchestratorInvoke!=='function'||
      typeof getProjectId!=='function')return {refresh:async()=>{}};
-  const key=row=>[row.taskId,row.repository,row.path].join('\0');
+  const key=row=>JSON.stringify([row.taskId,row.repository,row.path]);
   let activeKey=null,busy=false,again=false;
   let epoch=0,latestProject=null;
   async function update(){
