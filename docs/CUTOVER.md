@@ -48,3 +48,12 @@ Em Windows, no DESKTOP-4UFL03B, a edicao Achegue-se foi inicializada pelo host s
 O runner Windows do primeiro CI ampliado exibiu duas falhas nas fixtures antigas do catalogo OrdaX, embora os testes de edicoes e os jobs Forge App/Git tenham passado. As fixtures agora usam um diretorio temporario canonizado antes de montar o checkout de teste, preservando as verificacoes de raiz real/remote correto em vez de relaxar a validacao da aplicacao.
 
 O run de reconciliacao `45096763903` da `main` passou nos tres jobs (edition-contract, Forge App e Forge Git); 115 testes do gate local passaram. Os Actions foram atualizados para as versoes v7 com runtime Node24 declarado, evitando os warnings de Node20 dos v4.
+
+## Gate de universalizacao GitHub — implementado, remoto pendente
+
+- Forge MCP: contratos repository_* e work_repositories_set agora suportam repositorios GitHub com verificacao exata da origem, sem afrouxar o claim da Task, Owner grant ou a verificacao do HEAD.
+- Portas de Git/arquivo/processo: uma implementacao compartilhada serve OrdaX e Achegue-se; operacoes ordax_* conservam contratos e catalogo OrdaX especificos.
+- Composicao de edicao: Node Host sem Owner grant possui um catalogo informativo que permanece indisponivel ate checkout Git fisico verificado. Um manifest nao concede permissao.
+- Prova: fixture local com origem washingtonmsdj/acheguese, chamada Forge MCP JSON-RPC real dentro do processo de teste, leitura sob Owner grant simulado e recusa de escrita sem grant. Nao houve clone autenticado nem alteracao do codigo do Achegue-se.
+- Bloqueio externo observado: a conexao real do Forge MCP ao aplicativo existente informou online=false para a instancia OrdaX Forge 0.2.0-alpha.42. Nao existe prova de registro remoto da edicao Achegue-se. Nao declarar uso remoto por ChatGPT como concluido.
+- Proximo gate: integrar selecao de raiz no Owner UI e a sessao OAuth/capabilities reais por edicao, publicar no gateway Forge atual e realizar E2E pelo conector. Depois, empacotar e fazer cutover do ordax-apps.

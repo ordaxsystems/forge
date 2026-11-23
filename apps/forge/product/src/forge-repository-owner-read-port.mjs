@@ -7,11 +7,10 @@ import {execFileSync} from 'node:child_process';
 import {ForgeProjectFiles} from './forge-project-files.mjs';
 import {forgeExternalProcessEnvironment} from './forge-external-process-environment.mjs';
 import {FORGE_NATIVE_OAUTH_CLIENT_ID} from './forge-product-session.mjs';
-import {canonicalOrdaxRepositoryRemote} from './forge-ordax-repository-proof.mjs';
+import {canonicalForgeGitHubRepository,canonicalForgeGitHubRemote} from './forge-github-repository-identity.mjs';
 
 const PROJECT=/^project_[A-Za-z0-9-]{1,100}$/;
 const TASK=/^task_[A-Za-z0-9-]{1,120}$/;
-const REPO=/^ordaxsystems\/ordax-[a-z0-9-]{2,101}$/;
 const SHA=/^[0-9a-f]{40}$/;
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const ATTESTATION='ordax.forge.owner-repository-read-attestation/1';
@@ -40,7 +39,7 @@ export class ForgeRepositoryOwnerReadPort {
   }
   async authorize({projectId,taskId,repository}={},access='read'){
     if(!['read','write','process'].includes(access))throw Error('forge_repository_access_invalid');
-    if(!PROJECT.test(projectId)||!TASK.test(taskId)||!REPO.test(repository))
+    if(!PROJECT.test(projectId)||!TASK.test(taskId)||canonicalForgeGitHubRepository(repository)!==repository)
       throw Error('forge_repository_read_scope_invalid');
     const session=this.store.getWorkspaceSession();
     if(session?.status!=='active')throw Error('forge_repository_session_unavailable');
@@ -107,7 +106,7 @@ export class ForgeRepositoryOwnerReadPort {
     const top=cmd(['rev-parse','--show-toplevel']);
     if(!path.isAbsolute(top)||!same(top,root))
       throw Error('forge_repository_root_identity_mismatch');
-    if(canonicalOrdaxRepositoryRemote(cmd(['remote','get-url','origin']))!==repository)
+    if(canonicalForgeGitHubRemote(cmd(['remote','get-url','origin']))!==repository)
       throw Error('forge_repository_origin_mismatch');
     const head=cmd(['rev-parse','--verify','HEAD']);
     if(!SHA.test(head))throw Error('forge_repository_head_invalid');

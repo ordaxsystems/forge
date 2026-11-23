@@ -40,7 +40,8 @@ test('two editions share code and isolate projects and receipts',async t=>{
   await assert.rejects(a.service.invoke(a.context,'ordax_devices',{projectId:as.projectId}),
     /forge_edition_specific_operation_unavailable/);
   assert.throws(()=>activateDedicatedForgeProject(a.service,ordax),/forge_edition_profile_mismatch/);
-  assert.equal(a.service.repositoryCatalogPort,null);
+  assert.equal(a.service.repositoryCatalogPort.read().available,false);
+  assert.equal(a.service.repositoryCatalogPort.read().reason,'forge_edition_repository_root_not_selected');
   assert.equal(a.service.ordaxProductMcp,null);
   assert.equal(a.store.db.prepare('PRAGMA quick_check').get().quick_check,'ok');
   const taskCountBeforeRestart=a.store.db.prepare('SELECT COUNT(*) n FROM tasks').get().n;

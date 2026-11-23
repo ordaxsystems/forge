@@ -6,11 +6,10 @@ import path from 'node:path';
 import {execFileSync} from 'node:child_process';
 import {forgeExternalProcessEnvironment} from './forge-external-process-environment.mjs';
 import {FORGE_NATIVE_OAUTH_CLIENT_ID} from './forge-product-session.mjs';
-import {canonicalOrdaxRepositoryRemote} from './forge-ordax-repository-proof.mjs';
+import {canonicalForgeGitHubRepository,canonicalForgeGitHubRemote} from './forge-github-repository-identity.mjs';
 import {readDedicatedForgeProject} from './forge-dedicated-project.mjs';
 
 const PROJECT=/^project_[A-Za-z0-9-]{1,100}$/;
-const REPO=/^ordaxsystems\/ordax-[a-z0-9-]{2,101}$/;
 const SHA=/^[a-f0-9]{40}$/;
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const same=(a,b)=>process.platform==='win32'?a.toLowerCase()===b.toLowerCase():a===b;
@@ -54,7 +53,7 @@ export class ForgeLocalRepositoryOwnerBindings {
   }
   owner(projectId,repository){
     const ws=this.store.getWorkspaceSession();
-    if(ws?.status!=='active'||!PROJECT.test(projectId)||!REPO.test(repository)||
+    if(ws?.status!=='active'||!PROJECT.test(projectId)||canonicalForgeGitHubRepository(repository)!==repository||
        readDedicatedForgeProject(this.store)?.projectId!==projectId)
       throw Error('forge_local_repository_project_scope_denied');
     const catalog=this.catalog.read();
@@ -88,7 +87,7 @@ export class ForgeLocalRepositoryOwnerBindings {
     const top=git(['rev-parse','--show-toplevel']);
     if(!path.isAbsolute(top)||!same(path.resolve(top),root))
       throw Error('forge_local_repository_root_not_checkout');
-    if(canonicalOrdaxRepositoryRemote(git(['remote','get-url','origin']))!==repository)
+    if(canonicalForgeGitHubRemote(git(['remote','get-url','origin']))!==repository)
       throw Error('forge_local_repository_origin_mismatch');
     const head=git(['rev-parse','--verify','HEAD']);
     if(!SHA.test(head))throw Error('forge_local_repository_head_invalid');

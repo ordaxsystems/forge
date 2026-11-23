@@ -51,3 +51,11 @@ O manifesto versionado traz `id`, `primaryRepository`, `profile`, `mcp` e metada
 `activateDedicatedForgeProject(service, edition)` utiliza o mesmo SQLite Store, `lab_projects`, `tasks`, `lab_command_receipts` e mecanismos de transacao/claims da edicao OrdaX. O escopo e persistido por perfil; a leitura falha se o projeto real nao coincidir. Nenhuma opcao de edicao cria um grant.
 
 O Node Host de desenvolvimento so seleciona edicao fora do Owner Core, com `--forge-edition=<id>` e perfil separado. A edicao Achegue-se utiliza o mesmo codigo de App/Core mas permanece sem acesso a filesystem/Git/terminal/Runtime ate o MCP oferecer ports nativos e autorizacao proprios. Operacoes `ordax_*` sao rejeitadas fora da edicao OrdaX. O caminho atual e uma etapa implementada de isolamento e nao o estado final do MCP universal.
+
+## MCP universal: GitHub repository identity (2026-11-22)
+
+As operacoes genericas repository_* e work_repositories_set aceitam agora identidades canonicas de repositorios GitHub, sem o prefixo OrdaX. O modulo unico forge-github-repository-identity.mjs valida identidade e origem Git. Os mesmos ForgeLocalRepositoryOwnerBindings, ForgeRepositoryOwnerReadPort e ForgeRepositoryOwnerProcessPort continuam donos de vinculo fisico, autorizacao por projeto/Task, atestacao, CAS e recibos. Nao foi introduzido um segundo MCP, executor ou banco de claims.
+
+O catalogo forge-edition-repository-catalog.mjs e o adaptador neutro da edicao. Um checkout deve ser selecionado pelo Owner de maneira explicita. O catalogo revalida raiz canonica, origem Git e HEAD; antes dessa verificacao declara indisponibilidade. Mesmo com checkedOrigin=true, read/write/process permanecem sem grant ate os gates de identidade e consentimento reais. A composicao do Node Host usa este catalogo sem conceder poderes ao browser. As operacoes ordax_* continuam especificas do OrdaX e nao aparecem no catalogo Achegue-se.
+
+O teste forge-generic-repository.test.mjs exercita um Git temporario com origem Achegue-se, reivindicacao de Task, associacao de repositorio, autorizacao simulada do Owner com as classes reais e chamada JSON-RPC MCP de leitura. Ele tambem cobre rejeicao de origem adulterada, ausencia de grants e catalogo especifico do OrdaX. Nao confundir este fixture com acesso real ao repositorio privado do usuario.

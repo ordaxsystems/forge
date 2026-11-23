@@ -58,7 +58,7 @@ test('local permissions remain distinct from remote Runtime attestation',()=>{
   assert.match(reader,/proof\?\.source==='forge_platform_runtime'/);
   assert.match(local,/source:'forge_native_local_owner'/);
   assert.match(local,/localHostVerified:true,deviceBindingAttested:false/);
-  assert.match(local,/canonicalOrdaxRepositoryRemote/);
+  assert.match(local,/canonicalForgeGitHubRemote/);
   assert.match(local,/forge_local_repository_owner_oauth_required/);
   assert.match(local,/readDedicatedForgeProject\(this.store\)/);
 });

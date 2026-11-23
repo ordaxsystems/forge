@@ -17,6 +17,7 @@ import {ForgeRepositoryOwnerReadPort,ForgeRepositoryOwnerWritePort} from '../src
 import {ForgeLocalRepositoryOwnerBindings} from '../src/forge-local-repository-owner-bindings.mjs';
 import {FORGE_NATIVE_OAUTH_CLIENT_ID} from '../src/forge-product-session.mjs';
 import {parseEditionManifest} from '../src/forge-edition-config.mjs';
+import {createForgeEditionRepositoryCatalog} from '../src/forge-edition-repository-catalog.mjs';
 
 const MIME_EXT=new Map([['image/png','png'],['image/jpeg','jpg'],['image/webp','webp'],['image/gif','gif'],['image/avif','avif']]);
 const providerUnavailable=()=>{throw Error('provider_transport_unavailable_on_host');};
@@ -27,12 +28,14 @@ const providerUnavailable=()=>{throw Error('provider_transport_unavailable_on_ho
  * create a provider executor, workspace authority, grant store, or Runtime.
  */
 export function createHostApplication({productRoot,dataRoot,environment=process.env,fetchImpl=globalThis.fetch,
-  credentialStore,remoteSession=null,remoteFetchImpl=fetchImpl,nativeOwner=null,edition=null}={}) {
+  credentialStore,remoteSession=null,remoteFetchImpl=fetchImpl,nativeOwner=null,edition=null,editionCheckoutRoot=null}={}) {
   if(typeof productRoot!=='string'||!path.isAbsolute(productRoot)||
     typeof dataRoot!=='string'||!path.isAbsolute(dataRoot))throw Error('host_application_roots_required');
   const resolvedProductRoot=path.resolve(productRoot);
   const resolvedDataRoot=path.resolve(dataRoot);
   const selectedEdition=edition===null?null:parseEditionManifest(edition);
+  if(selectedEdition===null&&editionCheckoutRoot!==null)
+    throw Error('forge_edition_checkout_requires_edition');
   if(selectedEdition!==null&&(nativeOwner!==null||remoteSession!==null))
     throw Error('forge_edition_native_authority_not_configured');
   const assetsRoot=path.join(resolvedDataRoot,'assets');
@@ -68,7 +71,12 @@ export function createHostApplication({productRoot,dataRoot,environment=process.
     version:'node-host'
   });
   const {context,service,mcp}=kernel;
-  if(selectedEdition!==null)activateDedicatedForgeProject(service,selectedEdition);
+  if(selectedEdition!==null){
+    activateDedicatedForgeProject(service,selectedEdition);
+    // Origin verification is not file, Git, process or Owner permission.
+    service.repositoryCatalogPort=createForgeEditionRepositoryCatalog({
+      edition:selectedEdition,selectedRoot:editionCheckoutRoot});
+  }
   if(nativeOwner?.dedicatedProject===true){
     activateDedicatedForgeProject(service);
     service.repositoryCatalogPort=createForgeOrdaxRepositoryCatalog({
