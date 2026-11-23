@@ -1,7 +1,7 @@
 {
   "name": "@ordax/forge-bootstrap",
   "private": true,
-  "version": "0.2.0-alpha.42",
+  "version": "0.2.0-alpha.43",
   "type": "module",
   "description": "OrdaX Forge — Node-hosted development UI; Electron source remains an explicit desktop target.",
   "scripts": {
