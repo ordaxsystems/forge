@@ -148,7 +148,15 @@ export function createHostBrowserServer({productRoot,assetsRoot,invoke,readAsset
         let body=await fs.readFile(file);
         // Reuse the canonical product-brand source. The Host may override only
         // its presentation label, without forking the shared Forge UI.
-        if(url.pathname==='/src/product-brand.mjs'&&presentationName!==null){
+        if((url.pathname==='/'||url.pathname==='/ui.html')&&presentationName!==null){
+          const current=body.toString('utf8');
+          const original='<title>OrdaX Forge</title>';
+          if(!current.includes(original))
+            throw Error('forge_host_html_title_contract_changed');
+          const title=presentationName.replaceAll('&','&amp;')
+            .replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+          body=Buffer.from(current.replace(original,'<title>'+title+'</title>'),'utf8');
+        }        if(url.pathname==='/src/product-brand.mjs'&&presentationName!==null){
           const current=body.toString('utf8');
           const original="export const PRODUCT_NAME = 'OrdaX Forge';";
           if(!current.includes(original))

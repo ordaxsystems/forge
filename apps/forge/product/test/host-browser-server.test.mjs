@@ -250,7 +250,11 @@ test('edition Host derives branding from manifest without a second UI or source 
     assert.doesNotMatch(sourceB,/bearer|authorization|sessionId/i);
     assert.match(responseB.headers.get('content-security-policy'),/default-src 'none'/);
     assert.equal((await fetch(b.origin+'/ui.js')).status,200);
-    assert.equal((await fetch(b.origin+'/')).status,200);
+    const editionPage=await fetch(b.origin+'/');
+    assert.equal(editionPage.status,200);
+    assert.match(await editionPage.text(),/<title>Forge Achegue-se<\/title>/);
+    const defaultPage=await (await fetch(a.origin+'/')).text();
+    assert.match(defaultPage,/<title>OrdaX Forge<\/title>/);
   }finally{await original.close();await edition.close();}
   assert.throws(()=>createHostBrowserServer({
     productRoot,assetsRoot:path.join(productRoot,'data','assets'),
