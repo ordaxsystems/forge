@@ -90,11 +90,13 @@ $profileRoot = Join-Path $env:LOCALAPPDATA ('OrdaX\Forge\editions\' +
 # Reopening the desktop shortcut must focus this window, not spawn a second.
 $expectedAppArg = '--app=' + $origin + '/'
 $expectedProfileArg = '--user-data-dir=' + $profileRoot
+# Match this edition's app identity even when the Host's ephemeral port
+# changed after an update. Never close the ordinary user's Chrome profile.
 $editionBrowsers = @(Get-CimInstance Win32_Process -Filter "Name='chrome.exe'" |
   Where-Object {
     $line = [string]$_.CommandLine
     $unquoted = $line.Replace('"', '')
-    $unquoted.Contains($expectedAppArg) -and
+    $unquoted.Contains('--app=http://127.0.0.1:') -and
       $unquoted.Contains($expectedProfileArg)
   })
 if ($editionBrowsers.Count -gt 1) {
@@ -115,10 +117,22 @@ public static class ForgeEditionWindow {
 }
 '@
   }
-  [void][ForgeEditionWindow]::ShowWindowAsync($existing.MainWindowHandle, 9)
-  [void][ForgeEditionWindow]::SetForegroundWindow($existing.MainWindowHandle)
-  Write-Output ('FORGE_EDITION_UI_REUSED=' + $origin)
-  exit 0
+  $existingCommand = [string]$editionBrowsers[0].CommandLine
+  if ($existingCommand.Replace('"', '').Contains($expectedAppArg)) {
+    [void][ForgeEditionWindow]::ShowWindowAsync($existing.MainWindowHandle, 9)
+    [void][ForgeEditionWindow]::SetForegroundWindow($existing.MainWindowHandle)
+    Write-Output ('FORGE_EDITION_UI_REUSED=' + $origin)
+    exit 0
+  }
+  # The same edition profile points at a retired Host port. Close only that
+  # identified app window gracefully, and refuse to spawn on uncertain exit.
+  if (-not $existing.CloseMainWindow()) {
+    throw 'forge_edition_stale_ui_close_rejected'
+  }
+  if (-not $existing.WaitForExit(12000)) {
+    throw 'forge_edition_stale_ui_close_unconfirmed'
+  }
+  Write-Output 'FORGE_EDITION_STALE_UI_CLOSED=True'
 }
 $arguments = @('--app=' + $origin + '/',
   '--user-data-dir=' + $profileRoot, '--window-size=1260,820', '--no-first-run')

@@ -41,6 +41,12 @@ test('Achegue-se has a real live workbench separate from the overview and gated 
   assert.doesNotMatch(source,/repository_file_write|process_start|\\.click\\(/);
   assert.match(launcher,/forge_edition_multiple_ui_instances_detected/);
   assert.match(launcher,/FORGE_EDITION_UI_REUSED/);
+  assert.match(launcher,/forge_edition_stale_ui_close_rejected/);
+  assert.match(launcher,/forge_edition_stale_ui_close_unconfirmed/);
+  assert.match(launcher,/FORGE_EDITION_STALE_UI_CLOSED/);
+  assert.match(launcher,/\$unquoted\.Contains\('--app=http:\/\/127\.0\.0\.1:'\)/);
+  assert.ok(launcher.indexOf('CloseMainWindow()')<
+    launcher.lastIndexOf('Start-Process -FilePath $chromeExecutable'));
   assert.ok(launcher.indexOf('if ($editionBrowsers.Count -eq 1)')<
     launcher.lastIndexOf('Start-Process -FilePath $chromeExecutable'));
 });
