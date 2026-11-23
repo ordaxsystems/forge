@@ -336,7 +336,7 @@ test('Owner process monitor reports bounded Git timeouts separately from deliber
   assert.equal(ownerCheckStopReason(Error('unavailable')),'owner_or_repository_revoked');
 });
 
-test('PROCESS local binding gets bounded Git timeout without weakening read or OAuth',async t=>{
+test('all Owner root checks get bounded Git timeout without weakening grants or OAuth',async t=>{
   const f=await fixture(t),projectId=f.scope.projectId;
   f.trust.trustApp({expectedScopeHash:f.trust.appScopeHash()});
   f.trust.bindRemoteOwnerIdentity({subjectId:SUBJECT,issuer:ISSUER});
@@ -346,7 +346,11 @@ test('PROCESS local binding gets bounded Git timeout without weakening read or O
   f.roots.git=(...args)=>{timeouts.push(args[2]?.timeout);return originalGit(...args);};
   const args={projectId,taskId:f.taskId,repository:REPO};
   await f.roots.resolve({...args,access:'read'});
-  assert.deepEqual(timeouts,[4000,4000,4000]);
+  assert.deepEqual(timeouts,[12000,12000,12000]);
+  timeouts.length=0;
+  f.roots.approveWrite({projectId,repository:REPO});
+  await f.roots.resolve({...args,access:'write'});
+  assert.deepEqual(timeouts,[12000,12000,12000]);
   timeouts.length=0;
   await f.roots.resolve({...args,access:'process'});
   assert.deepEqual(timeouts,[12000,12000,12000]);
