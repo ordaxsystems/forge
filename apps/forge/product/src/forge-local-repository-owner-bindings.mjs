@@ -70,7 +70,9 @@ export class ForgeLocalRepositoryOwnerBindings {
       throw Error('forge_local_repository_owner_identity_required');
     return {sessionId:ws.id,ownerSubjectId:owner.subjectId.toLowerCase()};
   }
-  verifiedRoot(repository,selectedRoot){
+  verifiedRoot(repository,selectedRoot,access='read'){
+    if(!['read','write','process'].includes(access))
+      throw Error('forge_local_repository_access_denied');
     if(typeof selectedRoot!=='string'||!path.isAbsolute(selectedRoot)||
        selectedRoot.includes('\0'))throw Error('forge_local_repository_root_invalid');
     const root=path.resolve(selectedRoot),stat=fs.lstatSync(root);
@@ -80,7 +82,7 @@ export class ForgeLocalRepositoryOwnerBindings {
        this.forbidden.some(blocked=>within(blocked,root)||within(root,blocked)))
       throw Error('forge_local_repository_root_denied');
     const git=args=>String(this.git('git',['-C',root,...args],{
-      encoding:'utf8',timeout:4000,maxBuffer:4096,windowsHide:true,
+      encoding:'utf8',timeout:access==='process'?12000:4000,maxBuffer:4096,windowsHide:true,
        env:{...forgeExternalProcessEnvironment(),GIT_OPTIONAL_LOCKS:'0',
         GIT_TERMINAL_PROMPT:'0'}
     })).trim();
@@ -206,7 +208,7 @@ export class ForgeLocalRepositoryOwnerBindings {
         try{
           const verified=this.owner(projectId,row.repository);
           if(verified.ownerSubjectId!==row.ownerSubjectId)continue;
-          const current=this.verifiedRoot(row.repository,row.root);
+          const current=this.verifiedRoot(row.repository,row.root,access);
           if(current.identity===row.identity)return true;
         }catch{}
       }
@@ -225,7 +227,7 @@ export class ForgeLocalRepositoryOwnerBindings {
     if(access==='process'&&(!Number.isFinite(Date.parse(row.processApprovedAt||''))||
        Date.parse(row.processApprovedAt)>this.clock()))
       throw Error('forge_local_repository_process_approval_required');
-    const current=this.verifiedRoot(repository,row.root);
+    const current=this.verifiedRoot(repository,row.root,access);
     if(current.identity!==row.identity)throw Error('forge_local_repository_physical_identity_changed');
     const now=this.clock();
     return {projectId,taskId,repository,authority:'forge_native_owner',
