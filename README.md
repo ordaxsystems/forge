@@ -29,3 +29,16 @@ A validação lógica integral da nova estrutura passou: **104/104 testes** (edi
 ## Regras
 
 Não duplicar MCP, SQLite, dispatcher, memória, política ou contratos. Separar integração de projeto por adaptadores explícitos; nunca inferir grants de um nome de edição. Execução feita por GPT/MCP deve publicar recibos verificáveis; status textual não prova efeito físico. Consultar `AGENTS.md` e `docs/ARCHITECTURE.md` antes de modificar código.
+
+## Edicoes de desenvolvimento (Node Host isolado)
+
+O mesmo nucleo do Forge pode agora inicializar um projeto dedicado em cada edicao, sem mudar a instalacao OrdaX existente. Use, a partir da raiz do repositorio:
+
+```powershell
+npm run start --prefix apps/forge -- --forge-edition=acheguese
+npm run start --prefix apps/forge -- --forge-edition=ordax
+```
+
+Esta entrada e **Node Host local sem grants nativos/remotos**: permite validar o projeto, coordenador, tarefas, memoria e visualizacao passiva. Ela nao autoriza terminal, arquivos, Git ou conexao MCP remota ao GPT por simplesmente escolher a edicao. A instalacao real do OrdaX continua no perfil original enquanto o cutover nao for provado. E2E do MCP universal e instaladores das duas edicoes ainda sao gates pendentes.
+
+O contrato declarativo esta em `editions/*/edition.json`. Seu parser e armazenado junto do runtime empacotavel em `apps/forge/product/src/forge-edition-config.mjs`; `packages/edition-config` apenas reexporta esse codigo (sem segunda implementacao). A politica de selecao de edicao e isolamento de dados tem testes vinculados ao CI.

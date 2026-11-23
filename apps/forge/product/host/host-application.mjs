@@ -16,6 +16,7 @@ import {createForgeOrdaxProductMcp} from '../src/forge-ordax-product-mcp.mjs';
 import {ForgeRepositoryOwnerReadPort,ForgeRepositoryOwnerWritePort} from '../src/forge-repository-owner-read-port.mjs';
 import {ForgeLocalRepositoryOwnerBindings} from '../src/forge-local-repository-owner-bindings.mjs';
 import {FORGE_NATIVE_OAUTH_CLIENT_ID} from '../src/forge-product-session.mjs';
+import {parseEditionManifest} from '../src/forge-edition-config.mjs';
 
 const MIME_EXT=new Map([['image/png','png'],['image/jpeg','jpg'],['image/webp','webp'],['image/gif','gif'],['image/avif','avif']]);
 const providerUnavailable=()=>{throw Error('provider_transport_unavailable_on_host');};
@@ -26,14 +27,17 @@ const providerUnavailable=()=>{throw Error('provider_transport_unavailable_on_ho
  * create a provider executor, workspace authority, grant store, or Runtime.
  */
 export function createHostApplication({productRoot,dataRoot,environment=process.env,fetchImpl=globalThis.fetch,
-  credentialStore,remoteSession=null,remoteFetchImpl=fetchImpl,nativeOwner=null}={}) {
+  credentialStore,remoteSession=null,remoteFetchImpl=fetchImpl,nativeOwner=null,edition=null}={}) {
   if(typeof productRoot!=='string'||!path.isAbsolute(productRoot)||
     typeof dataRoot!=='string'||!path.isAbsolute(dataRoot))throw Error('host_application_roots_required');
   const resolvedProductRoot=path.resolve(productRoot);
   const resolvedDataRoot=path.resolve(dataRoot);
+  const selectedEdition=edition===null?null:parseEditionManifest(edition);
+  if(selectedEdition!==null&&(nativeOwner!==null||remoteSession!==null))
+    throw Error('forge_edition_native_authority_not_configured');
   const assetsRoot=path.join(resolvedDataRoot,'assets');
   fs.mkdirSync(assetsRoot,{recursive:true});
-  const store=new Store(path.join(resolvedDataRoot,'ordax-forge.sqlite'));
+  const store=new Store(path.join(resolvedDataRoot,selectedEdition?.profile.databaseFile??'ordax-forge.sqlite'));
   const recoveredRuns=store.recoverInterruptedRuns();
   store.updateWorkspaceMetadata({last_started_at:new Date().toISOString(),recovered_runs_on_start:recoveredRuns,
     sqlite_open_retries:store.openRetryCount,execution_surface:'node_host'});
@@ -64,6 +68,7 @@ export function createHostApplication({productRoot,dataRoot,environment=process.
     version:'node-host'
   });
   const {context,service,mcp}=kernel;
+  if(selectedEdition!==null)activateDedicatedForgeProject(service,selectedEdition);
   if(nativeOwner?.dedicatedProject===true){
     activateDedicatedForgeProject(service);
     service.repositoryCatalogPort=createForgeOrdaxRepositoryCatalog({

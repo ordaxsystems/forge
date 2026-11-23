@@ -1,9 +1,16 @@
+import {parseEditionManifest} from './forge-edition-config.mjs';
+
 // Dedicated deployment scope stored in the SAME Forge workspace-session
 // metadata as every other process-local product setting. No second Store,
 // per-repository project records or parallel coordination DB.
 export const ORDAX_FORGE_PROJECT_KEY='ordax-os';
 export const ORDAX_FORGE_PROJECT_NAME='OrdaX OS';
 const SCHEMA='ordax.forge.dedicated-project/1';
+const EDITION_SCHEMA='forge.dedicated-project/2';
+const PROJECT_ID=/^project_[A-Za-z0-9-]{1,100}$/;
+const EDITION_ID=/^[a-z][a-z0-9-]{1,39}$/;
+const REPOSITORY=/^[A-Za-z0-9][A-Za-z0-9-]{0,38}\/[A-Za-z0-9_.-]{1,100}$/;
+
 const FORBIDDEN=new Set([
   'project_create','project_quick_create','mission_create',
   'project_delete','project_rename','project_auto_title',
@@ -25,24 +32,43 @@ export function readDedicatedForgeProject(store){
   const session=store?.getWorkspaceSession?.();
   const state=session?.metadata?.forgeDedicatedProject;
   if(state===undefined)return null;
-  if(!state||state.schema!==SCHEMA||state.key!==ORDAX_FORGE_PROJECT_KEY||
-     typeof state.projectId!=='string'||!/^project_[A-Za-z0-9-]{1,100}$/.test(state.projectId))
+  if(!state||typeof state!=='object'||!PROJECT_ID.test(state.projectId||''))
     throw Error('forge_dedicated_project_metadata_invalid');
+  const previous=state.schema===SCHEMA;
+  if(previous && state.key!==ORDAX_FORGE_PROJECT_KEY)
+    throw Error('forge_dedicated_project_metadata_invalid');
+  if(!previous && (state.schema!==EDITION_SCHEMA||!EDITION_ID.test(state.editionId||'')||
+      !REPOSITORY.test(state.primaryRepository||'')||
+      typeof state.name!=='string'||state.name.length<3||state.name.length>70||
+      state.name.trim()!==state.name||state.key!==state.editionId))
+    throw Error('forge_dedicated_project_metadata_invalid');
+  const name=previous?ORDAX_FORGE_PROJECT_NAME:state.name;
   const row=store.db.prepare(
     'SELECT id,name FROM lab_projects WHERE id=? AND workspace_session_id=?'
   ).get(state.projectId,session.id);
-  if(!row||row.name!==ORDAX_FORGE_PROJECT_NAME)
+  if(!row||row.name!==name)
     throw Error('forge_dedicated_project_binding_invalid');
-  return Object.freeze({schema:SCHEMA,key:state.key,mode:'dedicated',
-    projectId:state.projectId,name:row.name,repositoryAuthority:'ordax_os_ownership_contract'});
+  return Object.freeze({schema:state.schema,key:state.key,mode:'dedicated',
+    projectId:state.projectId,name:row.name,editionId:previous?'ordax':state.editionId,
+    primaryRepository:previous?'ordaxsystems/ordax-os':state.primaryRepository,
+    repositoryAuthority:previous?'ordax_os_ownership_contract':'edition_manifest_no_grant'});
 }
-export function activateDedicatedForgeProject(service){
+
+export function activateDedicatedForgeProject(service,edition=null){
   const store=service?.store;
   if(!store?.db||typeof service.transaction!=='function'||typeof service.createProjectRecord!=='function')
     throw Error('forge_dedicated_project_owner_required');
+  const verified=edition===null?null:parseEditionManifest(edition);
+  const project=verified?.project??{
+    name:ORDAX_FORGE_PROJECT_NAME,
+    coordinator:'Administrador OrdaX OS',
+    description:'Evolução integrada do OrdaX OS e seus repositórios canônicos, com SSOT, claims, evidências e MCP-First.',
+    mission:'Coordenar o desenvolvimento dos repositórios OrdaX por Tasks, claims e evidências; não inferir permissões ou concluir efeitos sem recibo.'
+  };
+  const editionId=verified?.id??'ordax';
+  const repository=verified?.primaryRepository??'ordaxsystems/ordax-os';
   return service.transaction(()=>{
-    // Only Task→repository membership is stored here. Names, owners, repo
-    // URLs and capabilities remain defined exclusively by the OS manifest.
+    // One existing Task/repository membership table; no new ledger or scheduler.
     store.db.exec(`CREATE TABLE IF NOT EXISTS forge_work_repository_scope(
       task_id TEXT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
       project_id TEXT NOT NULL REFERENCES lab_projects(id) ON DELETE CASCADE,
@@ -50,28 +76,28 @@ export function activateDedicatedForgeProject(service){
       PRIMARY KEY(task_id,repository)
     )`);
     const existing=readDedicatedForgeProject(store);
-    if(existing)return existing;
-    // The Owner opts this *installation* into the new format. Historical
-    // projects, Tasks, claims, receipts and assets remain unchanged on disk;
-    // they are not promoted as current development work.
-    const projectId=service.createProjectRecord(ORDAX_FORGE_PROJECT_NAME,
-      'Evolução integrada do OrdaX OS e seus repositórios canônicos, com SSOT, claims, evidências e MCP-First.',
-      null,store.now());
-    // Reuse the existing canonical coordinator creation mechanics. No
-    // speculative GPT message, Work Task, provider send or remote operation.
+    if(existing){
+      if(existing.editionId!==editionId||existing.name!==project.name||
+         existing.primaryRepository!==repository)
+        throw Error('forge_edition_profile_mismatch');
+      return existing;
+    }
+    const projectId=service.createProjectRecord(project.name,project.description,null,store.now());
     service.mutate('orchestrator_create',{
-      projectId,name:'Administrador OrdaX OS',
-      mission:'Coordenar o desenvolvimento dos repositórios OrdaX por Tasks, claims e evidências; não inferir permissões ou concluir efeitos sem recibo.'
+      projectId,name:project.coordinator,mission:project.mission
     });
-    store.updateWorkspaceMetadata({forgeDedicatedProject:{
-      schema:SCHEMA,key:ORDAX_FORGE_PROJECT_KEY,projectId
-    }});
+    store.updateWorkspaceMetadata({forgeDedicatedProject:verified===null?
+      {schema:SCHEMA,key:ORDAX_FORGE_PROJECT_KEY,projectId}:
+      {schema:EDITION_SCHEMA,key:editionId,editionId,projectId,
+       name:project.name,primaryRepository:repository}});
     return readDedicatedForgeProject(store);
   });
 }
 export function enforceDedicatedForgeProject(store,operation,input){
   const scope=readDedicatedForgeProject(store);
   if(!scope)return null;
+  if(scope.editionId!=='ordax'&&operation.startsWith('ordax_'))
+    throw Error('forge_edition_specific_operation_unavailable');
   if(FORBIDDEN.has(operation))
     throw Error('forge_dedicated_project_operation_unavailable');
   if(SINGLE_REPOSITORY_PORTS.has(operation))
@@ -94,7 +120,8 @@ export function dedicatedForgeMcpOperations(store,operations,
   // New tools cannot be discovered merely because they have JSON schemas.
   // They require a real, trusted Forge-native Owner port in this process.
   return operations.filter(op=>
-    (scope?(!FORBIDDEN.has(op)&&!SINGLE_REPOSITORY_PORTS.has(op)):true)&&
+    (scope?(!FORBIDDEN.has(op)&&!SINGLE_REPOSITORY_PORTS.has(op)&&
+      (scope.editionId==='ordax'||!op.startsWith('ordax_'))):true)&&
     (!REPOSITORY_READ_PORTS.has(op)||
       (scope!==null&&repositoryReadPortAvailable===true))&&
     (!REPOSITORY_WRITE_PORTS.has(op)||

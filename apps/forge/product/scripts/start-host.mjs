@@ -43,7 +43,7 @@ const shutdown=()=>{
   return stopping;
 };
 try {
-  application=createHostApplication({productRoot,dataRoot,remoteSession,
+  application=createHostApplication({productRoot,dataRoot,remoteSession,edition:mode.edition,
     nativeOwner:mode.owner?{userRoot:mode.userRoot,dedicatedProject:true,
       documentsDirectory:resolveForgeNodeOwnerDocumentsDirectory()}:null});
   if(mode.owner)await application.startRemoteGateway();

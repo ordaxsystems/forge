@@ -43,3 +43,11 @@ Um checkpoint, handoff ou memória não é verdade definitiva. Antes de retomar,
 Hoje os módulos de MCP/execução ainda residem em `apps/forge/product/src`, incluindo arquivos específicos de OrdaX, e o Forge App possui rotas históricas de execução. A nova configuração de edições é real e testada, mas **não** significa que o Forge Achegue-se já executa tarefas nem que o MCP está universalizado. O corte exige extrair contratos genéricos sem copiar implementações e adaptar os consumidores existentes com testes E2E.
 
 Leia `docs/CUTOVER.md` para a sequência executável e gates.
+
+## Composicao das edicoes no runtime
+
+O manifesto versionado traz `id`, `primaryRepository`, `profile`, `mcp` e metadados do projeto dedicado. A regra e sempre escolher a edicao explicitamente. O parser pertence ao produto `apps/forge/product/src/forge-edition-config.mjs`, para existir tambem dentro do pacote Electron. `packages/edition-config` nao duplica implementacao.
+
+`activateDedicatedForgeProject(service, edition)` utiliza o mesmo SQLite Store, `lab_projects`, `tasks`, `lab_command_receipts` e mecanismos de transacao/claims da edicao OrdaX. O escopo e persistido por perfil; a leitura falha se o projeto real nao coincidir. Nenhuma opcao de edicao cria um grant.
+
+O Node Host de desenvolvimento so seleciona edicao fora do Owner Core, com `--forge-edition=<id>` e perfil separado. A edicao Achegue-se utiliza o mesmo codigo de App/Core mas permanece sem acesso a filesystem/Git/terminal/Runtime ate o MCP oferecer ports nativos e autorizacao proprios. Operacoes `ordax_*` sao rejeitadas fora da edicao OrdaX. O caminho atual e uma etapa implementada de isolamento e nao o estado final do MCP universal.

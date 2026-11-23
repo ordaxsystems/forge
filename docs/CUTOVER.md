@@ -28,3 +28,15 @@
 `apps/forge/source-lock.json` e `apps/forge/product/OWNED-SOURCE.json` ainda têm consumidores reais em scripts de bootstrap, verificação e testes. Não são uma autorização de atualização/sincronização com `ordax-flow`; precisam ser substituídos por proveniência/candidatos canônicos do próprio Forge e, depois, removidos da fonte executável. Não deletar cegamente e quebrar o instalador.
 
 **Estado atual deste documento:** estruturação em andamento, não homologado e sem cutover da instalação existente.
+
+## Atualizacao de implementacao — edicoes multi-projeto
+
+- Ativacao de projetos dedicados agora usa o mesmo `forge-dedicated-project.mjs`, com manifesto de edicao validado para OrdaX ou Achegue-se e sem segundo banco/servico MCP.
+- No Host, `--forge-edition=ordax|acheguese` escolhe explicitamente um perfil local de desenvolvimento isolado. Sem o argumento, o Host conserva seu comportamento anterior. O Owner Core existente nao aceita a selecao de edicao ate termos grants/cutover reais.
+- Cada edicao armazena o projeto dedicado e dados no proprio SQLite, com nome separado. Um objeto de configuracao nao concede autorizacao de terminal, arquivos, repo ou dispositivo.
+- `forge-dedicated-project` le o esquema OrdaX existente e o esquema de edicoes novo, sem regravar dados antigos. Isso e uma compatibilidade de **dados** necessaria ao corte fisico, nao fonte de codigo duplicada.
+- Edicoes nao OrdaX recusam operacoes `ordax_*` diretamente e no catalogo MCP. O Node Host experimental nao publica canal remoto nem abre ports nativos.
+- Verificacao integrada: dois nucleos simultaneos com bancos separados, Task e recibo idempotente, isolamento de projetos, rejeicao de escopo e retomada apos reinicio. O arquivo `apps/forge/product/test/forge-edition-runtime.test.mjs` integra esses cenarios ao gate da raiz.
+- Para distribuicao Windows, o modulo de validacao foi movido para dentro de `apps/forge/product/src` (incluso no closure do Electron); os workspaces apenas reexportam sua API. Evita import runtime que saia do pacote ASAR.
+
+**Nao afirmar cutover**: nao ha MCP Achegue-se conectado ao ChatGPT nem adaptadores Git/terminal autorizados, empacotamento das duas edicoes ou prova fisica de update da instalacao existente. O codigo antigo permanece na origem enquanto estes gates estiverem pendentes.

@@ -14,5 +14,11 @@
   "integration": {
     "adapter": "acheguese",
     "status": "cutover-pending"
+  },
+  "project": {
+    "name": "Achegue-se",
+    "coordinator": "Administrador Achegue-se",
+    "description": "Evolução do Achegue-se por Tasks, claims, memória e evidências; integração externa depende de grants reais.",
+    "mission": "Coordenar o desenvolvimento do Achegue-se, verificando fatos em fonte real e mantendo todos os efeitos sob o Forge MCP autorizado."
   }
 }

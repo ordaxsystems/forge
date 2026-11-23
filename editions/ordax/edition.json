@@ -14,5 +14,11 @@
   "integration": {
     "adapter": "ordax",
     "status": "cutover-pending"
+  },
+  "project": {
+    "name": "OrdaX OS",
+    "coordinator": "Administrador OrdaX OS",
+    "description": "Evolução integrada do OrdaX OS e seus repositórios canônicos, com SSOT, claims, evidências e MCP-First.",
+    "mission": "Coordenar o desenvolvimento dos repositórios OrdaX por Tasks, claims e evidências; não inferir permissões ou concluir efeitos sem recibo."
   }
 }
