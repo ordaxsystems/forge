@@ -117,7 +117,7 @@
   ],
   "workflow": {
     "title": "Fluxo obrigatório de evolução",
-    "summary": "Toda tarefa do Achegue-se é coordenada pelo Forge App/MCP. O App organiza a continuidade; somente as operações MCP realmente autorizadas produzem efeitos.",
+    "summary": "O GPT coordena o desenvolvimento e usa as ferramentas autorizadas do Forge MCP. O Forge App apenas armazena e apresenta Tasks, memória, progresso e recibos do Core canônico; não decide ou executa autonomamente.",
     "steps": [
       {
         "id": "discover",
