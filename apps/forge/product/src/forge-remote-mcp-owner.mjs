@@ -126,11 +126,17 @@ const NODE_REPOSITORY_READ_OPERATIONS=new Set([
   'repository_git_status','repository_git_diff','repository_git_log',
   'repository_git_branches'
 ]);
-// An edition may advertise only physical Git READ operations after an
-// Owner-selected root and live identity/grant check. No other native ports.
-export const FORGE_NODE_EDITION_READ_REMOTE_MCP_OPERATIONS=Object.freeze(
+// Editions share the same physical Git ports with independently approved
+// READ/WRITE/PROCESS. Catalog publication checks the actual live ports;
+// selecting an edition or logging in never grants an operation.
+const NODE_EDITION_OWNER_OPERATIONS=new Set([
+  ...NODE_REPOSITORY_READ_OPERATIONS,'repository_file_write',
+  'repository_process_start','repository_process_status',
+  'repository_process_logs','repository_process_list','repository_process_stop'
+]);
+export const FORGE_NODE_EDITION_OWNER_REMOTE_MCP_OPERATIONS=Object.freeze(
   FORGE_APP_MCP_OPERATIONS.filter(op=>NODE_SQLITE_OPERATIONS.has(op)||
-    NODE_REPOSITORY_READ_OPERATIONS.has(op)));
+    NODE_EDITION_OWNER_OPERATIONS.has(op)));
 export const FORGE_NODE_NATIVE_REMOTE_MCP_OPERATIONS=Object.freeze(
   FORGE_APP_MCP_OPERATIONS.filter(op=>NODE_SQLITE_OPERATIONS.has(op)||
     NODE_NATIVE_OPERATIONS.has(op)));

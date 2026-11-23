@@ -9,12 +9,13 @@ import {assertPassiveUiOperation,assertPassiveUiMcpMessage} from '../src/forge-p
 import {createHostBrowserServer} from './host-browser-server.mjs';
 import {ForgeMcpOwnerTrust} from '../src/forge-mcp-owner-trust.mjs';
 import {createForgeRemoteMcpOwner,FORGE_NODE_REMOTE_MCP_OPERATIONS,FORGE_NODE_NATIVE_REMOTE_MCP_OPERATIONS,
-  FORGE_NODE_EDITION_READ_REMOTE_MCP_OPERATIONS} from '../src/forge-remote-mcp-owner.mjs';
+  FORGE_NODE_EDITION_OWNER_REMOTE_MCP_OPERATIONS} from '../src/forge-remote-mcp-owner.mjs';
 import {createForgeNodeNativeOwnerPorts} from '../src/forge-node-native-owner-ports.mjs';
 import {activateDedicatedForgeProject,readDedicatedForgeProject} from '../src/forge-dedicated-project.mjs';
 import {createForgeOrdaxRepositoryCatalog} from '../src/forge-ordax-repository-catalog.mjs';
 import {createForgeOrdaxProductMcp} from '../src/forge-ordax-product-mcp.mjs';
 import {ForgeRepositoryOwnerReadPort,ForgeRepositoryOwnerWritePort} from '../src/forge-repository-owner-read-port.mjs';
+import {ForgeRepositoryOwnerProcessPort} from '../src/forge-repository-owner-process-port.mjs';
 import {ForgeLocalRepositoryOwnerBindings} from '../src/forge-local-repository-owner-bindings.mjs';
 import {FORGE_NATIVE_OAUTH_CLIENT_ID} from '../src/forge-product-session.mjs';
 import {parseEditionManifest} from '../src/forge-edition-config.mjs';
@@ -31,7 +32,9 @@ const providerUnavailable=()=>{throw Error('provider_transport_unavailable_on_ho
  */
 export function createHostApplication({productRoot,dataRoot,environment=process.env,fetchImpl=globalThis.fetch,
   credentialStore,remoteSession=null,remoteFetchImpl=fetchImpl,nativeOwner=null,
-  edition=null,editionCheckoutRoot=null,approveEditionRepositoryRead=false}={}) {
+  edition=null,editionCheckoutRoot=null,approveEditionRepositoryRead=false,
+  approveEditionRepositoryWrite=false,approveEditionRepositoryProcess=false,
+  revokeEditionRepositoryWrite=false,revokeEditionRepositoryProcess=false}={}) {
   if(typeof productRoot!=='string'||!path.isAbsolute(productRoot)||
     typeof dataRoot!=='string'||!path.isAbsolute(dataRoot))throw Error('host_application_roots_required');
   const resolvedProductRoot=path.resolve(productRoot);
@@ -39,11 +42,21 @@ export function createHostApplication({productRoot,dataRoot,environment=process.
   const selectedEdition=edition===null?null:parseEditionManifest(edition);
   const workspaceGuide=selectedEdition===null?null:
     loadForgeEditionWorkspaceGuide(path.resolve(resolvedProductRoot,'../../..'),selectedEdition);
-  if(selectedEdition===null&&(editionCheckoutRoot!==null||approveEditionRepositoryRead))
+  if(selectedEdition===null&&(editionCheckoutRoot!==null||approveEditionRepositoryRead||
+     approveEditionRepositoryWrite||approveEditionRepositoryProcess||
+     revokeEditionRepositoryWrite||revokeEditionRepositoryProcess))
     throw Error('forge_edition_checkout_requires_edition');
   if(approveEditionRepositoryRead!==false&&approveEditionRepositoryRead!==true)
     throw Error('forge_edition_repository_read_approval_invalid');
-  if(approveEditionRepositoryRead&&
+  if(![approveEditionRepositoryWrite,approveEditionRepositoryProcess,
+       revokeEditionRepositoryWrite,revokeEditionRepositoryProcess].every(x=>
+      x===true||x===false)||
+      (approveEditionRepositoryWrite&&revokeEditionRepositoryWrite)||
+      (approveEditionRepositoryProcess&&revokeEditionRepositoryProcess))
+    throw Error('forge_edition_repository_owner_approval_invalid');
+  if((approveEditionRepositoryRead||approveEditionRepositoryWrite||
+      approveEditionRepositoryProcess||revokeEditionRepositoryWrite||
+      revokeEditionRepositoryProcess)&&
      (remoteSession===null||editionCheckoutRoot===null))
     throw Error('forge_edition_repository_read_owner_required');
   // Edtion-specific remote session uses the EXISTING sealed Windows OAuth
@@ -180,7 +193,7 @@ export function createHostApplication({productRoot,dataRoot,environment=process.
         environment.ProgramData,environment['ProgramFiles(x86)']]
         .filter(p=>typeof p==='string'&&path.isAbsolute(p))
     }):null;
-  const restoreEditionReadPort=()=>{
+  const restoreEditionOwnerPorts=()=>{
     if(!editionOwnerRoots)return;
     const scope=readDedicatedForgeProject(store);
     if(approveEditionRepositoryRead){
@@ -196,12 +209,29 @@ export function createHostApplication({productRoot,dataRoot,environment=process.
         throw Error('forge_edition_repository_existing_grant_unverified');
       }
     }
-    if(editionOwnerRoots.hasApprovedRoot(scope.projectId)){
-      service.repositoryReadPort=new ForgeRepositoryOwnerReadPort({
-        store,repositoryCatalog:service.repositoryCatalogPort,
-        resolveOwnerBinding:scope=>editionOwnerRoots.resolve(scope)
-      });
-    }else service.repositoryReadPort=null;
+    // Owner launch approval/revocation is not a browser/MCP argument.
+    // Separate grants live in the existing SQLite; revocation has priority
+    // and does not affect other permissions or unrelated projects.
+    if(revokeEditionRepositoryWrite||revokeEditionRepositoryProcess){
+      const args={projectId:scope.projectId,repository:selectedEdition.primaryRepository};
+      if(revokeEditionRepositoryWrite)editionOwnerRoots.revokeWrite(args);
+      if(revokeEditionRepositoryProcess)editionOwnerRoots.revokeProcess(args);
+    }
+    if(approveEditionRepositoryWrite||approveEditionRepositoryProcess){
+      if(!editionOwnerRoots.hasApprovedRoot(scope.projectId))
+        throw Error('forge_edition_repository_read_approval_required');
+      const args={projectId:scope.projectId,repository:selectedEdition.primaryRepository};
+      if(approveEditionRepositoryWrite)editionOwnerRoots.approveWrite(args);
+      if(approveEditionRepositoryProcess)editionOwnerRoots.approveProcess(args);
+    }
+    const args={store,repositoryCatalog:service.repositoryCatalogPort,
+      resolveOwnerBinding:scope=>editionOwnerRoots.resolve(scope)};
+    service.repositoryReadPort=editionOwnerRoots.hasApprovedRoot(scope.projectId)
+      ?new ForgeRepositoryOwnerReadPort(args):null;
+    service.repositoryWritePort=editionOwnerRoots.hasApprovedRoot(scope.projectId,{access:'write'})
+      ?new ForgeRepositoryOwnerWritePort(args):null;
+    service.repositoryProcessPort=editionOwnerRoots.hasApprovedRoot(scope.projectId,{access:'process'})
+      ?new ForgeRepositoryOwnerProcessPort(args):null;
   };
   const remoteVersion=remoteSession===null?null:
     JSON.parse(fs.readFileSync(path.join(resolvedProductRoot,'package.json'),'utf8')).version;
@@ -212,9 +242,9 @@ export function createHostApplication({productRoot,dataRoot,environment=process.
     session:remoteSession,version:remoteVersion,
     displayName:selectedEdition?.label??'OrdaX Forge',
     allowedOperations:native?FORGE_NODE_NATIVE_REMOTE_MCP_OPERATIONS:
-      editionOwnerRoots?FORGE_NODE_EDITION_READ_REMOTE_MCP_OPERATIONS:
+       editionOwnerRoots?FORGE_NODE_EDITION_OWNER_REMOTE_MCP_OPERATIONS:
         FORGE_NODE_REMOTE_MCP_OPERATIONS,
-    onOwnerIdentityBound:restoreEditionReadPort,
+    onOwnerIdentityBound:restoreEditionOwnerPorts,
     authorizeFileRead:native?native.authorizeFileRead:()=>false,
     fetchImpl:remoteFetchImpl,
     onMutation:({operation,output})=>{

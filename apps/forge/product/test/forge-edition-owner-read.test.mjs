@@ -170,3 +170,188 @@ test('no explicit read approval or invalid origin means no repository tool catal
   assert.equal(app.service.repositoryWritePort,null);
   assert.equal(app.service.repositoryProcessPort,null);
 });
+
+
+test('edition Owner CLI requires separate native WRITE and PROCESS approval flags',()=>{
+  const env={LOCALAPPDATA:path.join(os.tmpdir(),'forge-approval-flags-test')};
+  const argv=(...flags)=>['node','host.mjs',...flags];
+  const owner=['--forge-owner-core','--forge-owner-core-approved','--forge-edition=acheguese'];
+  const root=path.join(os.tmpdir(),'forge-edition-owner-consent-root');
+  const selected='--forge-edition-repository-root='+root;
+  const write='--forge-edition-repository-write-approve';
+  const processFlag='--forge-edition-repository-process-approve';
+  const revokeWrite='--forge-edition-repository-write-revoke';
+  const revokeProcess='--forge-edition-repository-process-revoke';
+  const mode=resolveForgeNodeHostMode({productRoot,
+    argv:argv(...owner,selected,write,processFlag),environment:env,platform:'win32'});
+  assert.equal(mode.repositoryRoot,root);
+  assert.equal(mode.approveEditionRepositoryRead,false);
+  assert.equal(mode.approveEditionRepositoryWrite,true);
+  assert.equal(mode.approveEditionRepositoryProcess,true);
+  assert.equal(mode.revokeEditionRepositoryWrite,false);
+  assert.equal(mode.revokeEditionRepositoryProcess,false);
+  const revoking=resolveForgeNodeHostMode({productRoot,
+    argv:argv(...owner,selected,revokeWrite,revokeProcess),environment:env,platform:'win32'});
+  assert.equal(revoking.approveEditionRepositoryWrite,false);
+  assert.equal(revoking.approveEditionRepositoryProcess,false);
+  assert.equal(revoking.revokeEditionRepositoryWrite,true);
+  assert.equal(revoking.revokeEditionRepositoryProcess,true);
+  const readOnly=resolveForgeNodeHostMode({productRoot,
+    argv:argv(...owner,selected),environment:env,platform:'win32'});
+  assert.equal(readOnly.approveEditionRepositoryWrite,false);
+  assert.equal(readOnly.approveEditionRepositoryProcess,false);
+  for(const flags of [
+    [...owner,write], [...owner,processFlag],
+    [...owner,selected,write,write], [...owner,selected,processFlag,processFlag],
+    [...owner,selected,revokeWrite,revokeWrite],
+    [...owner,selected,revokeProcess,revokeProcess],
+    [...owner,selected,write,revokeWrite],
+    [...owner,selected,processFlag,revokeProcess],
+    [...owner,revokeWrite], [...owner,revokeProcess],
+    ['--forge-edition=acheguese',selected,revokeWrite],
+    ['--forge-edition=acheguese',selected,write],
+    ['--forge-edition=acheguese',selected,processFlag],
+    ['--forge-owner-core','--forge-owner-core-approved',selected,write],
+    ['--forge-owner-core','--forge-owner-core-approved',selected,processFlag]
+  ])assert.throws(()=>resolveForgeNodeHostMode({productRoot,
+    argv:argv(...flags),environment:env,platform:'win32'}));
+});
+
+test('edition grants READ, WRITE and PROCESS independently; same gateway recatalogs and restores verified approvals',async t=>{
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'forge-ache-owner-dev-'));
+  const checkout=path.join(dir,'checkout');fs.mkdirSync(checkout);
+  const physicalRoot=fs.realpathSync.native(checkout);
+  git(physicalRoot,'init','-q');
+  git(physicalRoot,'config','user.name','Forge Test');
+  git(physicalRoot,'config','user.email','test@example.invalid');
+  git(physicalRoot,'remote','add','origin','https://github.com/washingtonmsdj/acheguese.git');
+  fs.writeFileSync(path.join(physicalRoot,'README.md'),'Forge edition fixture\n');
+  git(physicalRoot,'add','README.md');git(physicalRoot,'commit','-qm','fixture');
+  const initialSha=git(physicalRoot,'rev-parse','HEAD');
+  const dataRoot=path.join(dir,'owner','data');
+  const calls=[],apps=[];
+  const fetchImpl=async(url,opts)=>{
+    const endpoint=new URL(url).pathname;
+    assert.equal(new URL(url).origin,'https://forge-mcp.ordax.com.br');
+    calls.push({endpoint,payload:JSON.parse(opts.body)});
+    return new Response(JSON.stringify({ok:true,last_seen_at:'2026-11-23T03:00:00.000Z'}),
+      {status:200,headers:{'content-type':'application/json'}});
+  };
+  const start=async approvals=>{
+    const app=createHostApplication({productRoot,dataRoot,edition,
+      editionCheckoutRoot:physicalRoot,remoteSession:session,
+      remoteFetchImpl:fetchImpl,environment:{},...approvals});
+    apps.push(app);
+    const trust=new ForgeMcpOwnerTrust({store:app.store,appIdentity:path.dirname(dataRoot),
+      scopeSignature:id=>'app-private:'+id});
+    if(!trust.isAppTrusted())trust.trustApp({expectedScopeHash:trust.appScopeHash()});
+    await app.remoteGateway.register();
+    return app;
+  };
+  let app;
+  t.after(()=>{
+    for(const instance of apps){try{instance.close();}catch{}}
+    fs.rmSync(dir,{recursive:true,force:true});
+  });
+  // A WRITE or PROCESS command cannot bypass a previous verified local READ root.
+  const noRead=await start({approveEditionRepositoryWrite:false});
+  const scope=readDedicatedForgeProject(noRead.store);
+  assert.equal(noRead.service.repositoryReadPort,null);
+  assert.equal(noRead.service.repositoryWritePort,null);
+  assert.equal(noRead.service.repositoryProcessPort,null);
+  noRead.close();apps.pop();
+  const lacksRoot=createHostApplication({productRoot,dataRoot,edition,
+    editionCheckoutRoot:physicalRoot,approveEditionRepositoryWrite:true,
+    remoteSession:session,remoteFetchImpl:fetchImpl});
+  apps.push(lacksRoot);
+  await assert.rejects(lacksRoot.remoteGateway.register(),
+    /forge_edition_repository_read_approval_required/);
+  lacksRoot.close();apps.pop();
+  app=await start({approveEditionRepositoryRead:true});
+  assert.ok(app.service.repositoryReadPort);
+  assert.equal(app.service.repositoryWritePort,null);
+  assert.equal(app.service.repositoryProcessPort,null);
+  app.close();apps.pop();
+
+  app=await start({approveEditionRepositoryWrite:true});
+  assert.ok(app.service.repositoryReadPort);
+  assert.ok(app.service.repositoryWritePort);
+  assert.equal(app.service.repositoryProcessPort,null);
+  let presence=calls.filter(x=>x.endpoint.endsWith('/instance/presence')).at(-1);
+  assert.ok(presence.payload.catalog.some(x=>x.name==='forge_repository_file_write'));
+  assert.ok(presence.payload.catalog.some(x=>x.name==='forge_repository_file_read'));
+  assert.ok(!presence.payload.catalog.some(x=>x.name==='forge_repository_process_start'));
+  const coordinators=(await app.service.invoke(app.context,'orchestrators_list',
+    {projectId:scope.projectId})).orchestrators;
+  const work=(await app.service.invoke(app.context,'work_create',{
+    projectId:scope.projectId,orchestratorId:coordinators[0].id,
+    title:'Owner-approved Achegue-se fixture',requestId:'ache_native_owner_dev_work_1'})).result;
+  const claim=(await app.service.invoke(app.context,'work_claim',{
+    projectId:scope.projectId,taskId:work.taskId,action:'acquire',
+    chatLabel:'native-edition-tests',requestId:'ache_native_owner_dev_claim_1'})).result;
+  await app.service.invoke(app.context,'work_repositories_set',{
+    projectId:scope.projectId,taskId:work.taskId,repositories:[edition.primaryRepository],
+    claimToken:claim.claimToken,claimGeneration:claim.claim.generation,
+    requestId:'ache_native_owner_dev_scope_1'});
+  const req={projectId:scope.projectId,taskId:work.taskId,
+    repository:edition.primaryRepository,claimToken:claim.claimToken,
+    claimGeneration:claim.claim.generation,expectedHeadSha:initialSha};
+  await assert.rejects(app.service.invoke(app.context,'repository_process_start',{
+    ...req,argv:[process.execPath,'--version'],requestId:'no_process_grant_1'
+  }),/forge_repository_process_owner_grant_required/);
+  const written=await app.service.invoke(app.context,'repository_file_write',{
+    ...req,path:'forge-edition-proof.txt',content:'Forge-native write checked\n',
+    requestId:'ache_native_owner_dev_write_1'});
+  assert.equal(written.status,'succeeded');
+  assert.equal(fs.readFileSync(path.join(physicalRoot,'forge-edition-proof.txt'),'utf8'),
+    'Forge-native write checked\n');
+  app.close();apps.pop();
+
+  app=await start({approveEditionRepositoryProcess:true});
+  assert.ok(app.service.repositoryReadPort);
+  assert.ok(app.service.repositoryWritePort,'WRITE consent persists independently');
+  assert.ok(app.service.repositoryProcessPort);
+  presence=calls.filter(x=>x.endpoint.endsWith('/instance/presence')).at(-1);
+  assert.ok(presence.payload.catalog.some(x=>x.name==='forge_repository_process_start'));
+  assert.ok(presence.payload.catalog.some(x=>x.name==='forge_repository_file_write'));
+  assert.ok(!presence.payload.catalog.some(x=>x.name.startsWith('forge_ordax_')));
+  // This command observes Node's version only, with no shell and no source mutation.
+  const spawnReceipt=await app.service.invoke(app.context,'repository_process_start',{
+    ...req,argv:[process.execPath,'--version'],timeoutMs:5000,
+    requestId:'ache_native_owner_dev_process_1'});
+  assert.equal(spawnReceipt.status,'succeeded');
+  assert.equal(spawnReceipt.result.ownerProcessGrantVerified,true);
+  assert.equal(spawnReceipt.result.processExecutionAccepted,true);
+  await new Promise(resolve=>setTimeout(resolve,500));
+  app.close();apps.pop();
+
+  app=await start({});
+  assert.ok(app.service.repositoryReadPort);
+  assert.ok(app.service.repositoryWritePort);
+  assert.ok(app.service.repositoryProcessPort,'PROCESS consent persists only for identical Owner/root');
+  app.close();apps.pop();
+
+  app=await start({revokeEditionRepositoryWrite:true});
+  assert.ok(app.service.repositoryReadPort);
+  assert.equal(app.service.repositoryWritePort,null,'WRITE revocation removes its port');
+  assert.ok(app.service.repositoryProcessPort,'WRITE revocation does not revoke PROCESS');
+  presence=calls.filter(x=>x.endpoint.endsWith('/instance/presence')).at(-1);
+  assert.equal(presence.payload.catalog.some(x=>x.name==='forge_repository_file_write'),false);
+  assert.equal(presence.payload.catalog.some(x=>x.name==='forge_repository_process_start'),true);
+  app.close();apps.pop();
+
+  app=await start({revokeEditionRepositoryProcess:true});
+  assert.ok(app.service.repositoryReadPort,'READ persists after both independent revocations');
+  assert.equal(app.service.repositoryWritePort,null);
+  assert.equal(app.service.repositoryProcessPort,null,'PROCESS revocation removes its port');
+  presence=calls.filter(x=>x.endpoint.endsWith('/instance/presence')).at(-1);
+  assert.equal(presence.payload.catalog.some(x=>x.name==='forge_repository_file_write'),false);
+  assert.equal(presence.payload.catalog.some(x=>x.name==='forge_repository_process_start'),false);
+  await assert.rejects(app.service.invoke(app.context,'repository_process_start',{
+    ...req,argv:[process.execPath,'--version'],requestId:'revoked_process_attempt'
+  }),/forge_repository_process_owner_grant_required/);
+  git(physicalRoot,'remote','set-url','origin','https://github.com/unrelated/unrelated.git');
+  const readback=await app.service.invoke(app.context,'repository_file_read',{
+    ...req,path:'README.md'}).then(()=>null,e=>e.message);
+  assert.ok(readback,'changed origin must be denied even with previously published catalog');
+});

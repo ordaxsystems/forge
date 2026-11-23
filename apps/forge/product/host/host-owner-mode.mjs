@@ -10,6 +10,10 @@ const OWNER='--forge-owner-core',APPROVED='--forge-owner-core-approved';
 const EDITION_APPROVAL='--forge-edition-mcp-approve';
 const REPO_PREFIX='--forge-edition-repository-root=';
 const REPO_READ_APPROVAL='--forge-edition-repository-read-approve';
+const REPO_WRITE_APPROVAL='--forge-edition-repository-write-approve';
+const REPO_PROCESS_APPROVAL='--forge-edition-repository-process-approve';
+const REPO_WRITE_REVOKE='--forge-edition-repository-write-revoke';
+const REPO_PROCESS_REVOKE='--forge-edition-repository-process-revoke';
 
 /**
  * Switch the existing Node Host from its isolated test profile to the
@@ -56,17 +60,30 @@ export function resolveForgeNodeHostMode({
     resolveEdition(path.resolve(productRoot,'../../..'),editions[0].slice('--forge-edition='.length)):null;
   const selectedRoots=argv.filter(arg=>typeof arg==='string'&&arg.startsWith(REPO_PREFIX));
   const readApprovals=argv.filter(arg=>arg===REPO_READ_APPROVAL);
-  if(selectedRoots.length>1||readApprovals.length>1)
+  const writeApprovals=argv.filter(arg=>arg===REPO_WRITE_APPROVAL);
+  const processApprovals=argv.filter(arg=>arg===REPO_PROCESS_APPROVAL);
+  const writeRevocations=argv.filter(arg=>arg===REPO_WRITE_REVOKE);
+  const processRevocations=argv.filter(arg=>arg===REPO_PROCESS_REVOKE);
+  if(selectedRoots.length>1||readApprovals.length>1||writeApprovals.length>1||
+     processApprovals.length>1||writeRevocations.length>1||processRevocations.length>1||
+     (writeApprovals.length&&writeRevocations.length)||
+     (processApprovals.length&&processRevocations.length))
     throw Error('forge_edition_repository_selection_ambiguous');
   const repositoryRoot=selectedRoots.length===1?selectedRoots[0].slice(REPO_PREFIX.length):null;
   if((repositoryRoot!==null&&(!path.isAbsolute(repositoryRoot)||
       repositoryRoot.includes('\0')||path.resolve(repositoryRoot)!==repositoryRoot))||
-     (readApprovals.length===1&&repositoryRoot===null))
+     ((readApprovals.length===1||writeApprovals.length===1||processApprovals.length===1||
+        writeRevocations.length===1||processRevocations.length===1)&&
+      repositoryRoot===null))
     throw Error('forge_edition_repository_root_invalid');
-  if((repositoryRoot!==null||readApprovals.length>0)&&edition===null)
+  if((repositoryRoot!==null||readApprovals.length>0||writeApprovals.length>0||
+      processApprovals.length>0||writeRevocations.length>0||
+      processRevocations.length>0)&&edition===null)
     throw Error('forge_edition_repository_requires_edition');
   if(selected===0&&approved===0){
-    if(editionApproval!==0||repositoryRoot!==null||readApprovals.length!==0)
+    if(editionApproval!==0||repositoryRoot!==null||readApprovals.length!==0||
+       writeApprovals.length!==0||processApprovals.length!==0||
+       writeRevocations.length!==0||processRevocations.length!==0)
       throw Error('forge_edition_repository_requires_native_owner');
     if(edition&&environment.ORDAX_ORCHESTRATOR_HOST_PROFILE_DIR)
       throw Error('forge_edition_profile_override_forbidden');
@@ -94,5 +111,9 @@ export function resolveForgeNodeHostMode({
   return Object.freeze({owner:true,edition,userRoot:editionRoot,
     credentialRoot:userRoot,dataRoot:path.join(editionRoot,'data'),
     approveEditionRemoteMcp:editionApproval===1,
-    repositoryRoot,approveEditionRepositoryRead:readApprovals.length===1});
+    repositoryRoot,approveEditionRepositoryRead:readApprovals.length===1,
+    approveEditionRepositoryWrite:writeApprovals.length===1,
+    approveEditionRepositoryProcess:processApprovals.length===1,
+    revokeEditionRepositoryWrite:writeRevocations.length===1,
+    revokeEditionRepositoryProcess:processRevocations.length===1});
 }

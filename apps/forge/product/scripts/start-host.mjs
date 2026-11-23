@@ -47,6 +47,10 @@ try {
   application=createHostApplication({productRoot,dataRoot,remoteSession,edition:mode.edition,
     editionCheckoutRoot:mode.repositoryRoot??null,
     approveEditionRepositoryRead:mode.approveEditionRepositoryRead??false,
+    approveEditionRepositoryWrite:mode.approveEditionRepositoryWrite??false,
+    approveEditionRepositoryProcess:mode.approveEditionRepositoryProcess??false,
+    revokeEditionRepositoryWrite:mode.revokeEditionRepositoryWrite??false,
+    revokeEditionRepositoryProcess:mode.revokeEditionRepositoryProcess??false,
     nativeOwner:mode.owner&&mode.edition===null?{userRoot:mode.userRoot,dedicatedProject:true,
       documentsDirectory:resolveForgeNodeOwnerDocumentsDirectory()}:null});
   // An explicit native Owner launch flag is the ONLY path to grant this
