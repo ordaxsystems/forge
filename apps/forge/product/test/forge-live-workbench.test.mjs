@@ -38,7 +38,7 @@ test('Achegue-se has a real live workbench separate from the overview and gated 
   assert.match(ui,/forge:document:edited/);
   assert.match(source,/repository_document_events/);
   assert.match(source,/project_administrator_snapshot/);
-  assert.doesNotMatch(source,/repository_file_write|process_start|\\.click\\(/);
+  assert.doesNotMatch(source,/repository_file_write|process_start|\.click\(/);
   assert.match(launcher,/forge_edition_multiple_ui_instances_detected/);
   assert.match(launcher,/FORGE_EDITION_UI_REUSED/);
   assert.match(launcher,/forge_edition_stale_ui_close_rejected/);

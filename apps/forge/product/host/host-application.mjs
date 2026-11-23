@@ -237,12 +237,19 @@ export function createHostApplication({productRoot,dataRoot,environment=process.
     JSON.parse(fs.readFileSync(path.join(resolvedProductRoot,'package.json'),'utf8')).version;
   if(remoteSession!==null&&(typeof remoteVersion!=='string'||remoteVersion.length>80))
     throw Error('forge_node_product_version_invalid');
+  // The Achegue-se edition publishes draft/open/apply/save, NOT raw remote
+  // file writes. The internal canonical writer remains available only to the
+  // verified shared-document save path. Other editions keep their contracts.
+  const editionMcpOperations=selectedEdition?.id==='acheguese'
+    ?FORGE_NODE_EDITION_OWNER_REMOTE_MCP_OPERATIONS.filter(op=>
+      op!=='repository_file_write')
+    :FORGE_NODE_EDITION_OWNER_REMOTE_MCP_OPERATIONS;
   const remote=remoteSession===null?null:createForgeRemoteMcpOwner({
     store,service,getContext:()=>context,ownerTrust:remoteOwnerTrust,
     session:remoteSession,version:remoteVersion,
     displayName:selectedEdition?.label??'OrdaX Forge',
     allowedOperations:native?FORGE_NODE_NATIVE_REMOTE_MCP_OPERATIONS:
-       editionOwnerRoots?FORGE_NODE_EDITION_OWNER_REMOTE_MCP_OPERATIONS:
+       editionOwnerRoots?editionMcpOperations:
         FORGE_NODE_REMOTE_MCP_OPERATIONS,
     onOwnerIdentityBound:restoreEditionOwnerPorts,
     authorizeFileRead:native?native.authorizeFileRead:()=>false,

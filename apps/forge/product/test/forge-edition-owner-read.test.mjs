@@ -292,7 +292,8 @@ test('edition grants READ, WRITE and PROCESS independently; same gateway recatal
   assert.ok(app.service.repositoryWritePort);
   assert.equal(app.service.repositoryProcessPort,null);
   let presence=calls.filter(x=>x.endpoint.endsWith('/instance/presence')).at(-1);
-  assert.ok(presence.payload.catalog.some(x=>x.name==='forge_repository_file_write'));
+  assert.equal(presence.payload.catalog.some(x=>x.name==='forge_repository_file_write'),false, 'Achegue-se raw remote writes must be hidden');
+  assert.ok(presence.payload.catalog.some(x=>x.name==='forge_repository_document_save'));
   assert.ok(presence.payload.catalog.some(x=>x.name==='forge_repository_file_read'));
   assert.ok(!presence.payload.catalog.some(x=>x.name==='forge_repository_process_start'));
   const coordinators=(await app.service.invoke(app.context,'orchestrators_list',
@@ -327,7 +328,8 @@ test('edition grants READ, WRITE and PROCESS independently; same gateway recatal
   assert.ok(app.service.repositoryProcessPort);
   presence=calls.filter(x=>x.endpoint.endsWith('/instance/presence')).at(-1);
   assert.ok(presence.payload.catalog.some(x=>x.name==='forge_repository_process_start'));
-  assert.ok(presence.payload.catalog.some(x=>x.name==='forge_repository_file_write'));
+  assert.equal(presence.payload.catalog.some(x=>x.name==='forge_repository_file_write'),false, 'Achegue-se raw remote writes must be hidden');
+  assert.ok(presence.payload.catalog.some(x=>x.name==='forge_repository_document_save'));
   assert.ok(!presence.payload.catalog.some(x=>x.name.startsWith('forge_ordax_')));
   // An unsupported Windows shell script must be a deterministic failed
   // command, not a phantom active process or an uncertain ledger receipt.
