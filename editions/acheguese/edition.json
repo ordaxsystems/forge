@@ -1,0 +1,18 @@
+{
+  "$schema": "forge.edition/1",
+  "id": "acheguese",
+  "label": "Forge Achegue-se",
+  "primaryRepository": "washingtonmsdj/acheguese",
+  "profile": {
+    "key": "acheguese-forge",
+    "databaseFile": "acheguese-forge.sqlite"
+  },
+  "mcp": {
+    "implementation": "forge-mcp",
+    "mode": "shared-code-isolated-state"
+  },
+  "integration": {
+    "adapter": "acheguese",
+    "status": "cutover-pending"
+  }
+}

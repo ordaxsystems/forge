@@ -1,0 +1,12 @@
+# Generated local state and secrets are never product source.
+**/node_modules/
+**/coverage/
+**/dist/
+**/.cache/
+**/*.log
+**/*.sqlite
+**/*.sqlite-*
+.env
+.env.*
+!.env.example
+*.local

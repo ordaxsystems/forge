@@ -1,0 +1,20 @@
+{
+  "name": "@forge/workspace",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "workspaces": [
+    "apps/forge",
+    "apps/forge-git",
+    "packages/*"
+  ],
+  "scripts": {
+    "validate:editions": "node --test packages/edition-config/test/*.test.mjs",
+    "validate:app": "npm run validate --prefix apps/forge",
+    "validate:forge-git": "npm test --prefix apps/forge-git",
+    "validate": "npm run validate:editions && npm run validate:app && npm run validate:forge-git"
+  }
+}

@@ -1,0 +1,44 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {loadEditionRegistry,parseEditionManifest,resolveEdition} from '../src/index.mjs';
+
+const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
+const existing = loadEditionRegistry(repoRoot);
+
+test('both editions use the same MCP implementation and isolated profiles',()=>{
+  assert.deepEqual(existing.map(x=>x.id), ['acheguese','ordax']);
+  assert.ok(existing.every(x=>x.mcp.implementation==='forge-mcp'));
+  assert.notEqual(existing[0].profile.key, existing[1].profile.key);
+  assert.notEqual(existing[0].profile.databaseFile, existing[1].profile.databaseFile);
+  assert.equal(resolveEdition(repoRoot,'acheguese').primaryRepository,'washingtonmsdj/acheguese');
+  assert.equal(resolveEdition(repoRoot,'ordax').primaryRepository,'ordaxsystems/ordax-os');
+});
+
+test('does not silently default to OrdaX for unknown editions',()=>{
+  assert.throws(()=>resolveEdition(repoRoot,'other'),/not_registered/);
+  assert.throws(()=>resolveEdition(repoRoot,'../ordax'),/invalid_id/);
+});
+
+test('edition file cannot mint grants or declare readiness without verification',()=>{
+  assert.throws(()=>parseEditionManifest({...existing[0], grants:['*']}),/invalid_root_fields/);
+  assert.throws(()=>parseEditionManifest({...existing[0], mcp:{implementation:'other-mcp',mode:'shared-code-isolated-state'}}),/mcp_must_be_shared/);
+  assert.throws(()=>parseEditionManifest({...existing[0], profile:{...existing[0].profile, databaseFile:'../../system.sqlite'}}),/invalid_database_file/);
+  assert.throws(()=>parseEditionManifest({...existing[0], primaryRepository:'some/repo;evil'}),/invalid_repository/);
+});
+
+test('registry refuses duplicate storage authority',()=>{
+  const root=fs.mkdtempSync(path.join(os.tmpdir(),'forge-editions-'));
+  try {
+    fs.mkdirSync(path.join(root,'editions','alpha'),{recursive:true});
+    fs.mkdirSync(path.join(root,'editions','bravo'),{recursive:true});
+    for(const [id,profile] of [['alpha',existing[0]],['bravo',existing[1]]]){
+      const data={...profile,id,profile:{key:'same-profile',databaseFile:'same.sqlite'}};
+      fs.writeFileSync(path.join(root,'editions',id,'edition.json'),JSON.stringify(data));
+    }
+    assert.throws(()=>loadEditionRegistry(root),/storage_collision/);
+  } finally {fs.rmSync(root,{recursive:true,force:true});}
+});

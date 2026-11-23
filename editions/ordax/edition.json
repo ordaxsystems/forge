@@ -1,0 +1,18 @@
+{
+  "$schema": "forge.edition/1",
+  "id": "ordax",
+  "label": "Forge OrdaX",
+  "primaryRepository": "ordaxsystems/ordax-os",
+  "profile": {
+    "key": "ordax-forge",
+    "databaseFile": "ordax-forge.sqlite"
+  },
+  "mcp": {
+    "implementation": "forge-mcp",
+    "mode": "shared-code-isolated-state"
+  },
+  "integration": {
+    "adapter": "ordax",
+    "status": "cutover-pending"
+  }
+}
