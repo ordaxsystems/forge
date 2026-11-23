@@ -10,7 +10,15 @@ import {dedicatedForgeMcpOperations} from '../src/forge-dedicated-project.mjs';
 const docs=['repository_document_open','repository_document_apply',
   'repository_document_list','repository_document_snapshot',
   'repository_document_events','repository_document_save'];
-const fakeStore={getWorkspaceSession:()=>({metadata:{}})};
+// Use a valid dedicated-project binding, not an unrelated empty session.
+const fakeStore={
+  getWorkspaceSession:()=>({id:'session_fixture',metadata:{
+    forgeDedicatedProject:{schema:'forge.dedicated-project/2',key:'acheguese',
+      editionId:'acheguese',projectId:'project_fixture',name:'Achegue-se',
+      primaryRepository:'washingtonmsdj/acheguese'}
+  }}),
+  db:{prepare:()=>({get:()=>({id:'project_fixture',name:'Achegue-se'})})}
+};
 
 test('Shared editor is advertised by the real Node edition Owner catalogue and not by an unapproved Node host',()=>{
   for(const op of docs){
