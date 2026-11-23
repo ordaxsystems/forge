@@ -40,3 +40,9 @@
 - Para distribuicao Windows, o modulo de validacao foi movido para dentro de `apps/forge/product/src` (incluso no closure do Electron); os workspaces apenas reexportam sua API. Evita import runtime que saia do pacote ASAR.
 
 **Nao afirmar cutover**: nao ha MCP Achegue-se conectado ao ChatGPT nem adaptadores Git/terminal autorizados, empacotamento das duas edicoes ou prova fisica de update da instalacao existente. O codigo antigo permanece na origem enquanto estes gates estiverem pendentes.
+
+### Smoke fisico do Node Host — Achegue-se
+
+Em Windows, no DESKTOP-4UFL03B, a edicao Achegue-se foi inicializada pelo host supervisionado com `node product/scripts/start-host.mjs --forge-edition=acheguese`. No listener loopback `127.0.0.1`, a sessao HTTP retornou 200; a consulta autenticada ao Core listou exatamente um projeto, `Achegue-se`, e `49` ferramentas expostas na projecao de status, sem entradas `ordax_devices/native/repository/execution`. O gateway MCP remoto permaneceu **desativado**; nenhuma execucao GPT foi solicitada. O processo supervisionado do smoke foi encerrado. Isto comprova startup/consulta local, nao acesso remoto ao ChatGPT nem autorizacao de efeitos no projeto.
+
+O runner Windows do primeiro CI ampliado exibiu duas falhas nas fixtures antigas do catalogo OrdaX, embora os testes de edicoes e os jobs Forge App/Git tenham passado. As fixtures agora usam um diretorio temporario canonizado antes de montar o checkout de teste, preservando as verificacoes de raiz real/remote correto em vez de relaxar a validacao da aplicacao.

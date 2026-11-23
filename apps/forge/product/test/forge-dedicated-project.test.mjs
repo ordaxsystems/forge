@@ -297,7 +297,7 @@ test('dedicated project metadata fails closed instead of switching to an archive
   }finally{s.close();}
 });
 test('OrdaX ownership catalogue is read-only and rejects an unrelated repository checkout',t=>{
-  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'forge-ordax-catalog-'));
+  const dir=fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(),'forge-ordax-catalog-')));
   t.after(()=>fs.rmSync(dir,{force:true,recursive:true}));
   const checkout=path.join(dir,'GitHub','ordax-os');
   fs.mkdirSync(path.join(checkout,'docs','contracts'),{recursive:true});
@@ -335,7 +335,7 @@ test('OrdaX ownership catalogue is read-only and rejects an unrelated repository
 
 
 test('Forge catalog tracks remote main monorepo ownership without changing stale local checkout',async t=>{
-  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'forge-canonical-monorepo-'));
+  const dir=fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(),'forge-canonical-monorepo-')));
   t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
   const checkout=path.join(dir,'GitHub','ordax-os');
   const contracts=path.join(checkout,'docs','contracts');
