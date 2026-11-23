@@ -95,7 +95,7 @@ test('External file drift is reported and canonical writer refuses stale source'
   assert.equal(reopened.result.sourceConflict,true);
   assert.equal(reopened.result.content,'Changed: first photo');
   await assert.rejects(f.run('repository_document_save',{...id,expectedRevision:1}),
-    /forge_file_version_conflict/);
+    /forge_document_source_conflict/);
   assert.equal(f.disk,'independent update');
   assert.equal(f.writes,0);
 });
