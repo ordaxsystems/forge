@@ -4,6 +4,7 @@
 // remain unchanged. Never copy command contents or secret-bearing fields.
 const PROJECT=/^project_[A-Za-z0-9-]{1,100}$/;
 const SHA=/^[a-f0-9]{64}$/;
+const REPO=/^[a-z0-9][a-z0-9-]{0,38}\/[a-z0-9_.-]{1,100}$/;
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 function safeReceiptProof(row){
   if(row.status!=='succeeded'||typeof row.result!=='string'||row.result.length>4096)
@@ -17,14 +18,17 @@ function safeReceiptProof(row){
     typeof value.sha256!=='string'||!SHA.test(value.sha256)||
     !Number.isSafeInteger(value.bytes)||value.bytes<0||value.bytes>65536)
     return null;
-  return {path:value.path,sha256:value.sha256,bytes:value.bytes};
+  // Native file receipts must preserve their Git repository identity.
+  if(row.operation==='repository_file_write'&&!REPO.test(value.repository||''))return null;
+  return {path:value.path,sha256:value.sha256,bytes:value.bytes,
+    ...(row.operation==='repository_file_write'?{repository:value.repository}:{})};
 }
 export function forgeProjectFileReceiptView(store,projectId,{limit=12}={}){
   if(!store?.db||!PROJECT.test(projectId)||!Number.isSafeInteger(limit)||limit<1||limit>24)
     throw Error('forge_file_receipt_scope_invalid');
-  const rows=store.db.prepare(`SELECT id AS commandId,request_id AS requestId,
+  const rows=store.db.prepare(`SELECT id AS commandId,request_id AS requestId,operation,
       status,updated_at AS updatedAt,result FROM lab_command_receipts
-    WHERE project_id=? AND operation='project_file_write'
+    WHERE project_id=? AND operation IN ('project_file_write','repository_file_write')
     ORDER BY rowid DESC LIMIT ?`).all(projectId,limit+1);
   // Transport evidence is an independent canonical event written ONLY after
   // an actual MCP tools/call returned a verified command. It does not identify
@@ -41,7 +45,7 @@ export function forgeProjectFileReceiptView(store,projectId,{limit=12}={}){
     ORDER BY e.seq DESC LIMIT 1`);
   return Object.freeze({
     items:Object.freeze(rows.slice(0,limit).map(({result,...row})=>{
-      const artifact=safeReceiptProof({result,status:row.status});
+      const artifact=safeReceiptProof({result,status:row.status,operation:row.operation});
       const observed=artifact?ingress.get(projectId,projectId,row.commandId,artifact.sha256):null;
       const mcpIngress=['remote_gateway','owner_loopback'].includes(observed?.ingress)?observed.ingress:null;
       const gatewayStarted=mcpIngress==='remote_gateway'&&
@@ -49,7 +53,7 @@ export function forgeProjectFileReceiptView(store,projectId,{limit=12}={}){
         UUID.test(observed?.gatewayAttemptId||'')&&
         UUID.test(observed?.gatewayAgentInstanceId||'');
       return Object.freeze({
-        ...row,operation:'project_file_write',
+        ...row,
         historicalReadbackVerified:artifact!==null,
         currentFileReverified:false,
         mcpToolCallObserved:mcpIngress!==null,

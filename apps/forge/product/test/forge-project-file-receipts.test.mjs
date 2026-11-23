@@ -12,25 +12,35 @@ test('administrator and restart handoff show canonical file write receipts witho
   const service=new OrchestratorService({store,authorize:({context:who})=>who===context});
   const p=(await service.invoke(context,'project_quick_create',{requestId:'create_a',creationNonce:'receipt_a'})).result;
   const other=(await service.invoke(context,'project_quick_create',{requestId:'create_b',creationNonce:'receipt_b'})).result;
-  const insert=(projectId,id,status,result)=>{
+  const insert=(projectId,id,status,result,operation='project_file_write')=>{
     const now=store.now();
     store.db.prepare(`INSERT INTO lab_command_receipts
       (id,workspace_session_id,actor_id,client_id,request_id,project_id,
        operation,input_hash,status,result,created_at,updated_at)
-      VALUES(?,?,?,?,?,?,'project_file_write',?,?,?,?,?)`)
+      VALUES(?,?,?,?,?,?,?, ?,?,?,?,?)`)
       .run(id,context.workspaceSessionId,'owner','desktop','request_'+id,
-        projectId,'a'.repeat(64),status,result,now,now);
+        projectId,operation,'a'.repeat(64),status,result,now,now);
   };
   const real={path:'index.html',bytes:27,sha256:'b'.repeat(64),
     verified:true,verification:'sha256_readback',content:'NEVER_EXPOSE_FILE_CONTENT'};
   insert(p.projectId,'command_proof','succeeded',JSON.stringify(real));
+  insert(p.projectId,'command_native','succeeded',JSON.stringify({
+    ...real,path:'docs/native-probe.txt',repository:'washingtonmsdj/acheguese',
+    content:'NATIVE_PROOF_SECRET_DO_NOT_ECHO'
+  }),'repository_file_write');
   insert(p.projectId,'command_failed','failed',JSON.stringify(real));
   insert(p.projectId,'command_corrupt','uncertain','{invalid');
   insert(other.projectId,'command_other','succeeded',JSON.stringify({
     ...real,path:'other-project-secret.html'
   }));
   const receipt=forgeProjectFileReceiptView(store,p.projectId,{limit:10});
-  assert.equal(receipt.items.length,3);
+  assert.equal(receipt.items.length,4);
+  const native=receipt.items.find(row=>row.commandId==='command_native');
+  assert.equal(native.operation,'repository_file_write');
+  assert.equal(native.historicalReadbackVerified,true);
+  assert.equal(native.artifact.repository,'washingtonmsdj/acheguese');
+  assert.equal(native.artifact.path,'docs/native-probe.txt');
+  assert.equal(native.mcpToolCallObserved,false,'direct inserted receipt does not prove MCP ingress');
   const proof=receipt.items.find(row=>row.commandId==='command_proof');
   assert.deepEqual(proof.artifact,{path:'index.html',bytes:27,sha256:'b'.repeat(64)});
   assert.equal(proof.requestId,'request_command_proof');
@@ -41,11 +51,12 @@ test('administrator and restart handoff show canonical file write receipts witho
   assert.equal(receipt.items.find(row=>row.commandId==='command_failed').historicalReadbackVerified,false);
   assert.equal(receipt.items.find(row=>row.commandId==='command_corrupt').historicalReadbackVerified,false);
   assert.equal(JSON.stringify(receipt).includes('NEVER_EXPOSE_FILE_CONTENT'),false);
+  assert.equal(JSON.stringify(receipt).includes('NATIVE_PROOF_SECRET_DO_NOT_ECHO'),false);
   assert.equal(JSON.stringify(receipt).includes('other-project-secret.html'),false);
   const admin=forgeProjectAdministratorView(store,p.projectId);
   const handoff=forgeProjectHandoffView(store,p.projectId);
-  assert.equal(admin.recentFileWriteReceipts.length,3);
-  assert.equal(handoff.recentFileWriteReceipts.length,3);
+  assert.equal(admin.recentFileWriteReceipts.length,4);
+  assert.equal(handoff.recentFileWriteReceipts.length,4);
   assert.equal(admin.recentFileWriteReceipts[0].gptToolInvocationVerified,false);
   assert.equal(handoff.recentFileWriteReceipts.find(x=>x.commandId==='command_proof').artifact.path,'index.html');
   assert.equal(JSON.stringify(admin).includes('other-project-secret.html'),false);

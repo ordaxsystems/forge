@@ -162,7 +162,7 @@ export function mountOrchestratorUi({api,onScopeChange,onOpenWork,onShowCoordina
   const call=(operation,input={})=>api.orchestratorInvoke(operation,input);
   // The dedicated dashboard is a read-only projection of the existing Work,
   // repository and memory results. No second store, timer, GPT dispatch or IPC write.
-  let fdView='overview',fdWorks=null,fdRepositories=null,fdCoordinations=null,fdMemory=null,fdHostStatus=null;
+  let fdView='overview',fdWorks=null,fdRepositories=null,fdCoordinations=null,fdMemory=null,fdHostStatus=null,fdEvidenceSnapshot=null;
   const fd=id=>$(id);
   const fdLabels={running:'Em andamento',ready:'Aguardando',attention:'Revisar',completed:'Concluída'};
   const fdSections={overview:'Visão geral',architecture:'Arquitetura',tasks:'Tarefas',agents:'Agentes',
@@ -461,12 +461,56 @@ export function mountOrchestratorUi({api,onScopeChange,onOpenWork,onShowCoordina
     }else if(fdView==='memory'){
       fdLine(list,'Memória de '+(dedicatedScope?.name||'projeto'),fdMemory?'Projeção canônica disponível':'Ainda não consultada ou indisponível');
     }else if(fdView==='evidence'){
-      fdLine(list,'Recibos de execução','Consultar o estado canônico pelo Forge MCP antes de qualquer nova ação.');
-      fdLine(list,'Execuções incertas','Nunca repetir uma operação somente porque falta o resultado.');
+      const snapshot=fdEvidenceSnapshot?.project?.id===projectId?fdEvidenceSnapshot:null;
+      if(!snapshot){fdEmpty(list,'Aguardando leitura do ledger canônico de evidências.');}
+      else{
+        const processes=Array.isArray(snapshot.recentRepositoryProcesses)?snapshot.recentRepositoryProcesses:[];
+        const writes=Array.isArray(snapshot.recentFileWriteReceipts)?snapshot.recentFileWriteReceipts:[];
+        const unresolved=Array.isArray(snapshot.unresolvedCommands)?snapshot.unresolvedCommands:[];
+        if(!processes.length&&!writes.length&&!unresolved.length)
+          fdEmpty(list,'Ainda não há recibos de processos ou escritas neste projeto.');
+        for(const item of processes){
+          const state=item.state==='exited'
+            ?'Encerrado · saída '+(Number.isInteger(item.exitCode)?item.exitCode:'não confirmada')
+            :item.state==='unverified'?'Presença não verificada':(item.state||'Estado desconhecido');
+          fdLine(list,'Processo '+String(item.processId||'').slice(-12),
+            [item.repository||'Repositório não informado',state,
+              item.commandId?'recibo '+item.commandId.slice(-12):''].filter(Boolean).join(' · '),
+            item.state==='exited'&&item.exitCode===0?'ready':'attention');
+        }
+        for(const item of writes){
+          const proof=item.artifact;
+          fdLine(list,'Escrita '+(proof?.path||'sem comprovação de arquivo'),
+            (item.operation||'write')+' · '+(proof?.repository||'workspace')+' · '+
+            (proof?.sha256?'SHA '+proof.sha256.slice(0,12):'hash ausente')+
+            ' · prova histórica; conteúdo atual não reconferido',
+            item.historicalReadbackVerified?'ready':'attention');
+        }
+        for(const item of unresolved)
+          fdLine(list,'Recibo não reconciliado',
+            (item.operation||'operação')+' · '+(item.commandId||'identidade indisponível'),
+            'attention');
+        fdLine(list,'Limite das evidências',
+          'Saída 0 não conclui uma Task; não reenviar uma operação incerta sem reconciliar o recibo.');
+      }
     }
   }
+  // Query existing App SQLite ONLY on evidence navigation. No polling,
+  // second Store or autonomous executor is introduced for this projection.
+  async function refreshFDEvidence(){
+    const current=projectId;
+    if(!current||!dedicatedProject)return;
+    const result=await call('project_administrator_snapshot',{projectId:current}).catch(()=>null);
+    if(current!==projectId||fdView!=='evidence')return;
+    fdEvidenceSnapshot=result?.schema==='ordax.forge.project-administrator/1'&&
+      result.project?.id===current?result:null;
+    renderFDDashboard();
+  }
   for(const button of document.querySelectorAll('#forgeDashboardNav button')){
-    button.addEventListener('click',()=>{fdView=button.dataset.fdView||'overview';renderFDDashboard();});
+    button.addEventListener('click',()=>{
+      fdView=button.dataset.fdView||'overview';renderFDDashboard();
+      if(fdView==='evidence')void refreshFDEvidence();
+    });
   }
   function syncCapabilitySummary() {
     const summary=$('orchestrationCapabilitySummary');

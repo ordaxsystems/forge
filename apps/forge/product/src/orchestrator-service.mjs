@@ -1123,6 +1123,7 @@ export class OrchestratorService {
         'forge_repository_owner_port_and_grant_required',
         'forge_local_repository_process_approval_required',
         'forge_repository_process_argv_invalid','forge_repository_process_directory_invalid',
+        'forge_repository_process_windows_shell_unsupported',
         'forge_repository_process_timeout_invalid','forge_repository_head_version_conflict',
         'forge_repository_process_limit_reached',
         'forge_repository_process_spawn_failed','forge_work_claim_not_owned',
