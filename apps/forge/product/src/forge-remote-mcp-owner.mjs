@@ -97,6 +97,7 @@ export function createForgeRemoteMcpOwner({
 const NODE_SQLITE_OPERATIONS=new Set([
   'status','projects_list','forge_discover','project_context','project_repositories','ordax_devices','ordax_native_session_open','ordax_repository_probe','ordax_execution_preflight',
   'project_memory','project_memory_propose','project_administrator_snapshot',
+  'repository_document_list','repository_document_snapshot','repository_document_events',
   'project_handoff','project_activity','project_preflight',
   'mission_create','project_rename',
   'orchestrators_list','orchestrator_create','orchestrator_pause',
@@ -109,6 +110,7 @@ const NODE_NATIVE_OPERATIONS=new Set([
   'repository_inspect','repository_files_list','repository_file_read',
   'repository_git_status','repository_git_diff',
   'repository_git_log','repository_git_branches','repository_file_write',
+  'repository_document_open','repository_document_apply','repository_document_save',
   'repository_process_start','repository_process_status',
   'repository_process_logs','repository_process_list','repository_process_stop',
   'project_files_status','project_files_list','project_file_read','project_file_write',
@@ -131,6 +133,7 @@ const NODE_REPOSITORY_READ_OPERATIONS=new Set([
 // selecting an edition or logging in never grants an operation.
 const NODE_EDITION_OWNER_OPERATIONS=new Set([
   ...NODE_REPOSITORY_READ_OPERATIONS,'repository_file_write',
+  'repository_document_open','repository_document_apply','repository_document_save',
   'repository_process_start','repository_process_status',
   'repository_process_logs','repository_process_list','repository_process_stop'
 ]);
