@@ -2300,3 +2300,112 @@ body.forge-dedicated-dashboard .chat-column > :not(#forgeDedicatedDashboard){dis
 }
 .fd-repo-owner-actions button:hover:not(:disabled){background:#2a444f}
 .fd-repo-owner-actions button:disabled{opacity:.48;cursor:not-allowed}
+
+/* Edition UX: product-specific palette without forking the Forge layout,
+   status model, MCP, storage or canonical shared UI. Source colors: the
+   Achegue-se public identity in src/index.css (petroleum / solar / surface). */
+.fd-nav button[hidden],.fd-sources-card[hidden]{display:none!important}
+.fd-sources-card{grid-column:1 / -1}
+.fd-source-grid{
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;
+  min-width:0
+}
+.fd-source-group{
+  padding:16px;border:1px solid var(--border-strong);
+  border-radius:12px;background:var(--panel-2);min-width:0;
+  display:flex;flex-direction:column;gap:8px
+}
+.fd-source-group>strong{font-size:14px;font-weight:750;color:var(--text)}
+.fd-source-group>p{font-size:12px;line-height:1.55;color:var(--muted);margin:0}
+.fd-source-links{display:flex;gap:6px;flex-wrap:wrap;margin-top:auto;padding-top:4px}
+.fd-source-link{
+  display:inline-flex;align-items:center;min-width:0;max-width:100%;
+  padding:7px 10px;border:1px solid var(--border-strong);
+  border-radius:8px;font-size:11px;line-height:1.35;
+  background:var(--panel);color:var(--text);text-decoration:none;
+  overflow-wrap:anywhere
+}
+a.fd-source-link:hover{border-color:var(--accent);text-decoration:underline}
+a.fd-source-link:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+span.fd-source-link{opacity:.7;cursor:not-allowed}
+.fd-source-provenance{
+  grid-column:1 / -1;margin:0;color:var(--muted);
+  font-size:11px;line-height:1.6
+}
+
+/* Achegue-se Forge edition — petroleum surfaces, solar focus, high-contrast
+   data and subdued borders. No extra stylesheet or duplicated components. */
+body.forge-dedicated-dashboard[data-forge-edition="acheguese"]{
+  --bg:#0e2322;--panel:#14312f;--panel-2:#193a36;--panel-3:#214640;
+  --border:#31534d;--border-soft:#28453f;--border-strong:#486963;
+  --text:#f4f7f1;--muted:#b6c7c0;--muted-2:#97aba3;
+  --accent:#f3cb4c;--accent-ink:#25332a;--focus:#f3cb4c
+}
+body.forge-dedicated-dashboard[data-forge-edition="acheguese"] .left-rail{
+  background:#102a28;border-color:#34514b
+}
+body.forge-dedicated-dashboard[data-forge-edition="acheguese"] .logo{
+  color:#142e2a;background:#f3cb4c;box-shadow:none
+}
+body.forge-dedicated-dashboard[data-forge-edition="acheguese"] .project-hub .project-identity{
+  background:#174039;border-color:#41635c;box-shadow:none
+}
+body.forge-dedicated-dashboard[data-forge-edition="acheguese"] .project-identity-kicker{
+  color:#f3cb4c!important
+}
+body.forge-dedicated-dashboard[data-forge-edition="acheguese"] #activeProjectDetail{
+  color:#c0d4ca
+}
+body.forge-dedicated-dashboard[data-forge-edition="acheguese"] .fd-nav button{
+  color:#d2e0d8
+}
+body.forge-dedicated-dashboard[data-forge-edition="acheguese"] .fd-nav button:hover{
+  background:#224640
+}
+body.forge-dedicated-dashboard[data-forge-edition="acheguese"] .fd-nav button.active{
+  background:#274d42;border-color:#6f7050;color:#fff9de;
+  box-shadow:inset 3px 0 #f3cb4c
+}
+body.forge-dedicated-dashboard[data-forge-edition="acheguese"] .fd-nav button.active .fd-nav-icon{
+  color:#f3cb4c
+}
+body.forge-dedicated-dashboard[data-forge-edition="acheguese"] .fd-nav button:focus-visible{
+  outline-color:#f3cb4c
+}
+body.forge-dedicated-dashboard[data-forge-edition="acheguese"] .chat-column{
+  background:#0e2322!important
+}
+body.forge-dedicated-dashboard[data-forge-edition="acheguese"] .fd-dashboard{
+  background:radial-gradient(circle at top right,rgba(39,87,70,.18),transparent 47%),#0e2322;
+  color:#f4f7f1
+}
+body.forge-dedicated-dashboard[data-forge-edition="acheguese"] .fd-card{
+  background:linear-gradient(160deg,#193a35,#14312f);
+  border-color:#36544d;box-shadow:0 8px 24px rgba(0,0,0,.07)
+}
+body.forge-dedicated-dashboard[data-forge-edition="acheguese"] .fd-card h3,
+body.forge-dedicated-dashboard[data-forge-edition="acheguese"] .fd-kpi strong,
+body.forge-dedicated-dashboard[data-forge-edition="acheguese"] .fd-header h2{
+  color:#f4f7f1
+}
+body.forge-dedicated-dashboard[data-forge-edition="acheguese"] #fdBreadcrumb{
+  color:#e0c769
+}
+body.forge-dedicated-dashboard[data-forge-edition="acheguese"] .fd-readonly{
+  color:#f3dd82;border-color:#7c7040;background:#363e2c
+}
+body.forge-dedicated-dashboard[data-forge-edition="acheguese"] .fd-item{
+  border-color:#31544a
+}
+body.forge-dedicated-dashboard[data-forge-edition="acheguese"] .fd-source-group{
+  background:#1c423b;border-color:#3c645a
+}
+body.forge-dedicated-dashboard[data-forge-edition="acheguese"] .fd-source-link{
+  background:#14302d;border-color:#45695e
+}
+body.forge-dedicated-dashboard[data-forge-edition="acheguese"] a.fd-source-link:hover{
+  background:#244c41;border-color:#f3cb4c
+}
+@media(max-width:900px){
+  .fd-source-grid{grid-template-columns:minmax(0,1fr)}
+}

@@ -1308,11 +1308,15 @@ export class OrchestratorService {
         WHERE b.project_id=? ORDER BY r.rowid DESC LIMIT 1`).get(input.projectId);
       const total=this.db.prepare(`SELECT COUNT(*) AS n FROM lab_task_bindings
         WHERE project_id=? AND kind='work'`).get(input.projectId).n;
-      const dedicated=readDedicatedForgeProject(this.store)!==null;
+      const dedicatedScope=readDedicatedForgeProject(this.store);
+      const dedicated=dedicatedScope!==null;
       const view=forgeProjectContext({projectId:input.projectId,project,
         workspace:this.workspace.status(context,input.projectId),workCount:total,
         latestRunStatus:last?.status||null});
       return {...view,
+        ...(dedicatedScope?.projectId===input.projectId&&
+          this.editionWorkspaceGuide?.editionId===dedicatedScope.editionId
+          ?{workspaceGuide:this.editionWorkspaceGuide}:{}),
         ...(dedicated?{limitations:{...view.limitations,
           physicalFileAccess:'forge_repository_owner_port_and_grant_required'}}:{}),
         projectMissions:forgeProjectMissionsView(this.store,input.projectId),

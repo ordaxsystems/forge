@@ -18,6 +18,7 @@ import {ForgeRepositoryOwnerReadPort,ForgeRepositoryOwnerWritePort} from '../src
 import {ForgeLocalRepositoryOwnerBindings} from '../src/forge-local-repository-owner-bindings.mjs';
 import {FORGE_NATIVE_OAUTH_CLIENT_ID} from '../src/forge-product-session.mjs';
 import {parseEditionManifest} from '../src/forge-edition-config.mjs';
+import {loadForgeEditionWorkspaceGuide} from '../src/forge-edition-workspace-guide.mjs';
 import {createForgeEditionRepositoryCatalog} from '../src/forge-edition-repository-catalog.mjs';
 
 const MIME_EXT=new Map([['image/png','png'],['image/jpeg','jpg'],['image/webp','webp'],['image/gif','gif'],['image/avif','avif']]);
@@ -36,6 +37,8 @@ export function createHostApplication({productRoot,dataRoot,environment=process.
   const resolvedProductRoot=path.resolve(productRoot);
   const resolvedDataRoot=path.resolve(dataRoot);
   const selectedEdition=edition===null?null:parseEditionManifest(edition);
+  const workspaceGuide=selectedEdition===null?null:
+    loadForgeEditionWorkspaceGuide(path.resolve(resolvedProductRoot,'../../..'),selectedEdition);
   if(selectedEdition===null&&(editionCheckoutRoot!==null||approveEditionRepositoryRead))
     throw Error('forge_edition_checkout_requires_edition');
   if(approveEditionRepositoryRead!==false&&approveEditionRepositoryRead!==true)
@@ -80,6 +83,10 @@ export function createHostApplication({productRoot,dataRoot,environment=process.
     version:'node-host'
   });
   const {context,service,mcp}=kernel;
+  // Project-scoped navigation pointers, not an execution authority or Store.
+  // The existing project_context MCP tool may return these to GPT for
+  // self-orientation across chats; no new Forge MCP operation is introduced.
+  if(workspaceGuide!==null)service.editionWorkspaceGuide=workspaceGuide;
   if(selectedEdition!==null){
     activateDedicatedForgeProject(service,selectedEdition);
     // Origin verification is not file, Git, process or Owner permission.
@@ -221,6 +228,11 @@ export function createHostApplication({productRoot,dataRoot,environment=process.
     // executor policy. Only the authenticated MCP ingress may run effects.
     assertPassiveUiOperation(payload?.operation,{dedicatedProject:readDedicatedForgeProject(store)!==null});
     const result=await service.invoke(context,payload.operation,payload?.input??{});
+    // Presentation-only references. Never import a project registry into
+    // Forge or infer a production release status from the guide.
+    if(payload.operation==='projects_list'&&workspaceGuide!==null&&
+       result.projectScope?.editionId===workspaceGuide.editionId)
+      return {...result,workspaceGuide};
     if(payload.operation==='status'){
       const gateway=remote?.gateway.status()??null;
       return {...result,remoteGateway:gateway?{

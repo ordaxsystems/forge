@@ -1,0 +1,31 @@
+{
+    "schema":  "forge.acheguese.workspace-fit/1",
+    "observedAt":  "2026-11-23T04:01:46.0909732Z",
+    "scope":  "read_only_checkout_observation",
+    "repo":  "washingtonmsdj/acheguese",
+    "sourceSha":  "0725851470cc28c65024456227ea12e02ff33765",
+    "sourceMatchesRemoteMain":  true,
+    "sourceCheckoutClean":  true,
+    "referencedSourceCount":  15,
+    "allReferencedSourcesExist":  true,
+    "editionGuideSections":  [
+                                 "lifecycle",
+                                 "product",
+                                 "domains",
+                                 "platform",
+                                 "delivery"
+                             ],
+    "themeTokensFromSource":  [
+                                  "--brand-petroleum",
+                                  "--brand-solar"
+                              ],
+    "lifecycleAuthorityFiles":  [
+                                    "src/app/config/productModuleRegistry.ts",
+                                    "src/app/config/platformCapabilityRegistry.ts",
+                                    "src/app/config/lifecycleRegistry.ts"
+                                ],
+    "declaredStatusesCopiedIntoForge":  false,
+    "executableOrFilesystemGrantsFromGuide":  false,
+    "projectSourceChanged":  false,
+    "description":  "Navigation proof only: no claim that a registered module is active or a release is ready."
+}

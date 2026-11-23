@@ -87,6 +87,23 @@ export function describeWorkspaceConnection(state) {
   return 'Porta Runtime disponível, mas nenhum workspace com grant vinculado a este projeto.';
 }
 
+// A source link must be tied to the EXACT checkout Git identity verified by
+// the Owner catalogue. Guide pointers alone are NOT a Git read grant.
+export function verifiedForgeEditionSourceUrl(scope,catalog,sourcePath,kind='file'){
+  const repository=scope?.primaryRepository;
+  if(scope?.mode!=='dedicated'||!catalog?.available||catalog.checkedOrigin!==true||
+     typeof repository!=='string'||
+     !/^[a-z0-9][a-z0-9-]{0,38}\/[a-z0-9_.-]{1,100}$/.test(repository)||
+     (kind!=='file'&&kind!=='directory')||typeof sourcePath!=='string'||
+     !/^[a-zA-Z0-9_.-]+(?:\/[a-zA-Z0-9_.-]+)*$/.test(sourcePath)||
+     sourcePath.split('/').some(part=>part==='.'||part==='..'||part.startsWith('.')))
+    return null;
+  const verified=Array.isArray(catalog.repositories)?catalog.repositories.find(item=>
+    item?.repo===repository&&/^[a-f0-9]{40}$/.test(item.headSha||'')):null;
+  if(!verified)return null;
+  return 'https://github.com/'+repository+'/'+
+    (kind==='directory'?'tree':'blob')+'/'+verified.headSha+'/'+sourcePath;
+}
 export function mountOrchestratorUi({api,onScopeChange,onOpenWork,onShowCoordinator,onSelectRightPane,onOpenAppSettings,onNavigationChange,onArtifactPreviewTask}) {
   const $=id=>document.getElementById(id);
   // One real tools menu, not three permanent engineering panels above chat.
@@ -99,7 +116,7 @@ export function mountOrchestratorUi({api,onScopeChange,onOpenWork,onShowCoordina
     if(advancedContent&&node)advancedContent.append(node);
   }
   let projectId=null,orchestratorId=null,projectsCache=[],orchestrators=[],epoch=0,chatTaskId=null,workCount=0;
-  let dedicatedProject=false;
+  let dedicatedProject=false,dedicatedScope=null,workspaceGuide=null,fdRepositoryProof=null;
   let projectRefreshGeneration=0,orchestratorRefreshGeneration=0,autonomousRefreshGeneration=0;
   let coordinatorRecoveryRevision=0;
   let workspaceInspectionGeneration=0,workspacePortAvailable=false;
@@ -118,9 +135,10 @@ export function mountOrchestratorUi({api,onScopeChange,onOpenWork,onShowCoordina
   let fdView='overview',fdWorks=null,fdRepositories=null,fdCoordinations=null,fdMemory=null;
   const fd=id=>$(id);
   const fdLabels={running:'Em andamento',ready:'Aguardando',attention:'Revisar',completed:'Concluída'};
-  const fdSections={overview:'Visão geral',tasks:'Tarefas',agents:'Agentes',
+  const fdSections={overview:'Visão geral',architecture:'Arquitetura',tasks:'Tarefas',agents:'Agentes',
     repositories:'Repositórios',memory:'Memória',evidence:'Evidências',history:'Histórico'};
   const fdNotes={
+    architecture:'Entradas de código e documentação. Consulte a fonte antes de inferir escopo ou concluir um release.',
     tasks:'Estados persistidos; ações somente pelo Forge MCP.',
     agents:'Coordenações registradas não comprovam disponibilidade de uma sessão GPT.',
     repositories:'Um repositório no catálogo não implica grant ou leitura autenticada do GitHub.',
@@ -168,8 +186,11 @@ export function mountOrchestratorUi({api,onScopeChange,onOpenWork,onShowCoordina
       const components=(Array.isArray(item.roles)?item.roles:[item.role])
         .filter(role=>typeof role==='string')
         .map(role=>componentNames[role]||role.replaceAll('_',' '));
-      const row=fdLine(host,item.displayName||item.repositoryFullName||'Repositório',
-        components.join(' · ')+' · acesso local exige autorização Owner');
+      const repoLabel=item.displayName||item.repositoryFullName||item.repo||'Repositório';
+      const note=components.length?components.join(' · ')+' · acesso local exige autorização Owner':
+        (fdRepositoryProof?.checkedOrigin===true?'Origem Git conferida; grants são separados':
+          'Identidade do repositório; nenhum grant inferido');
+      const row=fdLine(host,repoLabel,note);
       // Human Owner setup is a native OS folder picker, NOT a GPT/MCP
       // mutation. The dashboard only shows the controls on the repo page.
       const repo=item.repo;
@@ -257,16 +278,57 @@ export function mountOrchestratorUi({api,onScopeChange,onOpenWork,onShowCoordina
       });
     }
   }
+  function renderEditionSourceMap(host,limit=Infinity){
+    host.replaceChildren();
+    if(!workspaceGuide){fdEmpty(host,'Nenhum mapa de fontes publicado nesta edição.');return;}
+    const scope=dedicatedScope;
+    const sections=workspaceGuide.sections.slice(0,limit);
+    for(const section of sections){
+      const card=document.createElement('section');card.className='fd-source-group';
+      const title=document.createElement('strong');title.textContent=section.title;
+      const description=document.createElement('p');description.textContent=section.description;
+      const links=document.createElement('div');links.className='fd-source-links';
+      for(const source of section.sources){
+        const url=verifiedForgeEditionSourceUrl(scope,fdRepositoryProof,source.path,source.kind);
+        const target=document.createElement(url?'a':'span');
+        target.className='fd-source-link';
+        target.textContent=source.label;
+        target.title=source.path;
+        if(url){target.href=url;target.target='_blank';target.rel='noopener noreferrer';}
+        else target.setAttribute('aria-label',source.label+'; checkout Git ainda não verificado');
+        links.append(target);
+      }
+      card.append(title,description,links);host.append(card);
+    }
+    if(workspaceGuide){
+      const marker=document.createElement('p');marker.className='fd-source-provenance';
+      const ref=fdRepositoryProof?.repositories?.find(item=>
+        item.repo===scope?.primaryRepository&&/^[a-f0-9]{40}$/.test(item.headSha||''));
+      marker.textContent=fdRepositoryProof?.checkedOrigin===true&&ref
+        ?'Atalhos fixados ao commit '+ref.headSha.slice(0,12)+'. Verifique o lifecycle na origem; links não concedem acesso.'
+        :'Fonte orientativa. Selecione e valide o checkout para obter links fixados a um commit.';
+      host.append(marker);
+    }
+  }
   function renderFDDashboard(){
     const root=fd('forgeDedicatedDashboard');
     const nav=fd('forgeDashboardNav');
     if(!root||!nav)return;
     document.body.classList.toggle('forge-dedicated-dashboard',dedicatedProject);
+    document.body.dataset.forgeEdition=dedicatedScope?.editionId||'';
+    nav.setAttribute('aria-label','Áreas do projeto '+(dedicatedScope?.name||''));
+    fd('forgeDedicatedDashboard').setAttribute('aria-label',
+      'Painel do projeto '+(dedicatedScope?.name||''));
+    const architectureButton=nav.querySelector('[data-fd-view="architecture"]');
+    if(architectureButton)architectureButton.hidden=!workspaceGuide;
+    if(fdView==='architecture'&&!workspaceGuide)fdView='overview';
     root.hidden=!dedicatedProject;nav.hidden=!dedicatedProject;
     if(!dedicatedProject)return;
     const currentLabel=fdSections[fdView]||'Visão geral';
-    fd('fdBreadcrumb').textContent='OrdaX OS / '+currentLabel;
-    fd('fdHeading').textContent=fdView==='overview'?'Painel do projeto — OrdaX OS':currentLabel+' — OrdaX OS';
+    const projectName=dedicatedScope?.name||'Projeto';
+    fd('fdBreadcrumb').textContent=projectName+' / '+currentLabel;
+    fd('fdHeading').textContent=fdView==='overview'?'Painel do projeto — '+projectName:
+      currentLabel+' — '+projectName;
     for(const button of nav.querySelectorAll('button')){
       const active=button.dataset.fdView===fdView;
       button.classList.toggle('active',active);
@@ -303,6 +365,13 @@ export function mountOrchestratorUi({api,onScopeChange,onOpenWork,onShowCoordina
       :'conic-gradient(#2a3642 0% 100%)';
     fdTaskRows(fd('fdWorkList'),5);
     fdRepositoryRows(fd('fdRepoList'),5);
+    const sourceCard=fd('fdSourceMapCard');
+    sourceCard.hidden=!workspaceGuide;
+    if(workspaceGuide){
+      fd('fdSourceMapHeading').textContent=workspaceGuide.heading;
+      fd('fdSourceMapSummary').textContent=workspaceGuide.summary;
+      renderEditionSourceMap(fd('fdSourceMap'),5);
+    }
     const evidence=fd('fdEvidenceList');evidence.replaceChildren();
     fdLine(evidence,'Memória do projeto',fdMemory?'Projeção de memória disponível':'Nenhuma projeção confirmada');
     fdLine(evidence,'Evidências e recibos','Resultados exigem comprovação; o App não executa tarefas.');
@@ -318,7 +387,9 @@ export function mountOrchestratorUi({api,onScopeChange,onOpenWork,onShowCoordina
       :' · '+detailCount+(fdView==='repositories'?' repositório(s)':fdView==='agents'?' coordenação(ões)':' tarefa(s)')+' registrada(s)';
     fd('fdDetailHint').textContent=(fdNotes[fdView]||'Consulta ao projeto')+detailSummary;
     const list=fd('fdDetailList');list.replaceChildren();
-    if(fdView==='tasks')fdTaskRows(list);
+    list.classList.toggle('fd-source-grid',fdView==='architecture');
+    if(fdView==='architecture')renderEditionSourceMap(list);
+    else if(fdView==='tasks')fdTaskRows(list);
     else if(fdView==='history')
       fdEmpty(list,'A linha do tempo de eventos não foi consultada nesta tela. Consulte os recibos canônicos no Forge MCP.');
     else if(fdView==='repositories')fdRepositoryRows(list);
@@ -327,7 +398,7 @@ export function mountOrchestratorUi({api,onScopeChange,onOpenWork,onShowCoordina
       else for(const coordinator of fdCoordinations)
         fdLine(list,coordinator.name||'Coordenação registrada','Sessão GPT não comprovada');
     }else if(fdView==='memory'){
-      fdLine(list,'Memória do OrdaX OS',fdMemory?'Projeção canônica disponível':'Ainda não consultada ou indisponível');
+      fdLine(list,'Memória de '+(dedicatedScope?.name||'projeto'),fdMemory?'Projeção canônica disponível':'Ainda não consultada ou indisponível');
     }else if(fdView==='evidence'){
       fdLine(list,'Recibos de execução','Consultar o estado canônico pelo Forge MCP antes de qualquer nova ação.');
       fdLine(list,'Execuções incertas','Nunca repetir uma operação somente porque falta o resultado.');
@@ -488,7 +559,8 @@ export function mountOrchestratorUi({api,onScopeChange,onOpenWork,onShowCoordina
     const otherProjects=projects.filter(project=>project.id!==projectId);
     const repository=current?.repository_url?'GitHub vinculado por URL · leitura não verificada':'Repositório GitHub ainda não vinculado';
     $('activeProjectDetail').textContent=dedicatedProject&&current
-      ?'Instância dedicada · um projeto, múltiplos repositórios OrdaX'
+      ?'Instância dedicada · '+(dedicatedScope?.editionId==='ordax'
+        ?'múltiplos repositórios OrdaX':dedicatedScope?.primaryRepository||'um projeto')
       :current?.name==='Novo projeto'
         ?'Projeto vazio · crie uma tarefa quando houver trabalho real.'
         :current?repository:'Crie seu primeiro projeto usando Novo projeto.';
@@ -1376,7 +1448,10 @@ export function mountOrchestratorUi({api,onScopeChange,onOpenWork,onShowCoordina
     // Only the newest discovery may repopulate the project selector.
     if(generation!==projectRefreshGeneration)return projectsCache;
     projectsCache=result.projects;
-    dedicatedProject=result.projectScope?.mode==='dedicated';
+    dedicatedScope=result.projectScope?.mode==='dedicated'?result.projectScope:null;
+    dedicatedProject=dedicatedScope!==null;
+    workspaceGuide=dedicatedProject&&result.workspaceGuide?.editionId===dedicatedScope.editionId
+      ?result.workspaceGuide:null;
     renderFDDashboard();
     // In dedicated passive mode the activity summary belongs to the main
     // project view, not behind the optional engineering diagnostics menu.
@@ -1387,7 +1462,7 @@ export function mountOrchestratorUi({api,onScopeChange,onOpenWork,onShowCoordina
       if(dedicatedProject){
         messages.before(pulse);
         pulse.classList.add('forge-project-overview');
-        pulse.querySelector('summary').textContent='Visão geral · OrdaX OS';
+        pulse.querySelector('summary').textContent='Visão geral · '+(dedicatedScope?.name||'Projeto');
         pulse.open=true;
       }else{
         advancedContent.prepend(pulse);
@@ -1436,27 +1511,31 @@ export function mountOrchestratorUi({api,onScopeChange,onOpenWork,onShowCoordina
     try{response=await call('project_repositories',{projectId:currentProjectId});}
     catch{response={available:false,repositories:[]};}
     if(currentProjectId!==projectId||!dedicatedProject)return;
+    fdRepositoryProof=response;
     fdRepositories=response?.available===true&&Array.isArray(response.repositories)?response.repositories:null;
     renderFDDashboard();
     section.replaceChildren();
     const heading=document.createElement('h3');
-    heading.textContent='Repositórios do OrdaX OS';
+    heading.textContent='Repositórios · '+(dedicatedScope?.name||'Projeto');
     section.append(heading);
     const note=document.createElement('p');
     note.textContent=response?.available
-      ?'Catálogo do contrato canônico OrdaX OS. A lista não concede acesso ao GitHub, arquivos ou terminal.'
-      :'Catálogo canônico indisponível neste Host. Verifique o checkout OrdaX OS; nenhuma autorização foi presumida.';
+      ?'Catálogo verificado do projeto. Origem Git não equivale a grant de leitura, escrita ou execução.'
+      :'Catálogo do projeto indisponível. Selecione e verifique a origem Git pelo Owner.';
     section.append(note);
     if(response?.available&&Array.isArray(response.repositories)){
       const list=document.createElement('ul');
       for(const entry of response.repositories){
         const item=document.createElement('li');
-        item.textContent=entry.displayName+' · '+entry.role.replaceAll('_',' ')+
-          ' · acesso não concedido pelo catálogo';
+        item.textContent=(entry.displayName||entry.repo||'Repositório')+' · '+
+          (entry.headSha?'HEAD '+entry.headSha.slice(0,12):
+            Array.isArray(entry.roles)?entry.roles.join(', '):'sem HEAD verificado')+
+          ' · permissões independentes do catálogo';
         list.append(item);
       }
       section.append(list);
     }
+    if(dedicatedScope?.editionId!=='ordax')return;
     const mcpHeading=document.createElement('h3');
     mcpHeading.textContent='OrdaX MCP · autorização do Forge';
     section.append(mcpHeading);

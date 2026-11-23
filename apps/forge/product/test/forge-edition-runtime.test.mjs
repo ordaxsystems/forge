@@ -23,6 +23,20 @@ test('two editions share code and isolate projects and receipts',async t=>{
   assert.equal(as.name,'Achegue-se');
   assert.equal(bs.name,'OrdaX OS');
   assert.equal(as.editionId,'acheguese');
+  const presentation=await a.invoke('orchestratorInvoke','ordax:orchestrator:invoke',
+    [{operation:'projects_list',input:{}}],{session:'host-edition-test'});
+  assert.equal(presentation.projectScope?.editionId,'acheguese');
+  assert.equal(presentation.workspaceGuide?.sections.length,5);
+  const mcpContext=await a.service.invoke(a.context,'project_context',{projectId:as.projectId});
+  assert.equal(mcpContext.workspaceGuide?.editionId,'acheguese');
+  assert.equal(mcpContext.workspaceGuide?.sections.length,5);
+  assert.ok(!JSON.stringify(mcpContext.workspaceGuide).includes('status'));
+  assert.ok(!JSON.stringify(presentation.workspaceGuide).includes('status'));
+  const original=await b.invoke('orchestratorInvoke','ordax:orchestrator:invoke',
+    [{operation:'projects_list',input:{}}],{session:'host-ordax-test'});
+  assert.equal(original.workspaceGuide,undefined);
+  const ordaxContext=await b.service.invoke(b.context,'project_context',{projectId:bs.projectId});
+  assert.equal(ordaxContext.workspaceGuide,undefined);
   assert.equal(bs.editionId,'ordax');
   assert.ok(fs.existsSync(path.join(root,'a',acheguese.profile.databaseFile)));
   assert.ok(fs.existsSync(path.join(root,'b',ordax.profile.databaseFile)));

@@ -1,0 +1,118 @@
+{
+  "schema": "forge.edition.workspace-guide/1",
+  "editionId": "acheguese",
+  "heading": "Mapa do projeto",
+  "summary": "Atalhos para os arquivos que governam o Achegue-se. Consulte cada fonte antes de alterar código, executar tarefas ou considerar uma entrega validada.",
+  "sections": [
+    {
+      "id": "lifecycle",
+      "title": "Escopo e lifecycle",
+      "description": "Descobrir quais módulos e capabilities estão realmente habilitados; não inferir atividade de pastas existentes.",
+      "sources": [
+        {
+          "label": "Módulos de produto",
+          "path": "src/app/config/productModuleRegistry.ts",
+          "kind": "file"
+        },
+        {
+          "label": "Capabilities horizontais",
+          "path": "src/app/config/platformCapabilityRegistry.ts",
+          "kind": "file"
+        },
+        {
+          "label": "Composição do lifecycle",
+          "path": "src/app/config/lifecycleRegistry.ts",
+          "kind": "file"
+        }
+      ]
+    },
+    {
+      "id": "product",
+      "title": "Experiência e rotas",
+      "description": "Shell e navegação da aplicação, telas publicadas e fronteiras da experiência territorial.",
+      "sources": [
+        {
+          "label": "Rotas da aplicação",
+          "path": "src/app/routes",
+          "kind": "directory"
+        },
+        {
+          "label": "Mapa das telas",
+          "path": "docs/SCREEN-MAP.md",
+          "kind": "file"
+        },
+        {
+          "label": "Identidade visual",
+          "path": "src/index.css",
+          "kind": "file"
+        }
+      ]
+    },
+    {
+      "id": "domains",
+      "title": "Empresas e domínio",
+      "description": "Evolução do produto pela vertical com owner próprio, respeitando os módulos pausados.",
+      "sources": [
+        {
+          "label": "Módulo Business",
+          "path": "src/modules/business",
+          "kind": "directory"
+        },
+        {
+          "label": "Mapa funcional",
+          "path": "docs/FEATURE-MAP.md",
+          "kind": "file"
+        },
+        {
+          "label": "Componentes compartilhados",
+          "path": "src/shared",
+          "kind": "directory"
+        }
+      ]
+    },
+    {
+      "id": "platform",
+      "title": "Plataforma e integrações",
+      "description": "Contratos transversais, serviços compartilhados e adaptadores externos.",
+      "sources": [
+        {
+          "label": "Contratos do core",
+          "path": "src/core",
+          "kind": "directory"
+        },
+        {
+          "label": "Integrações externas",
+          "path": "src/integrations",
+          "kind": "directory"
+        },
+        {
+          "label": "Regras de segurança",
+          "path": "SECURITY.md",
+          "kind": "file"
+        }
+      ]
+    },
+    {
+      "id": "delivery",
+      "title": "Execução e qualidade",
+      "description": "Ordem de execução do MVP, verificações reais e definição de pronto.",
+      "sources": [
+        {
+          "label": "Roadmap operacional",
+          "path": "docs/08-roadmap/EXECUCAO_MAIN_ONLY.md",
+          "kind": "file"
+        },
+        {
+          "label": "Scripts de validação",
+          "path": "package.json",
+          "kind": "file"
+        },
+        {
+          "label": "Governança de arquitetura",
+          "path": "docs/03-architecture/CURRENT_RULES.md",
+          "kind": "file"
+        }
+      ]
+    }
+  ]
+}
