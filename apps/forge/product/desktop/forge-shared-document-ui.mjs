@@ -99,6 +99,7 @@ export function mountSharedDocumentViewer({api,getProjectId}={}){
       latestProject=null;clear();return;
     }
     if(latestProject!==projectId){latestProject=projectId;clear();}
+    root.hidden=false;
     const packet=await api.orchestratorInvoke('repository_document_list',{projectId});
     if(epoch!==request||getProjectId()!==projectId)return;
     if(packet?.schema!=='forge.shared-document-list/1'||packet.projectId!==projectId||
