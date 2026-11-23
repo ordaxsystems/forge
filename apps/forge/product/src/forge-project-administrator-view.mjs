@@ -28,6 +28,23 @@ export function forgeProjectAdministratorView(store,projectId) {
     .get(projectId,projectId,projectId);
   const memory=forgeProjectMemoryView(store,projectId,{maxItems:16,maxRuns:8});
   const recentFileWrites=forgeProjectFileReceiptView(store,projectId,{limit:12});
+  // The native Forge Owner port already persists processes in this SQLite.
+  // Project evidence reads bounded receipts, not another process supervisor.
+  const hasProcessTable=db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='forge_repository_process_runs'").get();
+  const processRows=hasProcessTable?db.prepare(`SELECT id AS processId,command_id AS commandId,
+      task_id AS taskId,repository,state,exit_code AS exitCode,
+      reason,started_at AS startedAt,ended_at AS endedAt
+      FROM forge_repository_process_runs
+      WHERE workspace_session_id=? AND project_id=?
+      ORDER BY started_at DESC,id DESC LIMIT 13`)
+      .all(store.getWorkspaceSession().id,projectId):[];
+  const recentProcesses=processRows.slice(0,12).map(row=>({
+    ...row,
+    // A persisted running state is NOT live-process proof after a restart.
+    state:['starting','running'].includes(row.state)?'unverified':row.state,
+    persistedState:row.state,
+    childOutputAttested:false,taskCompletionVerified:false
+  }));
   const acceptedWorks=forgeVerifiedWorkAcceptances(db,projectId,store.getWorkspaceSession().id);
   return {
     schema:'ordax.forge.project-administrator/1',project,
@@ -42,11 +59,13 @@ export function forgeProjectAdministratorView(store,projectId) {
       acceptanceEvidence:acceptedWorks.get(row.taskId)||null})),
     unresolvedCommands:unresolved,
     recentFileWriteReceipts:recentFileWrites.items,
+    recentRepositoryProcesses:recentProcesses,
     memory:{accepted:memory.canonical,pending:memory.suggested},
     limits:{worksTruncated:totals.works>works.length,
       unresolvedTruncated:totals.unresolvedCommands>unresolved.length,
       memoryTruncated:memory.limitations.missingItemsBeyondPage,
-      fileWriteReceiptsTruncated:recentFileWrites.truncated},
+      fileWriteReceiptsTruncated:recentFileWrites.truncated,
+      repositoryProcessesTruncated:processRows.length>12},
     administrator:{
       role:'optional_gpt_semantic_review',status:'not_invoked',
       canProposeMemory:true,canApproveMemory:false,

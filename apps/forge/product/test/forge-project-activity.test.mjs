@@ -159,3 +159,42 @@ test('project activity distinguishes observed gateway coordination without inven
   assert.equal(JSON.stringify(refused).includes(contenderGateway.gatewayRequestId),false);
   assert.equal(f.store.db.prepare('PRAGMA quick_check').get().quick_check,'ok');
 });
+
+
+test('native process receipts appear in the passive App, bounded and project-scoped without child logs',async t=>{
+  const f=fixture(t);
+  const a=(await f.invoke('project_quick_create',{creationNonce:'proc_receipts_a'})).result;
+  const b=(await f.invoke('project_quick_create',{creationNonce:'proc_receipts_b'})).result;
+  const before=await f.invoke('project_administrator_snapshot',{projectId:a.projectId});
+  assert.deepEqual(before.recentRepositoryProcesses,[],'no native port does not fabricate process evidence');
+  assert.equal(before.limits.repositoryProcessesTruncated,false);
+  f.store.db.exec(`CREATE TABLE forge_repository_process_runs (
+    id TEXT PRIMARY KEY,workspace_session_id TEXT,project_id TEXT,
+    task_id TEXT,repository TEXT,command_id TEXT,state TEXT,
+    exit_code INTEGER,reason TEXT,started_at TEXT,ended_at TEXT,
+    stdout TEXT,stderr TEXT)`);
+  const session=f.store.getWorkspaceSession().id;
+  const insert=(id,projectId,state,exitCode,at)=>f.store.db.prepare(`INSERT INTO
+    forge_repository_process_runs(id,workspace_session_id,project_id,task_id,
+      repository,command_id,state,exit_code,reason,started_at,ended_at,stdout,stderr)
+    VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(
+    id,session,projectId,'task_process_fixture','washingtonmsdj/acheguese',
+    'command_'+id,state,exitCode,null,at,state==='exited'?at:null,
+    'SECRET_STDOUT_MUST_NOT_LEAK','SECRET_STDERR_MUST_NOT_LEAK');
+  insert('process_exit',a.projectId,'exited',0,'2026-11-23T08:40:00Z');
+  insert('process_running',a.projectId,'running',null,'2026-11-23T08:41:00Z');
+  insert('process_other',b.projectId,'failed',1,'2026-11-23T08:42:00Z');
+  const view=await f.invoke('project_administrator_snapshot',{projectId:a.projectId});
+  assert.equal(view.recentRepositoryProcesses.length,2);
+  assert.equal(view.recentRepositoryProcesses[0].state,'unverified',
+    'persisted running is never proof of a live child after restart');
+  assert.equal(view.recentRepositoryProcesses[0].persistedState,'running');
+  assert.equal(view.recentRepositoryProcesses[1].state,'exited');
+  assert.equal(view.recentRepositoryProcesses[1].exitCode,0);
+  assert.equal(view.recentRepositoryProcesses[1].taskCompletionVerified,false);
+  assert.equal(view.recentRepositoryProcesses[1].childOutputAttested,false);
+  assert.equal(view.limits.repositoryProcessesTruncated,false);
+  assert.equal(JSON.stringify(view).includes('process_other'),false);
+  assert.equal(JSON.stringify(view).includes('SECRET_STDOUT_MUST_NOT_LEAK'),false);
+  assert.equal(JSON.stringify(view).includes('SECRET_STDERR_MUST_NOT_LEAK'),false);
+});

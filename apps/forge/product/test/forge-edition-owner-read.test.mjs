@@ -329,6 +329,24 @@ test('edition grants READ, WRITE and PROCESS independently; same gateway recatal
   assert.ok(presence.payload.catalog.some(x=>x.name==='forge_repository_process_start'));
   assert.ok(presence.payload.catalog.some(x=>x.name==='forge_repository_file_write'));
   assert.ok(!presence.payload.catalog.some(x=>x.name.startsWith('forge_ordax_')));
+  // An unsupported Windows shell script must be a deterministic failed
+  // command, not a phantom active process or an uncertain ledger receipt.
+  if(process.platform==='win32'){
+    const command='ache_native_owner_shell_script_refused';
+    const count=app.store.db.prepare('SELECT COUNT(*) n FROM forge_repository_process_runs').get().n;
+    await assert.rejects(app.service.invoke(app.context,'repository_process_start',{
+      ...req,argv:['npm.cmd','--version'],requestId:command
+    }),/forge_repository_process_windows_shell_unsupported/);
+    const receipt=app.store.db.prepare('SELECT status FROM lab_command_receipts WHERE request_id=?').get(command);
+    assert.equal(receipt.status,'failed');
+    assert.equal(app.store.db.prepare('SELECT COUNT(*) n FROM forge_repository_process_runs').get().n,count);
+  }
+  // Even an actual OS spawn failure is deterministic when no child started.
+  const missing='ache_native_owner_missing_binary_refused';
+  await assert.rejects(app.service.invoke(app.context,'repository_process_start',{
+    ...req,argv:['forge_nonexistent_binary_20261123.exe'],requestId:missing
+  }),/forge_repository_process_spawn_failed/);
+  assert.equal(app.store.db.prepare('SELECT status FROM lab_command_receipts WHERE request_id=?').get(missing).status,'failed');
   // This command observes Node's version only, with no shell and no source mutation.
   const spawnReceipt=await app.service.invoke(app.context,'repository_process_start',{
     ...req,argv:[process.execPath,'--version'],timeoutMs:5000,

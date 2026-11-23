@@ -20,6 +20,10 @@ function checkedInput(input){
     argv.some(v=>typeof v!=='string'||!v||v.length>2048||v.includes('\0'))||
     argv.reduce((n,v)=>n+v.length,0)>8192)
     throw Error('forge_repository_process_argv_invalid');
+  // A Windows .cmd/.bat requires a shell. Keep the Forge native executor
+  // shell-free and fail deterministically before reserving a child process.
+  if(process.platform==='win32'&&/\.(?:cmd|bat)$/i.test(path.basename(argv[0])))
+    throw Error('forge_repository_process_windows_shell_unsupported');
   if(typeof relative!=='string'||relative.length>400||
      relative.includes('\0')||relative.includes('\\')||
      relative.startsWith('/')||relative.includes(':')||
@@ -184,7 +188,9 @@ export class ForgeRepositoryOwnerProcessPort extends ForgeRepositoryOwnerReadPor
       this.db.prepare(`UPDATE forge_repository_process_runs
         SET state='failed',reason=?,ended_at=? WHERE id=?`)
         .run('forge_process_spawn_failed',iso(),id);
-      throw error;
+      // A synchronous spawn error proves no process started. Preserve a
+      // deterministic failed receipt instead of an unresolvable uncertain one.
+      throw Error('forge_repository_process_spawn_failed');
     }
     const live={id,child,projectId:input.projectId,repository:input.repository,
       stdout:'',stderr:'',outTruncated:false,

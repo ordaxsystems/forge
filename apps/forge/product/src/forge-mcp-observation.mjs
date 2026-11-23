@@ -8,6 +8,7 @@ const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]
 const TASK=/^task_[A-Za-z0-9-]{1,160}$/;
 const INGRESS=new Set(['remote_gateway','owner_loopback']);
 const WORK_OPERATIONS=new Set(['work_claim','work_progress','work_memory_set','work_accept']);
+const FILE_WRITE_OPERATIONS=new Set(['project_file_write','repository_file_write']);
 
 function gatewayProof(ingress,transportReceipt){
   return ingress==='remote_gateway'&&transportReceipt?.leaseStartObserved===true&&
@@ -23,14 +24,14 @@ function workTaskId(operation,proof){
 }
 
 export function observeMcpFileWrite({store,operation,output,ingress,transportReceipt=null}={}) {
-  if(operation!=='project_file_write'||!INGRESS.has(ingress)||
+  if(!FILE_WRITE_OPERATIONS.has(operation)||!INGRESS.has(ingress)||
      output?.status!=='succeeded'||typeof output.commandId!=='string')
     return false;
   const db=store?.db;
   if(!db||typeof store.event!=='function')return false;
   const receipt=db.prepare(`SELECT id,project_id,status,result
     FROM lab_command_receipts
-    WHERE id=? AND operation='project_file_write'`).get(output.commandId);
+    WHERE id=? AND operation=?`).get(output.commandId,operation);
   if(!receipt||receipt.status!=='succeeded'||typeof receipt.project_id!=='string')
     return false;
   let proof;
@@ -55,6 +56,7 @@ export function observeMcpFileWrite({store,operation,output,ingress,transportRec
   store.event(owner.taskId,'forge.mcp.file_write_observed',{
     command_id:receipt.id,project_id:receipt.project_id,
     receipt_sha256:proof.sha256,ingress,
+    ...(operation==='repository_file_write'?{operation}:{}),
     ...(gateway?{
       gateway_request_id:gateway.gatewayRequestId.toLowerCase(),
       gateway_attempt_id:gateway.gatewayAttemptId.toLowerCase(),

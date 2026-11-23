@@ -280,3 +280,34 @@ test('work claims distinguish leased remote gateway ingress from direct in-proce
   assert.ok(!JSON.stringify(deniedEvent).includes('contender-chat-label'));
   assert.ok(!JSON.stringify(f.workEvents()).includes(remote.result.claimToken));
 });
+
+
+test('native repository file writes retain MCP ingress without inventing a GPT run or a second store',async t=>{
+  const f=fixture(t),projectId=await f.project('native-repository');
+  const session=f.store.getWorkspaceSession().id,sha='c'.repeat(64),id='command_native_receipt';
+  const now=f.store.now();
+  f.store.db.prepare(`INSERT INTO lab_command_receipts
+    (id,workspace_session_id,actor_id,client_id,request_id,project_id,
+     operation,input_hash,status,result,created_at,updated_at)
+    VALUES(?,?,?,?,?,?,'repository_file_write',?,?,?,?,?)`).run(
+      id,session,'owner','desktop','native-mcp-write',projectId,
+      'a'.repeat(64),'succeeded',JSON.stringify({
+        path:'docs/forge-proof.txt',bytes:12,sha256:sha,
+        repository:'washingtonmsdj/acheguese',verified:true,
+        verification:'sha256_readback',content:'PRIVATE_NOT_IN_EVIDENCE'
+      }),now,now);
+  const output={status:'succeeded',commandId:id,result:{sha256:sha}};
+  assert.equal(observeMcpFileWrite({store:f.store,operation:'repository_file_write',
+    output,ingress:'remote_gateway'}),true);
+  assert.equal(observeMcpFileWrite({store:f.store,operation:'repository_file_write',
+    output,ingress:'remote_gateway'}),true,'same receipt is one observation');
+  const rows=f.view(projectId).items;
+  assert.equal(rows.length,1);
+  assert.equal(rows[0].operation,'repository_file_write');
+  assert.equal(rows[0].mcpToolCallObserved,true);
+  assert.equal(rows[0].gptToolInvocationVerified,false);
+  assert.equal(rows[0].artifact.repository,'washingtonmsdj/acheguese');
+  assert.equal(f.events().length,1);
+  assert.equal(JSON.stringify(rows).includes('PRIVATE_NOT_IN_EVIDENCE'),false);
+  assert.equal(JSON.parse(f.events()[0].payload).operation,'repository_file_write');
+});

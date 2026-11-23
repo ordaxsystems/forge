@@ -53,6 +53,11 @@ test('Achegue-se guide maps real owners without duplicating lifecycle or exposin
   assert.match(ui,/if\(dedicatedScope\?\.editionId!=='ordax'\)return;/);
   assert.match(ui,/entry.displayName\|\|entry.repo/);
   assert.match(ui,/workspaceGuide\.workflow\.steps/);
+  assert.match(ui,/call\('project_administrator_snapshot'/);
+  assert.match(ui,/recentRepositoryProcesses/);
+  assert.match(ui,/recentFileWriteReceipts/);
+  assert.match(ui,/taskCompletionVerified|Saída 0 não conclui uma Task/);
+  assert.match(ui,/if\(fdView==='evidence'\)void refreshFDEvidence\(\)/);
   assert.match(ui,/fd-workflow-rule/);
   assert.match(ui,/name\.textContent=step\.title/);
   assert.match(ui,/hint\.textContent=step\.description/);
