@@ -165,7 +165,7 @@ export function mountOrchestratorUi({api,onScopeChange,onOpenWork,onShowCoordina
   let fdView='overview',fdWorks=null,fdRepositories=null,fdCoordinations=null,fdMemory=null,fdHostStatus=null,fdEvidenceSnapshot=null;
   const fd=id=>$(id);
   const fdLabels={running:'Em andamento',ready:'Aguardando',attention:'Revisar',completed:'Concluída'};
-  const fdSections={overview:'Visão geral',architecture:'Arquitetura',tasks:'Tarefas',agents:'Agentes',
+  const fdSections={workbench:'Trabalho ao vivo',overview:'Visão geral',architecture:'Arquitetura',tasks:'Tarefas',agents:'Agentes',
     repositories:'Repositórios',memory:'Memória',evidence:'Evidências',history:'Histórico'};
   const fdNotes={
     architecture:'Entradas de código e documentação. Consulte a fonte antes de inferir escopo ou concluir um release.',
@@ -374,6 +374,10 @@ export function mountOrchestratorUi({api,onScopeChange,onOpenWork,onShowCoordina
       'Painel do projeto '+(dedicatedScope?.name||''));
     const architectureButton=nav.querySelector('[data-fd-view="architecture"]');
     if(architectureButton)architectureButton.hidden=!workspaceGuide;
+    const achegueseLive=dedicatedScope?.editionId==='acheguese';
+    const workbenchButton=nav.querySelector('[data-fd-view="workbench"]');
+    if(workbenchButton)workbenchButton.hidden=!achegueseLive;
+    if(fdView==='workbench'&&!achegueseLive)fdView='overview';
     if(fdView==='architecture'&&!workspaceGuide)fdView='overview';
     root.hidden=!dedicatedProject;nav.hidden=!dedicatedProject;
     if(!dedicatedProject)return;
@@ -389,9 +393,11 @@ export function mountOrchestratorUi({api,onScopeChange,onOpenWork,onShowCoordina
       else button.removeAttribute('aria-current');
     }
     const overview=fdView==='overview';
+    const live=fdView==='workbench'&&achegueseLive;
+    fd('forgeLiveWorkbench').hidden=!live;
     fd('fdKpis').hidden=!overview;
     fd('fdOverview').hidden=!overview;
-    fd('fdDetail').hidden=overview;
+    fd('fdDetail').hidden=overview||live;
     const states={running:0,ready:0,attention:0,completed:0};
     for(const work of fdWorks||[])if(Object.hasOwn(states,work.state))states[work.state]++;
     const total=fdWorks?.length??null;
@@ -439,7 +445,7 @@ export function mountOrchestratorUi({api,onScopeChange,onOpenWork,onShowCoordina
     fdLine(evidence,'Sessões GPT',fdCoordinations
       ?fdCoordinations.length+' coordenação(ões) registradas; sessão GPT não verificada'
       :'Nenhum status de sessão atestado');
-    if(overview)return;
+    if(overview||live)return;
     fd('fdDetailHeading').textContent=currentLabel;
     const detailCount=fdView==='tasks'?(fdWorks?.length??null)
       :fdView==='repositories'?(fdRepositories?.length??null)
@@ -512,6 +518,13 @@ export function mountOrchestratorUi({api,onScopeChange,onOpenWork,onShowCoordina
       if(fdView==='evidence')void refreshFDEvidence();
     });
   }
+  // Only real persisted MCP document changes can bring the live workbench
+  // forward; never fabricate a Task as running or steal OS window focus.
+  document.addEventListener('forge:document:edited',event=>{
+    if(dedicatedScope?.editionId!=='acheguese'||event.detail?.projectId!==projectId||
+       fd('forgeLiveFollow')?.checked!==true)return;
+    if(fdView!=='workbench'){fdView='workbench';renderFDDashboard();}
+  });
   function syncCapabilitySummary() {
     const summary=$('orchestrationCapabilitySummary');
     if(!summary)return;
@@ -1558,8 +1571,11 @@ export function mountOrchestratorUi({api,onScopeChange,onOpenWork,onShowCoordina
     if(generation!==projectRefreshGeneration)return projectsCache;
     fdHostStatus=hostStatus;
     projectsCache=result.projects;
+    const priorEdition=dedicatedScope?.editionId??null;
     dedicatedScope=result.projectScope?.mode==='dedicated'?result.projectScope:null;
     dedicatedProject=dedicatedScope!==null;
+    if(priorEdition!==dedicatedScope?.editionId)
+      fdView=dedicatedScope?.editionId==='acheguese'?'workbench':'overview';
     workspaceGuide=dedicatedProject&&result.workspaceGuide?.editionId===dedicatedScope.editionId
       ?result.workspaceGuide:null;
     renderFDDashboard();
