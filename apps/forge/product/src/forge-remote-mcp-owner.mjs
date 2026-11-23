@@ -11,7 +11,7 @@ import {dedicatedForgeMcpOperations} from './forge-dedicated-project.mjs';
  * Store supplies a verified, private credential port.
  */
 export function createForgeRemoteMcpOwner({
-  store,service,getContext,ownerTrust,session,version,
+  store,service,getContext,ownerTrust,session,version,displayName='OrdaX Forge',
   allowedOperations=FORGE_APP_MCP_OPERATIONS,
   authorizeFileRead=()=>false,onMutation=({output})=>output,
   onOwnerIdentityBound=()=>{},fetchImpl=globalThis.fetch
@@ -69,7 +69,7 @@ export function createForgeRemoteMcpOwner({
     return result;
   }
   const gateway=new ForgeRemoteGatewayClient({
-    store,session,appVersion:version,fetchImpl,
+    store,session,appVersion:version,displayName,fetchImpl,
     catalogProvider:async()=>(await invoke('tools/list',{})).result.tools,
     toolInvoker:(name,args,receipt)=>invoke('tools/call',
       {name,arguments:args},receipt),

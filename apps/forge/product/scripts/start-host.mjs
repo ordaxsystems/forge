@@ -6,6 +6,7 @@ import {acquireHostProfileLock} from '../host/host-profile-lock.mjs';
 import {resolveForgeNodeHostMode,resolveForgeNodeOwnerDocumentsDirectory} from '../host/host-owner-mode.mjs';
 import {createForgeWindowsSafeStorage} from '../src/forge-windows-safe-storage.mjs';
 import {createForgeProductSession,FORGE_NATIVE_OAUTH_CLIENT_ID} from '../src/forge-product-session.mjs';
+import {ForgeMcpOwnerTrust} from '../src/forge-mcp-owner-trust.mjs';
 
 const [major,minor]=process.versions.node.split('.').map(Number);
 if(major<22||(major===22&&minor<13))throw Error('node_22_13_or_newer_required');
@@ -16,8 +17,8 @@ const {dataRoot}=mode;
 // The Node Core reads the SAME Windows Chromium DPAPI profile as Electron;
 // no bearer passes through environment, argv, UI IPC or a second credential DB.
 const remoteSession=mode.owner?createForgeProductSession({
-  userRoot:mode.userRoot,
-  safeStorage:createForgeWindowsSafeStorage({userRoot:mode.userRoot})
+  userRoot:mode.credentialRoot,
+  safeStorage:createForgeWindowsSafeStorage({userRoot:mode.credentialRoot})
 }):null;
 if(mode.owner){
   const state=remoteSession.status();
@@ -44,8 +45,17 @@ const shutdown=()=>{
 };
 try {
   application=createHostApplication({productRoot,dataRoot,remoteSession,edition:mode.edition,
-    nativeOwner:mode.owner?{userRoot:mode.userRoot,dedicatedProject:true,
+    nativeOwner:mode.owner&&mode.edition===null?{userRoot:mode.userRoot,dedicatedProject:true,
       documentsDirectory:resolveForgeNodeOwnerDocumentsDirectory()}:null});
+  // An explicit native Owner launch flag is the ONLY path to grant this
+  // edition's SQLite-only MCP access. Identity alone does not imply consent.
+  if(mode.owner&&mode.edition&&mode.approveEditionRemoteMcp){
+    const trust=new ForgeMcpOwnerTrust({
+      store:application.store,appIdentity:mode.userRoot,
+      scopeSignature:projectId=>'app-private:'+projectId
+    });
+    trust.trustApp({expectedScopeHash:trust.appScopeHash()});
+  }
   if(mode.owner)await application.startRemoteGateway();
   server=application.createServer({onShutdown:()=>{void shutdown();}});
   const {url}=await server.listen();

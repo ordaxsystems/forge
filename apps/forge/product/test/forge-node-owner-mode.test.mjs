@@ -60,7 +60,7 @@ test('Node owner resolves actual Windows Known Documents folder and rejects inva
 });
 test('Node Owner starts with existing sealed session; never embeds bearer in argv or env',()=>{
   const source=fs.readFileSync(path.join(product,'scripts/start-host.mjs'),'utf8');
-  assert.match(source,/createForgeWindowsSafeStorage\(\{userRoot:mode\.userRoot\}\)/);
+  assert.match(source,/createForgeWindowsSafeStorage\(\{userRoot:mode\.credentialRoot\}\)/);
   assert.match(source,/createForgeProductSession\(\{/);
   assert.match(source,/acquireHostProfileLock\(dataRoot\)/);
   assert.match(source,/if\(mode\.owner\)await application\.startRemoteGateway\(\)/);

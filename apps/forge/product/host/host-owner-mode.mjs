@@ -7,6 +7,7 @@ import {resolveHostProfileRoot} from './host-profile-lock.mjs';
 import {resolveEdition} from '../src/forge-edition-config.mjs';
 
 const OWNER='--forge-owner-core',APPROVED='--forge-owner-core-approved';
+const EDITION_APPROVAL='--forge-edition-mcp-approve';
 
 /**
  * Switch the existing Node Host from its isolated test profile to the
@@ -45,11 +46,14 @@ export function resolveForgeNodeHostMode({
     throw Error('forge_node_host_mode_invalid');
   const selected=argv.filter(arg=>arg===OWNER).length;
   const approved=argv.filter(arg=>arg===APPROVED).length;
+  const editionApproval=argv.filter(arg=>arg===EDITION_APPROVAL).length;
+  if(editionApproval>1)throw Error('forge_edition_mcp_approval_ambiguous');
   const editions=argv.filter(arg=>typeof arg==='string'&&arg.startsWith('--forge-edition='));
   if(editions.length>1)throw Error('forge_edition_selection_ambiguous');
   const edition=editions.length===1?
     resolveEdition(path.resolve(productRoot,'../../..'),editions[0].slice('--forge-edition='.length)):null;
   if(selected===0&&approved===0){
+    if(editionApproval!==0)throw Error('forge_edition_owner_approval_requires_native_owner');
     if(edition&&environment.ORDAX_ORCHESTRATOR_HOST_PROFILE_DIR)
       throw Error('forge_edition_profile_override_forbidden');
     return Object.freeze({owner:false,edition,
@@ -57,7 +61,8 @@ export function resolveForgeNodeHostMode({
         resolveHostProfileRoot(productRoot,environment.ORDAX_ORCHESTRATOR_HOST_PROFILE_DIR),
       userRoot:null});
   }
-  if(edition!==null||platform!=='win32'||selected!==1||approved!==1||
+  if(platform!=='win32'||selected!==1||approved!==1||
+     (edition===null&&editionApproval!==0)||
      environment.ORDAX_ORCHESTRATOR_HOST_PROFILE_DIR||
      argv.some(arg=>typeof arg==='string'&&(
        arg.startsWith('--ordax-lab-staged-')||
@@ -68,5 +73,11 @@ export function resolveForgeNodeHostMode({
     throw Error('forge_node_owner_localappdata_unavailable');
   const {userRoot,staged}=resolveLabUserRoot({argv:[],localAppData});
   if(staged)throw Error('forge_node_owner_staged_profile_forbidden');
-  return Object.freeze({owner:true,edition:null,userRoot,dataRoot:path.join(userRoot,'data')});
+  // The existing DPAPI-sealed login is account identity, not a project grant.
+  // Each edition owns a different SQLite workspace and Forge gateway instance.
+  const editionRoot=edition===null?userRoot:
+    path.join(userRoot,'editions',edition.profile.key);
+  return Object.freeze({owner:true,edition,userRoot:editionRoot,
+    credentialRoot:userRoot,dataRoot:path.join(editionRoot,'data'),
+    approveEditionRemoteMcp:editionApproval===1});
 }

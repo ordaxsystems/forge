@@ -36,7 +36,9 @@ export function createHostApplication({productRoot,dataRoot,environment=process.
   const selectedEdition=edition===null?null:parseEditionManifest(edition);
   if(selectedEdition===null&&editionCheckoutRoot!==null)
     throw Error('forge_edition_checkout_requires_edition');
-  if(selectedEdition!==null&&(nativeOwner!==null||remoteSession!==null))
+  // Edtion-specific remote session uses the EXISTING sealed Windows OAuth
+  // identity; it never creates a native Owner workspace/file/process grant.
+  if(selectedEdition!==null&&nativeOwner!==null)
     throw Error('forge_edition_native_authority_not_configured');
   const assetsRoot=path.join(resolvedDataRoot,'assets');
   fs.mkdirSync(assetsRoot,{recursive:true});
@@ -161,6 +163,7 @@ export function createHostApplication({productRoot,dataRoot,environment=process.
   const remote=remoteSession===null?null:createForgeRemoteMcpOwner({
     store,service,getContext:()=>context,ownerTrust:remoteOwnerTrust,
     session:remoteSession,version:remoteVersion,
+    displayName:selectedEdition?.label??'OrdaX Forge',
     allowedOperations:native?FORGE_NODE_NATIVE_REMOTE_MCP_OPERATIONS:FORGE_NODE_REMOTE_MCP_OPERATIONS,
     authorizeFileRead:native?native.authorizeFileRead:()=>false,
     fetchImpl:remoteFetchImpl,

@@ -57,3 +57,12 @@ O run de reconciliacao `45096763903` da `main` passou nos tres jobs (edition-con
 - Prova: fixture local com origem washingtonmsdj/acheguese, chamada Forge MCP JSON-RPC real dentro do processo de teste, leitura sob Owner grant simulado e recusa de escrita sem grant. Nao houve clone autenticado nem alteracao do codigo do Achegue-se.
 - Bloqueio externo observado: a conexao real do Forge MCP ao aplicativo existente informou online=false para a instancia OrdaX Forge 0.2.0-alpha.42. Nao existe prova de registro remoto da edicao Achegue-se. Nao declarar uso remoto por ChatGPT como concluido.
 - Proximo gate: integrar selecao de raiz no Owner UI e a sessao OAuth/capabilities reais por edicao, publicar no gateway Forge atual e realizar E2E pelo conector. Depois, empacotar e fazer cutover do ordax-apps.
+
+## Owner remoto por edição — contrato implementado
+
+- Entrada Node Host Windows com Owner explícito: node product/scripts/start-host.mjs --forge-owner-core --forge-owner-core-approved --forge-edition=acheguese --forge-edition-mcp-approve (executado em apps/forge). O consentimento da edição não é automático: o último argumento, fornecido por quem controla o computador, autoriza exclusivamente a capacidade SQLite/MCP daquela edição.
+- O Host lê apenas a sessão OAuth já selada em LOCALAPPDATA/OrdaX/Forge; não copia bearer nem refresh token. A instância Achegue-se mantém estado próprio em LOCALAPPDATA/OrdaX/Forge/editions/acheguese-forge/data e publica nome Forge Achegue-se no gateway Forge existente.
+- Aplicação instalada OrdaX: não migra dados e continua na raiz original. A edição sem grant native não compõe file broker, terminal ou Git autorizado; não há privilégio herdado entre bancos/edições.
+- O gateway usa o mesmo protocolo e o mesmo MCP e produz instance_id persistente por edição. O Owner trust é registrado somente no banco daquela edição e não revoga nem reusa o app approval do OrdaX.
+- Teste de regressão: forge-edition-remote-owner.test.mjs verifica dois registros isolados, negativa sem consentimento, distinção do catálogo OrdaX e a execução de uma Task via envelope JSON-RPC do Forge MCP com gateway simulado.
+- A prova real exige que o gateway aceite a sessão OAuth existente, a instância registre presença e que a conexão do ChatGPT seja selecionada/atestada. Registro na rede não equivale automaticamente a conexão selecionada no ChatGPT.

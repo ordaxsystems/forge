@@ -61,8 +61,14 @@ test('edition CLI isolates profiles and cannot reuse Owner authority',()=>{
   for(const flags of [
     ['--forge-edition=unknown'],
     ['--forge-edition=acheguese','--forge-edition=ordax'],
-    ['--forge-edition=acheguese','--forge-owner-core','--forge-owner-core-approved']
   ])assert.throws(()=>resolveForgeNodeHostMode({productRoot,argv:argv(...flags),environment:env,platform:'win32'}));
+  const owner=resolveForgeNodeHostMode({productRoot,
+    argv:argv('--forge-edition=acheguese','--forge-owner-core','--forge-owner-core-approved'),
+    environment:env,platform:'win32'});
+  assert.equal(owner.owner,true);
+  assert.equal(owner.approveEditionRemoteMcp,false);
+  assert.equal(owner.dataRoot,path.join(owner.userRoot,'data'));
+  assert.notEqual(owner.dataRoot,result.dataRoot);
   assert.throws(()=>resolveForgeNodeHostMode({
     productRoot,argv:argv('--forge-edition=acheguese'),
     environment:{...env,ORDAX_ORCHESTRATOR_HOST_PROFILE_DIR:path.join(os.tmpdir(),'unsafe')},
