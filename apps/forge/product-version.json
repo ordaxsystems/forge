@@ -1,6 +1,6 @@
 {
   "$schema": "ordax.orchestrator-lab-product-version/1",
-  "version": "0.2.0-alpha.42",
+  "version": "0.2.0-alpha.43",
   "channel": "alpha",
   "name": "Recomendações Groq fundamentadas",
   "distributionEnabled": false,
