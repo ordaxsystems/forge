@@ -79,6 +79,9 @@ export function forgeMcpDiscovery(projectContext) {
     ...(projectContext.workspaceGuide?.editionId
       ?{workspaceGuide:projectContext.workspaceGuide}:{}),
     development:projectContext.development??{available:false,reason:'native_owner_port_unavailable'},
+    // Legacy single-root workspace/development is not the Forge native MCP.
+    // Reflect the same live Owner ports in project_context and discovery.
+    ...(projectContext.repositoryMcp?{repositoryMcp:projectContext.repositoryMcp}:{}),
     workspace:{
       selection:'owned_by_forge_not_by_gpt',
       appPrivate:privateMode?privateFiles:null,
@@ -104,10 +107,16 @@ export function forgeMcpDiscovery(projectContext) {
     },
     limitations:{
       remoteGPTConnection:'not_verified_by_this_read_model',
-      externalFilesystem:dedicated?'forge_repository_owner_port_and_grant_required':
+      externalFilesystem:dedicated?
+        (projectContext.repositoryMcp?.readPortAvailable===true
+          ?'task_claim_repository_scope_and_live_owner_grant_required'
+          :'forge_repository_owner_port_and_grant_required'):
         ownerBound?'only_the_one_verified_owner_bound_project_folder':
           'not_available_without_native_owner_binding',
-      shell:dedicated?'forge_repository_owner_port_and_grant_required':
+      shell:dedicated?
+        (projectContext.repositoryMcp?.processPortAvailable===true
+          ?'task_claim_repository_scope_and_live_owner_grant_required'
+          :'forge_repository_owner_port_and_grant_required'):
         projectContext.development?.available===true?'owner_approved_full_windows_user':
           'requires_one_time_native_owner_approval',
       publication:'not_implicit'
