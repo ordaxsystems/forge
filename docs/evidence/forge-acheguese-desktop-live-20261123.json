@@ -1,0 +1,37 @@
+{
+    "schema":  "forge.acheguese.desktop-live/1",
+    "edition":  "acheguese",
+    "date":  "2026-11-23",
+    "forgeCommit":  "b0d11b335335d083051fe8c70ea4322fd3d5c1f6",
+    "achegueseMain":  "0725851470cc28c65024456227ea12e02ff33765",
+    "checkoutClean":  true,
+    "browserTitle":  "Forge Achegue-se",
+    "hostStatusCode":  200,
+    "project":  "Achegue-se",
+    "editionId":  "acheguese",
+    "guideSections":  [
+                          "lifecycle",
+                          "product",
+                          "domains",
+                          "platform",
+                          "delivery"
+                      ],
+    "guideSourceCount":  15,
+    "mcpProjectContextSections":  5,
+    "gatewayConnected":  true,
+    "catalogSynchronized":  true,
+    "repositoryReadPortAvailable":  true,
+    "repositoryWritePortAvailable":  false,
+    "repositoryProcessPortAvailable":  false,
+    "instanceId":  "5441123d-00f8-4707-b67d-6720f0e2ebf7",
+    "standaloneElectronInstallerCertified":  false,
+    "chatgptConnectorEditionSelected":  false,
+    "achegueseSourceModified":  false,
+    "githubActionsRun":  "https://github.com/ordaxsystems/forge/actions/runs/45110599734",
+    "nextGates":  [
+                      "Select the Achegue-se Forge instance in ChatGPT connector",
+                      "Prove an MCP tool call from ChatGPT on this selected instance",
+                      "Design independent read/write/process owner grants before editing project",
+                      "Package a standalone edition viewer without duplicating Store"
+                  ]
+}
