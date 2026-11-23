@@ -99,6 +99,20 @@ test('one shared Forge MCP gains only Owner-approved Git READ after live identit
   assert.equal(updated.payload.catalog.some(x=>x.name.startsWith('forge_ordax_')),false);
 
   const scope=readDedicatedForgeProject(app.store);
+  const context=await app.service.invoke(app.context,'project_context',{projectId:scope.projectId});
+  assert.deepEqual(context.repositoryMcp,{
+    schema:'forge.repository-mcp-ports/1',source:'live_owner_ports',
+    readPortAvailable:true,writePortAvailable:false,processPortAvailable:false,
+    taskClaimRequired:true,repositoryAssignmentRequired:true,
+    executionAuthorized:false
+  });
+  assert.equal(context.development.available,false,
+    'the legacy single-root runner stays disabled');
+  const discovery=await app.service.invoke(app.context,'forge_discover',{projectId:scope.projectId});
+  assert.deepEqual(discovery.repositoryMcp,context.repositoryMcp);
+  assert.equal(discovery.limitations.externalFilesystem,
+    'task_claim_repository_scope_and_live_owner_grant_required');
+  assert.equal(discovery.limitations.shell,'forge_repository_owner_port_and_grant_required');
   const coordinators=(await app.service.invoke(app.context,'orchestrators_list',
     {projectId:scope.projectId})).orchestrators;
   const task=(await app.service.invoke(app.context,'work_create',{
