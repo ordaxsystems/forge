@@ -1212,6 +1212,16 @@ export class OrchestratorService {
       throw Error('forge_document_revision_conflict');
     if(!draft.dirty)return {schema:'forge.shared-document-save/1',
       document:draft,alreadySaved:true,externalEffectVerified:false};
+    // Read-only preflight detects known drift *before* reserving the
+    // physical writer receipt; a later race is still fenced by native CAS.
+    if(typeof this.repositoryReadPort?.read!=='function')
+      throw Error('forge_repository_owner_port_and_grant_required');
+    const currentSource=await this.repositoryReadPort.read(input);
+    this.workClaims.assertActiveTaskLease(context,input);
+    if(currentSource?.ownerGrantVerified!==true||
+       currentSource.sha256!==draft.baseSha256||
+       currentSource.gitHeadSha!==draft.gitHeadSha)
+      throw Error('forge_document_source_conflict');
     const writerInput={projectId:input.projectId,taskId:input.taskId,
       repository:input.repository,path:input.path,
       claimToken:input.claimToken,claimGeneration:input.claimGeneration,
