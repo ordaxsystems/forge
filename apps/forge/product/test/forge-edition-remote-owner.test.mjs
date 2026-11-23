@@ -95,6 +95,13 @@ test('two editions register independent instances on the SAME existing Forge MCP
       scopeSignature:id=>'app-private:'+id});
     trust.trustApp({expectedScopeHash:trust.appScopeHash()});
     await app.remoteGateway.register();
+    const health=await app.invoke('orchestratorInvoke','ordax:orchestrator:invoke',
+      [{operation:'status',input:{}}],{session:'authenticated_host_test'});
+    assert.equal(health.remoteGateway.configured,true);
+    assert.equal(health.remoteGateway.instanceId,app.remoteGateway.instanceId());
+    assert.equal(health.remoteGateway.catalogSynchronized,true);
+    assert.equal(health.remoteGateway.running,false);
+    assert.equal(JSON.stringify(health.remoteGateway).includes('FAKE_BEARER'),false);
     assert.equal(trust.remoteOwnerSubject(),subject);
     const entry=calls.filter(c=>c.pathname.endsWith('/instance/register')).at(-1).payload;
     assert.equal(entry.display_name,edition.label);

@@ -66,3 +66,9 @@ O run de reconciliacao `45096763903` da `main` passou nos tres jobs (edition-con
 - O gateway usa o mesmo protocolo e o mesmo MCP e produz instance_id persistente por edição. O Owner trust é registrado somente no banco daquela edição e não revoga nem reusa o app approval do OrdaX.
 - Teste de regressão: forge-edition-remote-owner.test.mjs verifica dois registros isolados, negativa sem consentimento, distinção do catálogo OrdaX e a execução de uma Task via envelope JSON-RPC do Forge MCP com gateway simulado.
 - A prova real exige que o gateway aceite a sessão OAuth existente, a instância registre presença e que a conexão do ChatGPT seja selecionada/atestada. Registro na rede não equivale automaticamente a conexão selecionada no ChatGPT.
+
+## Diagnóstico de saúde do gateway por edição
+
+O Host expõe a saúde do MCP como projeção read-only da operação existente orchestratorInvoke(status), sem outro canal ou endpoint de comando. O objeto remoteGateway inclui configured/running/connected, instanceId, catalogDigest, catalogSynchronized, accountConnected, lastSeenAt, workers, activeRequestCount e lastErrorCode sanitizado, sem bearer, refresh token, caminho de perfil ou detalhes de grant.
+
+Prova física da rodada atual: no DESKTOP-4UFL03B, o processo Node Owner da edição Achegue-se iniciou com a sessão OAuth existente. O Host respondeu 200 em /api/session, listou só o projeto Achegue-se e informou catalogo indisponivel (forge_edition_repository_root_not_selected). O Forge MCP deste ChatGPT ainda estava selecionado na instância antiga OrdaX Forge, offline; a seleção da nova instância no conector permanece um gate separado. O novo processo é supervisionado pelo OrdaX MCP; não alterar os escritores da instalação OrdaX nesta fase.

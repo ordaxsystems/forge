@@ -178,6 +178,21 @@ export function createHostApplication({productRoot,dataRoot,environment=process.
     // executor policy. Only the authenticated MCP ingress may run effects.
     assertPassiveUiOperation(payload?.operation,{dedicatedProject:readDedicatedForgeProject(store)!==null});
     const result=await service.invoke(context,payload.operation,payload?.input??{});
+    if(payload.operation==='status'){
+      const gateway=remote?.gateway.status()??null;
+      return {...result,remoteGateway:gateway?{
+        configured:true,running:gateway.running===true,
+        connected:gateway.connected===true,
+        instanceId:gateway.instanceId,catalogDigest:gateway.catalogDigest,
+        catalogSynchronized:gateway.catalogSynchronized===true,
+        accountConnected:gateway.accountConnected===true,
+        workers:gateway.workers,lastSeenAt:gateway.lastSeenAt,
+        activeRequestCount:gateway.activeRequestIds.length,
+        lastErrorCode:typeof gateway.lastError==='string'&&
+          /^[a-z][a-z0-9_]{1,119}$/.test(gateway.lastError)?gateway.lastError:
+          gateway.lastError===null?null:'forge_gateway_unclassified_error'
+      }:{configured:false,running:false,connected:false}};
+    }
     if(ORCHESTRATOR_TOOLS.some(tool=>tool.operation===payload?.operation&&!tool.readOnly))notify();
     return result;
   });

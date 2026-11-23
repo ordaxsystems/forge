@@ -40,6 +40,8 @@ test('Node host runs the shared project and task services over its authenticated
     return body;
   };
 
+  const health=await invoke('orchestratorInvoke',['status',{}]);
+  assert.deepEqual(health.remoteGateway,{configured:false,running:false,connected:false});
   const workspace=await invoke('workspace');
   assert.equal(workspace.status,'active');
   const created=await invoke('orchestratorInvoke',['mission_create',{
