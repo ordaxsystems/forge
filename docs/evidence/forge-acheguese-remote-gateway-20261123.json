@@ -1,0 +1,40 @@
+{
+  "schema": "forge.remote-gateway-observation/1",
+  "edition": "acheguese",
+  "sourceCommit": "b9b109f42a059fb01960d8f01e3e9cd22175842d",
+  "observedAtUtc": "2026-11-23T03:04:38.483021+00:00",
+  "environment": "Windows Node Owner, authorized development host",
+  "observations": {
+    "existingOAuthSessionVerified": true,
+    "existingOauthProfileReusedWithoutTokenCopy": true,
+    "independentSqliteProfile": true,
+    "firstStartupRegisteredOnLiveForgeGateway": true,
+    "cleanShutdownExitCode": 0,
+    "sqliteQuickCheckAfterShutdown": "ok",
+    "ownerConsentPersistsAfterRestart": true,
+    "remoteInstanceIdentityPersistsAfterRestart": true,
+    "secondStartupSucceededWithoutConsentReapproval": true,
+    "hostSessionHttpStatus": 200,
+    "gatewayRunning": true,
+    "gatewayConnected": true,
+    "accountConnected": true,
+    "catalogSynchronized": true,
+    "activeRequestCount": 0,
+    "hostLastErrorCode": null,
+    "projectList": ["Achegue-se"],
+    "nativeRepositoryCatalogAvailable": false,
+    "nativeRepositoryCatalogReason": "forge_edition_repository_root_not_selected"
+  },
+  "chatgptConnector": {
+    "selectedInstanceLabel": "OrdaX Forge",
+    "selectedInstanceOnline": false,
+    "achegueseSelected": false,
+    "achegueseRemoteToolCallByThisChatConfirmed": false
+  },
+  "status": "live_gateway_verified_connector_selection_pending",
+  "limits": [
+    "Successful registration and presence are not proof of a GPT-initiated remote tool call",
+    "No physical Git read/write/process grant has been issued to Achegue-se",
+    "The legacy ordax-apps deployment remains unchanged until the physical cutover gates pass"
+  ]
+}
