@@ -799,6 +799,8 @@ export class OrchestratorService {
     if(operation==='repository_process_start')return this.startRepositoryProcess(context,input);
     if(operation==='repository_process_stop')return this.stopRepositoryProcess(context,input);
     if(operation==='project_file_write')return this.writeProjectFile(context,input);
+    if(operation==='repository_document_list')
+      return this.sharedDocuments.list(input.projectId);
     if(operation==='repository_document_snapshot'||operation==='repository_document_events'){
       this.task(input.projectId,input.taskId,'work');
       return operation==='repository_document_snapshot'
