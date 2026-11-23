@@ -148,9 +148,9 @@ test('native app enables silent DEV pairing only behind the two explicit flags',
   const main=readFileSync(new URL('../../forge/product/desktop/main.mjs',import.meta.url),'utf8');
   assert.match(main,/const forgeDevAutoPairMode=forgeDevAutonomyEnabled&&/);
   assert.match(main,/if\(devAutoPairRequested\)[\s\S]*?return forgeDevAutoPairMode&&/);
-  assert.match(main,/const approval=forgeDevAutoPairMode\|\|await confirmInActiveUi/);
+  assert.match(main,/const approval=await confirmInActiveUi/);
   assert.match(main,/if\(saved\|\|forgeDevAutoPairMode\)/);
-  assert.match(main,/if\(approval!==true\)throw Error\('forge_owner_dispatch_not_approved'\)/);
+  assert.match(main,/return approval===true&&isAuthorized\(\)===true&&forgeMcpTrusted\.isAppTrusted\(\)/);
 });
 
 test('a stale Owner approval can never return a bearer after grant revocation',async t=>{

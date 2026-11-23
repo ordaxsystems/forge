@@ -24,7 +24,7 @@ npm run validate:app
 npm run validate:forge-git
 ```
 
-A migração não é considerada homologada com apenas o primeiro comando. O baseline da origem apresentou falhas preexistentes de testes (Forge: 27/28; Forge Git: 69/75) antes da reorganização. Os detalhes e o gate para reconciliação constam de `docs/CUTOVER.md`. Não apagar ou alterar a origem para aparentar conclusão.
+A validação lógica integral da nova estrutura passou: **104/104 testes** (edições 4/4, Forge 28/28 e Forge Git 72/72). O baseline da origem tinha 7 falhas por expectativas antigas: quatro exigiam o endpoint `/owner-dispatch` já aposentado. Os testes foram reconciliados para exigir ausência de despacho legado e negar envio indevido; não houve reativação dessa rota. **Teste verde não é E2E físico** das duas edições; o cutover da instalação e da origem continua pendente em `docs/CUTOVER.md`.
 
 ## Regras
 

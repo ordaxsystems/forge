@@ -254,169 +254,49 @@ test('successor Task reads the exact persisted Run and bounded messages from Cor
   await assert.rejects(client.selectTask(a.taskId),/forge_mcp_task_not_authorized/);
 });
 
-test('owner-only Core dispatch creates a real canonical Run and receipt exactly once',async t=>{
-  let f,providerSends=0,ownerApprovals=0;
-  const provider={ready:async()=>true,available:()=>true,
-    send:async({taskId})=>{
-      providerSends++;
-      const runId=f.store.startRun(taskId);
-      f.store.finishRun(taskId,runId);
-      return {confirmed:true,deliveryObserved:true,responseObserved:true,
-        effectVerified:false,runId};
-    }};
-  f=fixture(t,{provider,ownerDispatch:async(input,{isAuthorized})=>{
-    assert.equal(isAuthorized(),true);
-    ownerApprovals++; // Mock native Forge approval; production uses its dialog.
-    const draft=f.store.getTaskDraft(input.taskId);
-    assert.equal(draft.draft_revision,input.draftRevision);
-    assert.equal(draft.draft,input.content);
-    return f.service.invoke(f.context,'work_send',input);
-  }});
+test('Forge Git never exposes the retired owner HTTP dispatch or provider execution',async t=>{
+  let providerSends=0,ownerDispatchCalls=0;
+  const f=fixture(t,{
+    provider:{ready:async()=>true,available:()=>true,send:async()=>{
+      providerSends++;throw Error('provider_must_not_be_called');
+    }},
+    ownerDispatch:async()=>{ownerDispatchCalls++;throw Error('retired_dispatch_must_not_be_called');}
+  });
   const mission=(await f.service.invoke(f.context,'mission_create',{
-    name:'Despacho Core',mission:'Criar cardápio com testes.',
-    requestId:'mission_owner_dispatch_1'})).result;
+    name:'No old dispatch',mission:'MCP-only work ownership',
+    requestId:'core_readonly_dispatch_retired_1'
+  })).result;
   const started=await f.transport.start(FORGE_APP_MCP_SCOPE);
   const client=createForgeCoreReadClient();
   t.after(()=>client.disconnect());
   const connected=await client.connect({endpoint:started.endpoint,token:started.token});
-  assert.equal(connected.providerDispatchAllowed,true,
-    'owner ingress must be probed before enabling dispatch');
+  assert.equal(connected.providerDispatchAllowed,false);
+  assert.equal(connected.dispatchBlockReason,'forge_native_dispatch_update_required');
   await client.refresh();
   await client.selectTask(mission.taskId);
   const revision=client.projection().selectedHandoff.selectedTask.draftRevision;
-  const content='Executar a Task de cardápio e seus testes.';
   const saved=await client.saveWorkDraft({
-    taskId:mission.taskId,content,expectedRevision:revision});
-  const result=await client.dispatchWork({
-    taskId:mission.taskId,content,draftRevision:saved.draftRevision});
-  assert.equal(result.status,'succeeded');
-  assert.equal(result.mcpReceiptVerified,true);
-  assert.equal(result.effectVerified,false);
-  assert.equal(result.retryPermitted,false);
-  assert.match(result.runId,/^run_/);
-  assert.match(result.commandId,/^command_/);
-  assert.equal(ownerApprovals,1);
-  assert.equal(providerSends,1);
-  const row=f.store.db.prepare('SELECT status FROM runs WHERE id=? AND task_id=?')
-    .get(result.runId,mission.taskId);
-  assert.equal(row.status,'succeeded');
-  const recorded=f.store.db.prepare('SELECT status,operation FROM lab_command_receipts WHERE id=?')
-    .get(result.commandId);
-  assert.equal(recorded.status,'succeeded');
-  assert.equal(recorded.operation,'work_send');
+    taskId:mission.taskId,content:'A safe draft never sends GPT',
+    expectedRevision:revision
+  });
+  assert.equal(saved.providerMessagesSent,0);
   await assert.rejects(client.dispatchWork({
-    taskId:mission.taskId,content,draftRevision:saved.draftRevision
-  }),/forge_owner_dispatch_preparation_required|forge_owner_dispatch_already_attempted/);
-  assert.equal(providerSends,1,'a second request cannot start another GPT effect');
-});
-
-test('owner dispatch refuses missing MCP session, browser origin, tampering and no owner approval',async t=>{
-  let called=0;
-  const f=fixture(t,{ownerDispatch:async()=>{
-    called++;throw Error('native_owner_did_not_approve');
-  }});
-  const mission=(await f.service.invoke(f.context,'mission_create',{
-    name:'Gates',mission:'Plano seguro.',requestId:'mission_owner_dispatch_2'
-  })).result;
-  const started=await f.transport.start(FORGE_APP_MCP_SCOPE);
+    taskId:mission.taskId,content:'A safe draft never sends GPT',
+    draftRevision:saved.draftRevision
+  }),/forge_native_dispatch_update_required/);
   const endpoint=started.endpoint.replace(/\/mcp$/,'/owner-dispatch');
-  const body=JSON.stringify({schema:'ordax.forge.owner-dispatch/1',
-    operation:'work_send',projectId:mission.projectId,taskId:mission.taskId,
-    content:'Testar bloqueio nativo',draftRevision:1,
-    requestId:'fg_dispatch_00000000-0000-4000-8000-000000000001'});
-  const headers={Authorization:'Bearer '+started.token,
-    'Content-Type':'application/json'};
-  const missing=await fetch(endpoint,{method:'POST',headers,body});
-  assert.equal(missing.status,404);
-  const client=createForgeCoreReadClient();
-  t.after(()=>client.disconnect());
-  await client.connect({endpoint:started.endpoint,token:started.token});
-  const fakeToken=await fetch(endpoint,{method:'POST',headers:{
-    ...headers,Authorization:'Bearer '+'x'.repeat(43)},body});
-  assert.equal(fakeToken.status,401);
-  const reply=await fetch(endpoint,{method:'POST',headers:{
-    ...headers,Origin:'https://evil.example',
-    // No MCP session: the origin rule must win first.
-  },body});
-  assert.equal(reply.status,403);
-  const rpcClient=createForgeCoreReadClient({fetchImpl:async(url,options)=>{
-    if(url.endsWith('/owner-dispatch'))return fetch(url,options);
-    return fetch(url,options);
-  }});
-  t.after(()=>rpcClient.disconnect());
-  await rpcClient.connect({endpoint:started.endpoint,token:started.token});
-  await rpcClient.refresh();
-  await rpcClient.selectTask(mission.taskId);
-  const original=rpcClient.projection().selectedHandoff.selectedTask.draftRevision;
-  const saved=await rpcClient.saveWorkDraft({taskId:mission.taskId,
-    content:'Rascunho com confirmação pendente.',expectedRevision:original});
-  await assert.rejects(rpcClient.dispatchWork({taskId:mission.taskId,
-    content:'CONTEUDO ALTERADO.',draftRevision:saved.draftRevision}),
-    /forge_owner_dispatch_draft_changed/);
-  assert.equal(called,0);
-  await assert.rejects(rpcClient.dispatchWork({taskId:mission.taskId,
-    content:'Rascunho com confirmação pendente.',draftRevision:saved.draftRevision}),
-    /forge_owner_dispatch_unconfirmed_http_409/);
-  assert.equal(called,1,'native Owner denial creates no provider send');
-});
-
-test('uncertain Core provider send returns canonical uncertain receipt without any replay',async t=>{
-  let f,calls=0;
-  f=fixture(t,{
-    provider:{ready:async()=>true,available:()=>true,send:async()=>{
-      calls++;throw Error('ambiguous_provider_response');
-    }},
-    ownerDispatch:async(input,{isAuthorized})=>{
-      if(!isAuthorized())throw Error('owner_revoked');
-      const draft=f.store.getTaskDraft(input.taskId);
-      assert.equal(draft.draft,input.content);
-      assert.equal(draft.draft_revision,input.draftRevision);
-      return f.service.invoke(f.context,'work_send',input);
-    }
-  });
-  const mission=(await f.service.invoke(f.context,'mission_create',{
-    name:'Entrega incerta',mission:'Validar uma execução.',requestId:'uncertain_1'
-  })).result;
-  const listener=await f.transport.start(FORGE_APP_MCP_SCOPE);
-  const client=createForgeCoreReadClient();
-  t.after(()=>client.disconnect());
-  await client.connect({endpoint:listener.endpoint,token:listener.token});
-  await client.refresh();await client.selectTask(mission.taskId);
-  const initial=client.projection().selectedHandoff.selectedTask.draftRevision;
-  const content='Executar uma vez, sem replay automático.';
-  const saved=await client.saveWorkDraft({
-    taskId:mission.taskId,content,expectedRevision:initial});
-  const sent=await client.dispatchWork({
-    taskId:mission.taskId,content,draftRevision:saved.draftRevision});
-  assert.equal(sent.status,'uncertain');
-  assert.equal(sent.responseObserved,false);
-  assert.equal(sent.mcpReceiptVerified,true);
-  assert.equal(sent.effectVerified,false);
-  assert.equal(sent.retryPermitted,false);
-  assert.equal(calls,1);
-  const receipt=f.store.db.prepare('SELECT status FROM lab_command_receipts WHERE id=?')
-    .get(sent.commandId);
-  assert.equal(receipt.status,'uncertain');
-  assert.equal(client.status().receiptLookupAllowed,true);
-  // The same Core/SQLite receipt is read again without dispatching GPT.
-  await client.refresh(mission.projectId);
-  const inspected=await client.inspectUnresolvedReceipt({commandId:sent.commandId});
-  assert.deepEqual({
-    commandId:inspected.commandId,operation:inspected.operation,
-    status:inspected.status,requiresReconciliation:inspected.requiresReconciliation,
-    readOnly:inspected.readOnly,externalEffectsVerified:inspected.externalEffectsVerified
-  },{
-    commandId:sent.commandId,operation:'work_send',status:'uncertain',
-    requiresReconciliation:true,readOnly:true,externalEffectsVerified:false
-  });
-  await assert.rejects(client.inspectUnresolvedReceipt({
-    commandId:'command_00000000-0000-4000-8000-000000000000'
-  }),/forge_mcp_receipt_not_in_selected_project/);
-  assert.equal(calls,1,'receipt lookup never sends a provider message');
-  await assert.rejects(client.dispatchWork({
-    taskId:mission.taskId,content,draftRevision:saved.draftRevision
-  }),/forge_owner_dispatch_preparation_required|forge_owner_dispatch_already_attempted/);
-  assert.equal(calls,1);
+  for(const headers of [
+    {Authorization:'Bearer '+started.token,'Content-Type':'application/json'},
+    {Authorization:'Bearer '+'x'.repeat(43),'Content-Type':'application/json'},
+    {Authorization:'Bearer '+started.token,Origin:'https://untrusted.example'}
+  ]){
+    const response=await fetch(endpoint,{method:'POST',headers,
+      body:JSON.stringify({operation:'work_send',taskId:mission.taskId})});
+    assert.equal(response.status,404,'retired route must not be present');
+  }
+  assert.equal(f.store.db.prepare('SELECT COUNT(*) AS n FROM runs').get().n,0);
+  assert.equal(providerSends,0);
+  assert.equal(ownerDispatchCalls,0);
 });
 
 test('late MCP polling cannot replace a newer Task selection or drafted revision',async t=>{
@@ -631,64 +511,6 @@ test('monitor read failure on current MCP grant disconnects fail closed',async t
   assert.equal(client.status().connected,false);
   assert.equal(client.projection(),null);
   await assert.rejects(client.dispatchWork({}),/forge_native_dispatch_update_required/);
-});
-
-test('lost owner-dispatch HTTP response clears prepared draft and never repeats GPT',async t=>{
-  let f,providerSends=0,dispatchRequests=0;
-  const provider={ready:async()=>true,available:()=>true,
-    send:async({taskId})=>{
-      providerSends++;
-      const runId=f.store.startRun(taskId);
-      f.store.finishRun(taskId,runId);
-      return {confirmed:true,deliveryObserved:true,responseObserved:true,
-        effectVerified:false,runId};
-    }};
-  f=fixture(t,{provider,ownerDispatch:async(input,{isAuthorized})=>{
-    assert.equal(isAuthorized(),true);
-    return f.service.invoke(f.context,'work_send',input);
-  }});
-  const mission=(await f.service.invoke(f.context,'mission_create',{
-    name:'Resposta perdida',mission:'Não reexecutar operação já confirmada no Core.',
-    requestId:'core_ui_dispatch_response_lost_1'
-  })).result;
-  const started=await f.transport.start(FORGE_APP_MCP_SCOPE);
-  const fetchImpl=async(url,options)=>{
-    if(url.endsWith('/owner-dispatch')&&options.method==='POST'){
-      dispatchRequests++;
-      const response=await fetch(url,options);
-      assert.equal(response.status,200);
-      // The Core may have already committed a Run before the TCP result is lost.
-      throw Error('simulated_lost_http_response_after_core_commit');
-    }
-    return fetch(url,options);
-  };
-  const client=createForgeCoreReadClient({fetchImpl});
-  t.after(()=>client.disconnect());
-  await client.connect({endpoint:started.endpoint,token:started.token});
-  await client.refresh(mission.projectId);
-  await client.selectTask(mission.taskId);
-  const revision=client.projection().selectedHandoff.selectedTask.draftRevision;
-  const content='Executar no Core uma única vez e preservar o recibo.';
-  const saved=await client.saveWorkDraft({
-    taskId:mission.taskId,content,expectedRevision:revision
-  });
-  assert.equal(client.status().preparedDraftRevision,saved.draftRevision);
-  await assert.rejects(client.dispatchWork({
-    taskId:mission.taskId,content,draftRevision:saved.draftRevision
-  }),/forge_owner_dispatch_result_uncertain_check_core_no_retry/);
-  assert.equal(providerSends,1);
-  assert.equal(dispatchRequests,1);
-  assert.equal(client.status().preparedTaskId,null,
-    'the UI must not present the old revision as ready to send');
-  assert.equal(client.status().preparedDraftRevision,null);
-  await assert.rejects(client.dispatchWork({
-    taskId:mission.taskId,content,draftRevision:saved.draftRevision
-  }),/forge_owner_dispatch_preparation_required/);
-  assert.equal(providerSends,1);
-  assert.equal(dispatchRequests,1);
-  const stored=f.store.db.prepare('SELECT count(*) AS count FROM runs WHERE task_id=?')
-    .get(mission.taskId);
-  assert.equal(stored.count,1,'the Core has the only durable GPT Run');
 });
 
 test('optional receipt lookup capability is never inferred from a forged or absent tool',async t=>{

@@ -100,6 +100,7 @@ test('Forge Git reuses the existing Core grant and native confirmation once',()=
   assert.match(main,/if\(!explicitlyDisconnected&&protectedConnection\.exists\(\)\)/);
   assert.match(renderer,/remember:\$\('core-remember'\)\.checked===true/);
   assert.doesNotMatch(renderer,/if\(!confirm\('Solicitar ao Forge Core/);
-  assert.match(native,/title:'Forge Core — autorizar execução'/);
-  assert.match(native,/requireFreshDraft\(\);\s*return orchestratorService\.invoke/);
+  assert.match(native,/title:'Forge Git .*vincular ao MCP local'/);
+  assert.doesNotMatch(native,/requireFreshDraft\(\);\s*return orchestratorService\.invoke/);
+  assert.match(native,/ownerPair:async/);
 });

@@ -83,7 +83,7 @@ test('owned product keeps GPT Web observational and Forge MCP as the sole tool a
   assert.match(worker,/provider_send_disabled_for_passive_app/);
   assert.match(main,/new EmbeddedChatWorker\(\{id:'primary',allowSend:false\}\)/);
   assert.match(main,/createForgeLoopbackMcp/);
-  assert.match(main,/FORGE_APP_MCP_OPERATIONS/);
+  assert.match(main,/FORGE_APP_MCP_SCOPE/);
   assert.doesNotMatch(main,/coordinator:null|createGroqCoordinatorConversation|createGroqSupervisorPlanner/);
   assert.doesNotMatch(main,/GROQ_API_KEY|api\.groq\.com/);
   assert.doesNotMatch(main,/const mcpApp='forge-mcp'|async function runTask\(|ownerDispatch|ordax:tasks:send|store\.beginProviderRun\(taskId, prompt|finishRun\(/);
