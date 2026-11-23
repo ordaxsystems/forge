@@ -22,6 +22,7 @@ import {projectWorkPlan} from './work-plan-read-model.mjs';
 import {forgeVerifiedWorkAcceptances} from './forge-work-acceptance-evidence.mjs';
 import {forgeMcpWorkObservation} from './forge-mcp-observation.mjs';
 import {ForgeWorkClaims} from './forge-work-claims.mjs';
+import {ForgeSharedDocuments} from './forge-shared-documents.mjs';
 import {normalizeGitHubRepositoryUrl} from './remote-repository-context.mjs';
 import {readDedicatedForgeProject,enforceDedicatedForgeProject,dedicatedForgeMcpOperations} from './forge-dedicated-project.mjs';
 import {runForgeOrdaxRepositoryProbe} from './forge-ordax-repository-service.mjs';
@@ -110,6 +111,7 @@ export class OrchestratorService {
       );
     `);
     this.workClaims=new ForgeWorkClaims(store);
+    this.sharedDocuments=new ForgeSharedDocuments(store);
     const receiptSchema=this.db.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='lab_command_receipts'").get()?.sql||'';
     // Legacy table migration renames the referenced table. Drop only its
     // derived VIEW before that migration so SQLite cannot retain a dangling
@@ -783,10 +785,26 @@ export class OrchestratorService {
         filesystemAccessGranted:false
       });
     });
+    if(operation==='repository_document_open')return this.openRepositoryDocument(context,input);
+    if(operation==='repository_document_save')return this.saveRepositoryDocument(context,input);
+    if(operation==='repository_document_apply')return this.transaction(()=>{
+      this.task(input.projectId,input.taskId,'work');
+      this.workClaims.assertActiveTaskLease(context,input);
+      const reserved=this.reserve(context,operation,input);
+      if(reserved.existing)return reserved.existing;
+      const result=this.sharedDocuments.apply(input);
+      return this.finish(reserved.commandId,result);
+    });
     if(operation==='repository_file_write')return this.writeRepositoryFile(context,input);
     if(operation==='repository_process_start')return this.startRepositoryProcess(context,input);
     if(operation==='repository_process_stop')return this.stopRepositoryProcess(context,input);
     if(operation==='project_file_write')return this.writeProjectFile(context,input);
+    if(operation==='repository_document_snapshot'||operation==='repository_document_events'){
+      this.task(input.projectId,input.taskId,'work');
+      return operation==='repository_document_snapshot'
+        ?this.sharedDocuments.snapshot(input)
+        :this.sharedDocuments.events(input);
+    }
     if(operation==='project_development_status')
       return readDedicatedForgeProject(this.store)
         ?{projectId:input.projectId,available:false,nativeProcessExecution:false,
@@ -1157,6 +1175,59 @@ export class OrchestratorService {
         externalEffectsVerified:false},safe?'failed':'uncertain'));}catch{}
       throw error;
     }
+  }
+
+  // Opening uses the native Forge Owner read port. The existing shared draft
+  // is never overwritten when the repository file changes under another chat.
+  async openRepositoryDocument(context,input){
+    if(typeof this.repositoryReadPort?.read!=='function')
+      throw Error('forge_repository_owner_port_and_grant_required');
+    this.task(input.projectId,input.taskId,'work');
+    this.workClaims.assertActiveTaskLease(context,input);
+    const source=await this.repositoryReadPort.read(input);
+    this.requireAccess(context,'repository_document_open',input.projectId);
+    return this.transaction(()=>{
+      this.workClaims.assertActiveTaskLease(context,input);
+      const reserved=this.reserve(context,'repository_document_open',input);
+      if(reserved.existing)return reserved.existing;
+      const result=this.sharedDocuments.open(input,source);
+      return this.finish(reserved.commandId,result);
+    });
+  }
+
+  // One canonical repository_file_write command/receipt performs the disk
+  // effect. This method never writes files itself or creates a second ledger.
+  // If a receipt is returned after an interruption, markSaved can finish the
+  // SQLite projection without replaying that physical command.
+  async saveRepositoryDocument(context,input){
+    if(typeof this.repositoryWritePort?.write!=='function')
+      throw Error('forge_repository_write_owner_grant_required');
+    this.task(input.projectId,input.taskId,'work');
+    this.workClaims.assertActiveTaskLease(context,input);
+    const draft=this.sharedDocuments.snapshot(input);
+    if(!draft)throw Error('forge_document_not_open');
+    if(draft.revision!==input.expectedRevision)
+      throw Error('forge_document_revision_conflict');
+    if(!draft.dirty)return {schema:'forge.shared-document-save/1',
+      document:draft,alreadySaved:true,externalEffectVerified:false};
+    const writerInput={projectId:input.projectId,taskId:input.taskId,
+      repository:input.repository,path:input.path,
+      claimToken:input.claimToken,claimGeneration:input.claimGeneration,
+      requestId:input.requestId,content:draft.content,
+      expectedSha256:draft.baseSha256,expectedHeadSha:draft.gitHeadSha};
+    // This reuses the exact Forge native CAS writer and its request receipt.
+    const receipt=await this.writeRepositoryFile(context,writerInput);
+    if(receipt.status!=='succeeded'||receipt.result?.verified!==true)
+      return {schema:'forge.shared-document-save/1',
+        document:this.sharedDocuments.snapshot(input),writerReceipt:receipt,
+        externalEffectVerified:false};
+    const document=this.transaction(()=>{
+      this.workClaims.assertActiveTaskLease(context,input);
+      return this.sharedDocuments.markSaved(input,draft.revision,receipt);
+    });
+    return {schema:'forge.shared-document-save/1',document,
+      writerCommandId:receipt.commandId,externalEffectVerified:true,
+      newEditsPending:document.dirty};
   }
 
   // Per-repository writes use the same canonical command ledger and Task
