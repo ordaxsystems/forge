@@ -19,6 +19,9 @@ export function ownerCheckStopReason(error){
     return 'owner_process_grant_revoked';
   if(message==='forge_task_repository_scope_not_assigned')
     return 'repository_task_scope_revoked';
+  if(message==='forge_local_repository_owner_oauth_required')return 'owner_oauth_session_unavailable';
+  if(message==='forge_local_repository_catalog_unverified')return 'repository_catalog_unverified';
+  if(message==='forge_local_repository_project_scope_denied')return 'repository_project_scope_revoked';
   return 'owner_or_repository_revoked';
 }
 const PROCESS=/^process_[a-f0-9-]{36}$/;

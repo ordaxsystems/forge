@@ -335,3 +335,27 @@ test('Owner process monitor reports bounded Git timeouts separately from deliber
     'repository_task_scope_revoked');
   assert.equal(ownerCheckStopReason(Error('unavailable')),'owner_or_repository_revoked');
 });
+
+test('PROCESS local binding gets bounded Git timeout without weakening read or OAuth',async t=>{
+  const f=await fixture(t),projectId=f.scope.projectId;
+  f.trust.trustApp({expectedScopeHash:f.trust.appScopeHash()});
+  f.trust.bindRemoteOwnerIdentity({subjectId:SUBJECT,issuer:ISSUER});
+  f.roots.bindSelected({projectId,repository:REPO,selectedRoot:f.root});
+  f.roots.approveProcess({projectId,repository:REPO});
+  const timeouts=[],originalGit=f.roots.git;
+  f.roots.git=(...args)=>{timeouts.push(args[2]?.timeout);return originalGit(...args);};
+  const args={projectId,taskId:f.taskId,repository:REPO};
+  await f.roots.resolve({...args,access:'read'});
+  assert.deepEqual(timeouts,[4000,4000,4000]);
+  timeouts.length=0;
+  await f.roots.resolve({...args,access:'process'});
+  assert.deepEqual(timeouts,[12000,12000,12000]);
+  timeouts.length=0;
+  assert.equal(f.roots.hasApprovedRoot(projectId,{access:'process'}),true);
+  assert.deepEqual(timeouts,[12000,12000,12000]);
+  f.setConnected(false);
+  await assert.rejects(f.roots.resolve({...args,access:'process'}),
+    /forge_local_repository_owner_oauth_required/);
+  assert.equal(ownerCheckStopReason(Error('forge_local_repository_owner_oauth_required')),
+    'owner_oauth_session_unavailable');
+});
