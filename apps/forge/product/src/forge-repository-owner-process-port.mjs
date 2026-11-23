@@ -8,6 +8,19 @@ import {ForgeRepositoryOwnerReadPort} from './forge-repository-owner-read-port.m
 import {forgeExternalProcessEnvironment} from './forge-external-process-environment.mjs';
 
 const MAX_RUNNING=2,MAX_LOG=48*1024,MAX_TIMEOUT=21_600_000;
+// Fail closed with a specific, non-sensitive reason rather than treating
+// every Windows Git timeout as a deliberate Owner grant revocation.
+export function ownerCheckStopReason(error){
+  const message=String(error?.message||'');
+  if(error?.code==='ETIMEDOUT'||/ETIMEDOUT|timed out/iu.test(message))
+    return 'owner_identity_check_timeout';
+  if(['forge_repository_owner_port_and_grant_required',
+      'forge_local_repository_process_approval_required'].includes(message))
+    return 'owner_process_grant_revoked';
+  if(message==='forge_task_repository_scope_not_assigned')
+    return 'repository_task_scope_revoked';
+  return 'owner_or_repository_revoked';
+}
 const PROCESS=/^process_[a-f0-9-]{36}$/;
 const iso=()=>new Date().toISOString();
 const same=(a,b)=>process.platform==='win32'
@@ -229,7 +242,7 @@ export class ForgeRepositoryOwnerProcessPort extends ForgeRepositoryOwnerReadPor
         if(!same(grant.root,first.root))
           throw Error('forge_repository_process_scope_changed');
         this.flush(live);
-      }catch{this.terminate(live,'owner_or_repository_revoked');}
+      }catch(error){this.terminate(live,ownerCheckStopReason(error));}
       finally{live.checking=false;}
     },5000);
     live.monitor.unref?.();
