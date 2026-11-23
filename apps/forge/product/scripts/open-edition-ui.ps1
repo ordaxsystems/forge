@@ -86,7 +86,40 @@ if ($null -eq $origin) { throw 'forge_edition_host_start_unconfirmed' }
 $profileRoot = Join-Path $env:LOCALAPPDATA ('OrdaX\Forge\editions\' +
   $editionManifest.profile.key + '\chrome-ui-profile')
 [void](New-Item -ItemType Directory -Path $profileRoot -Force)
-# One browser-view-only window on the SAME Host, never a second Forge Core.
+# A single Chrome app window is attached to the one edition Host.
+# Reopening the desktop shortcut must focus this window, not spawn a second.
+$expectedAppArg = '--app=' + $origin + '/'
+$expectedProfileArg = '--user-data-dir=' + $profileRoot
+$editionBrowsers = @(Get-CimInstance Win32_Process -Filter "Name='chrome.exe'" |
+  Where-Object {
+    $line = [string]$_.CommandLine
+    $unquoted = $line.Replace('"', '')
+    $unquoted.Contains($expectedAppArg) -and
+      $unquoted.Contains($expectedProfileArg)
+  })
+if ($editionBrowsers.Count -gt 1) {
+  throw 'forge_edition_multiple_ui_instances_detected'
+}
+if ($editionBrowsers.Count -eq 1) {
+  $existing = Get-Process -Id $editionBrowsers[0].ProcessId -ErrorAction Stop
+  if ($existing.MainWindowHandle -eq [IntPtr]::Zero) {
+    throw 'forge_edition_existing_ui_window_unverified'
+  }
+  if (-not ('ForgeEditionWindow' -as [type])) {
+    Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+public static class ForgeEditionWindow {
+  [DllImport("user32.dll")] public static extern bool ShowWindowAsync(IntPtr window, int command);
+  [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr window);
+}
+'@
+  }
+  [void][ForgeEditionWindow]::ShowWindowAsync($existing.MainWindowHandle, 9)
+  [void][ForgeEditionWindow]::SetForegroundWindow($existing.MainWindowHandle)
+  Write-Output ('FORGE_EDITION_UI_REUSED=' + $origin)
+  exit 0
+}
 $arguments = @('--app=' + $origin + '/',
   '--user-data-dir=' + $profileRoot, '--window-size=1260,820', '--no-first-run')
 [void](Start-Process -FilePath $chromeExecutable -ArgumentList $arguments -PassThru)
