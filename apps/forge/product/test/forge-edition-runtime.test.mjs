@@ -30,6 +30,14 @@ test('two editions share code and isolate projects and receipts',async t=>{
   const mcpContext=await a.service.invoke(a.context,'project_context',{projectId:as.projectId});
   assert.equal(mcpContext.workspaceGuide?.editionId,'acheguese');
   assert.equal(mcpContext.workspaceGuide?.sections.length,5);
+  assert.equal(mcpContext.workspaceGuide?.workflow.steps.length,4);
+  assert.match(mcpContext.workspaceGuide.workflow.summary,/Forge App\/MCP/);
+  const discovery=await a.service.invoke(a.context,'forge_discover',{projectId:as.projectId});
+  assert.equal(discovery.product,'Forge Achegue-se');
+  assert.deepEqual(discovery.workspaceGuide?.workflow,mcpContext.workspaceGuide.workflow);
+  const mcpHandoff=await a.service.invoke(a.context,'project_handoff',{projectId:as.projectId});
+  assert.deepEqual(mcpHandoff.workspaceGuide?.workflow,mcpContext.workspaceGuide.workflow);
+  assert.equal(mcpHandoff.continuation?.automaticDispatchAllowed,false);
   assert.ok(!JSON.stringify(mcpContext.workspaceGuide).includes('status'));
   assert.ok(!JSON.stringify(presentation.workspaceGuide).includes('status'));
   const original=await b.invoke('orchestratorInvoke','ordax:orchestrator:invoke',
@@ -37,6 +45,11 @@ test('two editions share code and isolate projects and receipts',async t=>{
   assert.equal(original.workspaceGuide,undefined);
   const ordaxContext=await b.service.invoke(b.context,'project_context',{projectId:bs.projectId});
   assert.equal(ordaxContext.workspaceGuide,undefined);
+  const ordaxDiscovery=await b.service.invoke(b.context,'forge_discover',{projectId:bs.projectId});
+  assert.equal(ordaxDiscovery.workspaceGuide,undefined);
+  assert.equal(ordaxDiscovery.product,'OrdaX Forge');
+  const ordaxHandoff=await b.service.invoke(b.context,'project_handoff',{projectId:bs.projectId});
+  assert.equal(ordaxHandoff.workspaceGuide,undefined);
   assert.equal(bs.editionId,'ordax');
   assert.ok(fs.existsSync(path.join(root,'a',acheguese.profile.databaseFile)));
   assert.ok(fs.existsSync(path.join(root,'b',ordax.profile.databaseFile)));

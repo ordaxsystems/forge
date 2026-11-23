@@ -71,11 +71,13 @@ export function forgeMcpDiscovery(projectContext) {
     schema:'ordax.forge.mcp-discovery/1',
     source:'authorized_forge_live_project_context',
     projectId:projectContext.project.id,
-    product:'OrdaX Forge',
+    product:projectContext.workspaceGuide?.editionId?('Forge '+projectContext.project.name):'OrdaX Forge',
     instructions:FORGE_SCOPED_MCP_INSTRUCTIONS,
     protocol:FORGE_EXECUTOR_PROTOCOL,
     project:projectContext.project,
     projectMissions:projectContext.projectMissions??null,
+    ...(projectContext.workspaceGuide?.editionId
+      ?{workspaceGuide:projectContext.workspaceGuide}:{}),
     development:projectContext.development??{available:false,reason:'native_owner_port_unavailable'},
     workspace:{
       selection:'owned_by_forge_not_by_gpt',

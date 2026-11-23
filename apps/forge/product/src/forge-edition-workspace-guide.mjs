@@ -4,7 +4,7 @@ import {parseEditionManifest} from './forge-edition-config.mjs';
 
 // Pure navigation pointers; this document NEVER duplicates lifecycle state,
 // claims release readiness, checks Git permissions or grants MCP capabilities.
-const SCHEMA='forge.edition.workspace-guide/1';
+const SCHEMA='forge.edition.workspace-guide/2';
 const SAFE_ID=/^[a-z][a-z0-9-]{1,39}$/;
 const SAFE_PATH=/^[a-zA-Z0-9_.-]+(?:\/[a-zA-Z0-9_.-]+)*$/;
 const DISALLOWED=new Set(['.','..']);
@@ -27,7 +27,7 @@ const sourcePath=value=>{
 };
 export function parseForgeEditionWorkspaceGuide(value,edition){
   const owner=parseEditionManifest(edition);
-  EXACT(value,['schema','editionId','heading','summary','sections'],'root');
+  EXACT(value,['schema','editionId','heading','summary','sections','workflow'],'root');
   if(value.schema!==SCHEMA||value.editionId!==owner.id)
     throw Error('forge_workspace_guide_edition_mismatch');
   plain(value.heading,100,'heading');
@@ -58,8 +58,28 @@ export function parseForgeEditionWorkspaceGuide(value,edition){
     return Object.freeze({id:section.id,title:section.title,
       description:section.description,sources:Object.freeze(sources)});
   });
+  // User-owned operating rules are presentation/protocol data, not grants.
+  // One edition file supplies App, remote MCP context and continuation handoff.
+  EXACT(value.workflow,['title','summary','steps'],'workflow');
+  plain(value.workflow.title,90,'workflow_title');
+  plain(value.workflow.summary,320,'workflow_summary');
+  if(!Array.isArray(value.workflow.steps)||value.workflow.steps.length<2||
+     value.workflow.steps.length>6)
+    throw Error('forge_workspace_guide_workflow_steps_invalid');
+  const stepIds=new Set();
+  const steps=value.workflow.steps.map(step=>{
+    EXACT(step,['id','title','description'],'workflow_step');
+    if(typeof step.id!=='string'||!SAFE_ID.test(step.id)||stepIds.has(step.id))
+      throw Error('forge_workspace_guide_workflow_step_duplicate');
+    stepIds.add(step.id);
+    plain(step.title,90,'workflow_step_title');
+    plain(step.description,320,'workflow_step_description');
+    return Object.freeze({id:step.id,title:step.title,description:step.description});
+  });
+  const workflow=Object.freeze({title:value.workflow.title,
+    summary:value.workflow.summary,steps:Object.freeze(steps)});
   return Object.freeze({schema:SCHEMA,editionId:owner.id,heading:value.heading,
-    summary:value.summary,sections:Object.freeze(sections)});
+    summary:value.summary,sections:Object.freeze(sections),workflow});
 }
 export function loadForgeEditionWorkspaceGuide(repoRoot,edition){
   const owner=parseEditionManifest(edition);

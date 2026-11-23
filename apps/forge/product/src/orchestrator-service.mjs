@@ -1478,6 +1478,12 @@ export class OrchestratorService {
     }
     if(operation==='project_handoff'){
       const handoff=forgeProjectHandoffView(this.store,input.projectId,{taskId:input.taskId||null});
+      const editionScope=readDedicatedForgeProject(this.store);
+      // The same immutable rule delivered to project_context and the App
+      // follows every handoff. No second Store, grant or task creation.
+      const editionGuide=editionScope?.projectId===input.projectId&&
+        this.editionWorkspaceGuide?.editionId===editionScope.editionId
+        ?{workspaceGuide:this.editionWorkspaceGuide}:{};
       // One canonical read: history plus the live task dependency graph.
       // Neither a candidate nor a GPT response grants a provider send.
       let plan;
@@ -1486,14 +1492,14 @@ export class OrchestratorService {
         if(error?.message!=='orchestrator_work_plan_too_large')throw error;
         // Do not break read-only history for projects beyond planning bounds.
         // Never select a Task from a truncated graph.
-        return {...handoff,workPlan:{projectId:input.projectId,available:false,
+        return {...handoff,...editionGuide,workPlan:{projectId:input.projectId,available:false,
           reason:'orchestrator_work_plan_too_large',automaticDispatchAllowed:false},
           continuation:{schema:'ordax.forge.continuation-decision/1',
             projectId:input.projectId,taskId:input.taskId||null,
             blockedReasons:['work_plan_too_large'],automaticDispatchAllowed:false,
             taskLeaseGranted:false,providerMessagesSent:0,nextStep:'reconcile_blockers'}};
       }
-      return {...handoff,workPlan:plan,
+      return {...handoff,...editionGuide,workPlan:plan,
         continuation:forgeContinuationDecision({handoff,plan,taskId:input.taskId||null})};
     }
     if(operation==='continuity_status') {

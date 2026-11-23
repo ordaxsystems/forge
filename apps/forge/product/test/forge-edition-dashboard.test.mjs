@@ -52,6 +52,11 @@ test('Achegue-se guide maps real owners without duplicating lifecycle or exposin
   assert.match(ui,/dedicatedScope\?\.name/);
   assert.match(ui,/if\(dedicatedScope\?\.editionId!=='ordax'\)return;/);
   assert.match(ui,/entry.displayName\|\|entry.repo/);
+  assert.match(ui,/workspaceGuide\.workflow\.steps/);
+  assert.match(ui,/fd-workflow-rule/);
+  assert.match(ui,/name\.textContent=step\.title/);
+  assert.match(ui,/hint\.textContent=step\.description/);
+  assert.equal(guide.workflow.steps.length,4);
   assert.equal(guide.sections.length,5);
   assert.deepEqual(guide.sections.map(x=>x.id),
     ['lifecycle','product','domains','platform','delivery']);

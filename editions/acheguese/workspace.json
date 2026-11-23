@@ -1,5 +1,5 @@
 {
-  "schema": "forge.edition.workspace-guide/1",
+  "schema": "forge.edition.workspace-guide/2",
   "editionId": "acheguese",
   "heading": "Mapa do projeto",
   "summary": "Atalhos para os arquivos que governam o Achegue-se. Consulte cada fonte antes de alterar código, executar tarefas ou considerar uma entrega validada.",
@@ -114,5 +114,31 @@
         }
       ]
     }
-  ]
+  ],
+  "workflow": {
+    "title": "Fluxo obrigatório de evolução",
+    "summary": "Toda tarefa do Achegue-se é coordenada pelo Forge App/MCP. O App organiza a continuidade; somente as operações MCP realmente autorizadas produzem efeitos.",
+    "steps": [
+      {
+        "id": "discover",
+        "title": "Retomar no Forge",
+        "description": "Consultar projeto, guia, memória, handoff e Tasks existentes no Forge antes de iniciar; não abrir uma missão duplicada."
+      },
+      {
+        "id": "claim",
+        "title": "Trabalhar por Task e MCP",
+        "description": "Registrar ou retomar a Task no Forge, obter claim exclusivo e utilizar ferramentas anunciadas pelo MCP com escopo e permissões reais verificadas."
+      },
+      {
+        "id": "adapt",
+        "title": "Evoluir o Forge quando necessário",
+        "description": "Se uma função do App, Core, UI ou MCP impedir o trabalho, corrigir a capacidade no owner Forge, atualizar o App e validar; depois retomar a mesma Task."
+      },
+      {
+        "id": "verify",
+        "title": "Concluir com prova",
+        "description": "Confirmar Git, testes, UI e recibos reais; atualizar main e checkpoint pelo fluxo autorizado. Sem autorização, não executar nem declarar conclusão."
+      }
+    ]
+  }
 }

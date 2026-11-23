@@ -282,6 +282,29 @@ export function mountOrchestratorUi({api,onScopeChange,onOpenWork,onShowCoordina
     host.replaceChildren();
     if(!workspaceGuide){fdEmpty(host,'Nenhum mapa de fontes publicado nesta edição.');return;}
     const scope=dedicatedScope;
+    // The same validated edition policy is projected to App and MCP. It
+    // describes required workflow but never claims a grant or completed task.
+    if(workspaceGuide.workflow){
+      const rule=document.createElement('section');
+      rule.className='fd-source-group fd-workflow-rule';
+      rule.setAttribute('aria-label','Regra de desenvolvimento da edição');
+      const title=document.createElement('strong');
+      title.textContent=workspaceGuide.workflow.title;
+      const summary=document.createElement('p');
+      summary.textContent=workspaceGuide.workflow.summary;
+      const steps=document.createElement('ol');
+      steps.className='fd-workflow-steps';
+      for(const step of workspaceGuide.workflow.steps){
+        const item=document.createElement('li');
+        const name=document.createElement('strong');
+        name.textContent=step.title;
+        const hint=document.createElement('p');
+        hint.textContent=step.description;
+        item.append(name,hint);steps.append(item);
+      }
+      rule.append(title,summary,steps);
+      host.append(rule);
+    }
     const sections=workspaceGuide.sections.slice(0,limit);
     for(const section of sections){
       const card=document.createElement('section');card.className='fd-source-group';

@@ -2325,6 +2325,16 @@ body.forge-dedicated-dashboard .chat-column > :not(#forgeDedicatedDashboard){dis
   background:var(--panel);color:var(--text);text-decoration:none;
   overflow-wrap:anywhere
 }
+.fd-workflow-rule{grid-column:1 / -1;border-color:var(--accent)}
+.fd-workflow-steps{list-style:none;margin:0;padding:0;display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;counter-reset:forge-steps}
+.fd-workflow-steps li{min-width:0;padding:11px 12px;border:1px solid var(--border-strong);
+  border-radius:9px;background:var(--panel);counter-increment:forge-steps}
+.fd-workflow-steps li>strong{display:block;font-size:12px;line-height:1.45;color:var(--text)}
+.fd-workflow-steps li>strong:before{content:counter(forge-steps) ". ";
+  color:var(--accent);font-weight:800}
+.fd-workflow-steps li>p{font-size:12px;line-height:1.55;color:var(--muted);
+  margin:5px 0 0;overflow-wrap:anywhere}
 a.fd-source-link:hover{border-color:var(--accent);text-decoration:underline}
 a.fd-source-link:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 span.fd-source-link{opacity:.7;cursor:not-allowed}
@@ -2407,5 +2417,5 @@ body.forge-dedicated-dashboard[data-forge-edition="acheguese"] a.fd-source-link:
   background:#244c41;border-color:#f3cb4c
 }
 @media(max-width:900px){
-  .fd-source-grid{grid-template-columns:minmax(0,1fr)}
+  .fd-source-grid,.fd-workflow-steps{grid-template-columns:minmax(0,1fr)}
 }
