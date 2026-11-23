@@ -2419,3 +2419,17 @@ body.forge-dedicated-dashboard[data-forge-edition="acheguese"] a.fd-source-link:
 @media(max-width:900px){
   .fd-source-grid,.fd-workflow-steps{grid-template-columns:minmax(0,1fr)}
 }
+
+/* Forge shared live document: visible real text, never simulated typing. */
+.fd-live-documents{display:flex;flex-direction:column;gap:10px;margin-top:16px;min-width:0}
+.fd-live-documents[hidden]{display:none}
+.fd-live-documents-head{display:flex;align-items:flex-start;gap:12px;justify-content:space-between;flex-wrap:wrap}
+.fd-live-documents-head h3{margin:0 0 5px;font-size:16px}
+.fd-live-documents-head p{margin:0;color:var(--muted);font-size:12px;line-height:1.5}
+#forgeLiveDocumentStatus{color:var(--accent);font-size:12px;font-weight:700}
+.fd-live-documents label{font-size:12px;font-weight:600;color:var(--muted)}
+#forgeLiveDocumentSelect{min-width:0;width:100%;padding:9px 10px;border-radius:9px;border:1px solid var(--border-strong);background:var(--panel-2);color:var(--text)}
+#forgeLiveDocumentText{width:100%;min-width:0;min-height:210px;max-height:65vh;resize:vertical;padding:14px 15px;border-radius:11px;border:1px solid var(--border-strong);background:var(--bg);color:var(--text);font:12.5px/1.65 ui-monospace,SFMono-Regular,Consolas,monospace;tab-size:2;white-space:pre;overflow:auto}
+#forgeLiveDocumentEvidence{color:var(--muted);font-size:11px;line-height:1.5}
+#forgeLiveDocumentSelect:focus-visible,#forgeLiveDocumentText:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+@media(max-width:640px){#forgeLiveDocumentText{min-height:170px;font-size:12px}}
