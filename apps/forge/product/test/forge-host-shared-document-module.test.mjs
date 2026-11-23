@@ -8,6 +8,14 @@ import {createHostBrowserServer} from '../host/host-browser-server.mjs';
 const productRoot=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 
 test('Node Forge Host serves the exact real renderer editor module (no missing-import blank dashboard)',async t=>{
+  const html=fs.readFileSync(path.join(productRoot,'desktop','ui.html'),'utf8');
+  // Opening a shared draft must reveal the editor before the dashboard KPIs,
+  // not bury it below the project overview or behind a separate execution UI.
+  const panel=html.indexOf('id="forgeLiveDocuments"');
+  const kpis=html.indexOf('id="fdKpis"');
+  const header=html.indexOf('id="forgeDedicatedDashboard"');
+  assert.ok(panel>header&&kpis>panel,'shared document editor must be in first visible fold');
+  assert.match(html,/id="forgeLiveDocumentText"[^>]*readonly/);
   const ui=fs.readFileSync(path.join(productRoot,'desktop','ui.js'),'utf8');
   assert.match(ui,/from '\.\/forge-shared-document-ui\.mjs'/);
   const host=createHostBrowserServer({
