@@ -1,0 +1,77 @@
+{
+  "schema": "forge.acheguese.instance-selection-checkpoint/1",
+  "date": "2026-11-23",
+  "sourceOfTruth": {
+    "forgeRepository": "ordaxsystems/forge",
+    "forgeMainAtObservation": "5df85e2367960ff07e98adec7778064dd413a67f",
+    "platformRepository": "ordaxsystems/ordax-platform",
+    "platformMainAtMigration": "10862ee125ee89be262bae814bcf3f839be98f50",
+    "achegueseRepository": "washingtonmsdj/acheguese",
+    "achegueseMainAtObservation": "0725851470cc28c65024456227ea12e02ff33765",
+    "achegueseCheckoutClean": true,
+    "achegueseSourceModified": false
+  },
+  "platform": {
+    "selectionPullRequest": "https://github.com/ordaxsystems/ordax-platform/pull/444",
+    "migrationPullRequest": "https://github.com/ordaxsystems/ordax-platform/pull/446",
+    "appliedMigration": "forge_mcp_explicit_instance_selection_v1",
+    "actualLedgerVersion": "20261123052843",
+    "migrationRegistryPinnedToGitBlob": true,
+    "productionWorkerWorkflow": "https://github.com/ordaxsystems/ordax-platform/actions/runs/45118337573",
+    "workerDeployedByCanonicalWorkflow": true,
+    "liveNativeMcpInstancesListHttpStatus": 200,
+    "liveNativeMcpInstancesListCount": 2
+  },
+  "nativeForgeApp": {
+    "authenticatedClient": "sealed Forge native OAuth",
+    "selectionMethod": "forge_instances_list then forge_instance_select, followed by forge_connection_status",
+    "selectedInstanceId": "5441123d-00f8-4707-b67d-6720f0e2ebf7",
+    "selectedDisplayName": "Forge Achegue-se",
+    "online": true,
+    "targetProjectId": "project_f8aabdcf-fe1c-40b6-8a67-a452ce01ff8e",
+    "coordinatorId": "orchestrator_b7581a2d-cdc6-42f5-827d-a89399ef2f26",
+    "projectedToolCount": 43,
+    "workCountAfterProbe": 0,
+    "acceptedCanonicalMemoriesAfterProbe": 0,
+    "attemptedWorkCreate": "rejected",
+    "attemptedWorkCreateError": "forge_mcp_retry_correlation_required",
+    "retryCorrelationForged": false,
+    "workCreateEffectVerified": false
+  },
+  "chatGptConnectorInThisChat": {
+    "boundInstanceId": "97f640fc-8254-4e5b-adb6-d266f59843d1",
+    "boundDisplayName": "OrdaX Forge",
+    "online": false,
+    "localToolSchemaIncludesForgeInstancesList": false,
+    "localToolSchemaIncludesForgeInstanceSelect": false,
+    "selectionPerformedForThisChat": false,
+    "independentOfNativeClientBinding": true
+  },
+  "physicalWindows": {
+    "authorizedDevice": "DESKTOP-4UFL03B",
+    "forgeHostApplication": "Node Host and Chrome app-mode DEV viewer, not signed independent Electron release",
+    "hostAccess": "loopback only (ephemeral port; rediscover after restart)",
+    "gatewayConnected": true,
+    "catalogSynchronized": true,
+    "repositoryReadGranted": true,
+    "repositoryWriteGranted": false,
+    "repositoryProcessGranted": false,
+    "appSourceCommit": "5df85e2367960ff07e98adec7778064dd413a67f",
+    "appContinuousRuleFile": "editions/acheguese/workspace.json",
+    "appStatusDisplaysClientBindingAsUnverified": true,
+    "forgeAppCI": "https://github.com/ordaxsystems/forge/actions/runs/45118900527"
+  },
+  "nextSteps": [
+    "Refresh or reconnect the Forge MCP connector tool catalog in ChatGPT so the installed production forge_instances_list and forge_instance_select tools appear for this OAuth client.",
+    "From the actual ChatGPT connector, call forge_instances_list and explicitly select Forge Achegue-se with expected old binding ID. Do not mutate the OAuth binding via privileged SQL or impersonate a session.",
+    "Re-discover the single Achegue-se project, read project_handoff and project_memory, and create or resume the Work with the authentic ChatGPT MCP retry correlation.",
+    "Acquire a valid Task claim, register checkpoint and continue Achegue-se development through advertised Forge MCP tools; if WRITE/PROCESS is needed, add independently owner-approved edition ports and test before altering the project."
+  ],
+  "cannotClaim": [
+    "The ChatGPT connector is bound to Achegue-se",
+    "Work Task has been created",
+    "Native OAuth alone can satisfy GPT retry correlation",
+    "Forge native repository WRITE or PROCESS permission exists",
+    "Independent signed Electron edition installer is deployed"
+  ]
+}
