@@ -8,7 +8,7 @@ import {Store} from '../src/store.mjs';
 import {ForgeMcpOwnerTrust} from '../src/forge-mcp-owner-trust.mjs';
 import {ForgeLocalRepositoryOwnerBindings} from '../src/forge-local-repository-owner-bindings.mjs';
 import {ForgeRepositoryOwnerReadPort,ForgeRepositoryOwnerWritePort} from '../src/forge-repository-owner-read-port.mjs';
-import {ForgeRepositoryOwnerProcessPort} from '../src/forge-repository-owner-process-port.mjs';
+import {ForgeRepositoryOwnerProcessPort,ownerCheckStopReason} from '../src/forge-repository-owner-process-port.mjs';
 import {createOrchestratorKernel} from '../src/orchestrator-kernel.mjs';
 import {activateDedicatedForgeProject,dedicatedForgeMcpOperations} from '../src/forge-dedicated-project.mjs';
 import {FORGE_APP_MCP_OPERATIONS} from '../src/forge-loopback-mcp.mjs';
@@ -155,8 +155,11 @@ test('Owner PROCESS is separate from WRITE and launches a Task-scoped child with
   await assert.rejects(f.roots.resolve({projectId,taskId:f.taskId,
     repository:REPO,access:'process'}),/forge_local_repository_process_approval_required/);
   f.roots.approveProcess({projectId,repository:REPO});
+  const gitTimeouts=[];
   const port=new ForgeRepositoryOwnerProcessPort({store:f.store,
-    repositoryCatalog:f.catalog,resolveOwnerBinding:x=>f.roots.resolve(x)});
+    repositoryCatalog:f.catalog,resolveOwnerBinding:x=>f.roots.resolve(x),
+    git:(binary,args,options)=>{gitTimeouts.push(options.timeout);
+      return execFileSync(binary,args,options);}});
   f.kernel.service.repositoryProcessPort=port;
   const unavailable=dedicatedForgeMcpOperations(f.store,FORGE_APP_MCP_OPERATIONS);
   assert.equal(unavailable.includes('repository_process_start'),false);
@@ -173,6 +176,8 @@ test('Owner PROCESS is separate from WRITE and launches a Task-scoped child with
       'console.log("FORGE_PROCESS_CHECKPOINT|{\\\"step\\\":1,\\\"total\\\":1,\\\"stage\\\":\\\"test\\\"}");console.log("RUN_OK")']};
   const first=await f.kernel.service.invoke(f.kernel.context,'repository_process_start',input);
   assert.equal(first.status,'succeeded');
+  assert.ok(gitTimeouts.length>=6);
+  assert.ok(gitTimeouts.every(ms=>ms===12000));
   const replay=await f.kernel.service.invoke(f.kernel.context,'repository_process_start',input);
   assert.equal(replay.id,first.id);
   const processId=first.result.processId;
@@ -319,4 +324,14 @@ test('local write approval is independent, persisted, per-repository and revocab
     ...args,requestId:'owner_write_after_revoke',content:'forbidden'
   }),/forge_local_repository_write_approval_required/);
   assert.equal(fs.readFileSync(path.join(f.root,'WRITE.md'),'utf8'),args.content);
+});
+
+test('Owner process monitor reports bounded Git timeouts separately from deliberate revocation',()=>{
+  assert.equal(ownerCheckStopReason(Object.assign(Error('spawnSync git ETIMEDOUT'),{code:'ETIMEDOUT'})),
+    'owner_identity_check_timeout');
+  assert.equal(ownerCheckStopReason(Error('forge_repository_owner_port_and_grant_required')),
+    'owner_process_grant_revoked');
+  assert.equal(ownerCheckStopReason(Error('forge_task_repository_scope_not_assigned')),
+    'repository_task_scope_revoked');
+  assert.equal(ownerCheckStopReason(Error('unavailable')),'owner_or_repository_revoked');
 });
