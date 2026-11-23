@@ -31,8 +31,14 @@ test('two editions share code and isolate projects and receipts',async t=>{
   assert.equal(mcpContext.workspaceGuide?.editionId,'acheguese');
   assert.equal(mcpContext.workspaceGuide?.sections.length,5);
   assert.equal(mcpContext.workspaceGuide?.workflow.steps.length,4);
-  assert.match(mcpContext.workspaceGuide.workflow.summary,/Forge App\/MCP/);
+  assert.match(mcpContext.workspaceGuide.workflow.summary,/O GPT coordena/);
+  assert.match(mcpContext.workspaceGuide.workflow.summary,/O Forge App apenas armazena/);
+  assert.equal(mcpContext.repositoryMcp.readPortAvailable,false);
+  assert.equal(mcpContext.repositoryMcp.writePortAvailable,false);
+  assert.equal(mcpContext.repositoryMcp.processPortAvailable,false);
+  assert.equal(mcpContext.repositoryMcp.executionAuthorized,false);
   const discovery=await a.service.invoke(a.context,'forge_discover',{projectId:as.projectId});
+  assert.deepEqual(discovery.repositoryMcp,mcpContext.repositoryMcp);
   assert.equal(discovery.product,'Forge Achegue-se');
   assert.deepEqual(discovery.workspaceGuide?.workflow,mcpContext.workspaceGuide.workflow);
   const mcpHandoff=await a.service.invoke(a.context,'project_handoff',{projectId:as.projectId});

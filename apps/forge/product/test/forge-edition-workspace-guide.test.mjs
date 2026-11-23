@@ -17,7 +17,8 @@ test('Achegue-se workspace guide is edition-scoped navigational metadata, not a 
   assert.match(guide.workflow.title,/Fluxo obrigatório/);
   assert.deepEqual(guide.workflow.steps.map(x=>x.id),
     ['discover','claim','adapt','verify']);
-  assert.match(guide.workflow.summary,/Forge App\/MCP/);
+  assert.match(guide.workflow.summary,/O GPT coordena/);
+  assert.match(guide.workflow.summary,/O Forge App apenas armazena/);
   assert.match(guide.workflow.steps[2].description,/corrigir a capacidade no owner Forge/);
   assert.ok(Object.isFrozen(guide.workflow));
   assert.ok(Object.isFrozen(guide.workflow.steps));

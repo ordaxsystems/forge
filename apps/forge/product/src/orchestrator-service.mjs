@@ -1313,7 +1313,19 @@ export class OrchestratorService {
       const view=forgeProjectContext({projectId:input.projectId,project,
         workspace:this.workspace.status(context,input.projectId),workCount:total,
         latestRunStatus:last?.status||null});
+      // Project-level capability is a read-only projection of the SAME ports
+      // used by status and the MCP catalog. It never authorizes a Task:
+      // assignment, active claim, origin and grant are rechecked per call.
+      const repositoryMcp=dedicated?{
+        schema:'forge.repository-mcp-ports/1',source:'live_owner_ports',
+        readPortAvailable:Boolean(this.repositoryReadPort),
+        writePortAvailable:Boolean(this.repositoryWritePort),
+        processPortAvailable:Boolean(this.repositoryProcessPort),
+        taskClaimRequired:true,repositoryAssignmentRequired:true,
+        executionAuthorized:false
+      }:null;
       return {...view,
+        ...(repositoryMcp?{repositoryMcp}:{}),
         ...(dedicatedScope?.projectId===input.projectId&&
           this.editionWorkspaceGuide?.editionId===dedicatedScope.editionId
           ?{workspaceGuide:this.editionWorkspaceGuide}:{}),
