@@ -264,3 +264,80 @@ test('removed App dispatch operations are absent from the canonical contract',()
       /orchestrator_unknown_operation/,operation);
   }
 });
+
+
+test('Proven Owner pre-spawn failures permit Task takeover without rewriting the uncertain receipt',async t=>{
+  const f=fixture(t),p=await setup(f);
+  const held=await acquire(f,'previous-chat',p.projectId,p.auth,'Chat anterior');
+  assert.equal(held.result.status,'acquired');
+  f.store.db.prepare('UPDATE lab_work_claims SET lease_until=? WHERE task_id=?')
+    .run('2020-01-01T00:00:00.000Z',p.auth);
+
+  // Match the durable owner process state captured after spawn() rejects the
+  // command before a child exists. A text checkpoint alone cannot clear it.
+  f.store.db.exec(`CREATE TABLE IF NOT EXISTS forge_repository_process_runs (
+    id TEXT PRIMARY KEY, workspace_session_id TEXT, project_id TEXT,
+    task_id TEXT, repository TEXT, command_id TEXT UNIQUE, state TEXT,
+    pid INTEGER, exit_code INTEGER, reason TEXT, ended_at TEXT)`);
+  const session=f.store.getWorkspaceSession().id;
+  const commandId='command_11111111-1111-4111-8111-111111111111';
+  const now=new Date().toISOString();
+  f.store.db.prepare(`INSERT INTO lab_command_receipts
+    (id,workspace_session_id,actor_id,client_id,request_id,project_id,
+     operation,input_hash,status,result,created_at,updated_at)
+    VALUES(?,?,?,?,?,?,?,?,?,?,?,?)`).run(
+      commandId,session,'authorized-owner','previous-chat','failed_process_probe',
+      p.projectId,'repository_process_start','f'.repeat(64),'uncertain',
+      JSON.stringify({taskId:p.auth,reason:'forge_repository_process_outcome_uncertain'}),
+      now,now);
+  f.store.db.prepare(`INSERT INTO forge_repository_process_runs
+    (id,workspace_session_id,project_id,task_id,repository,command_id,
+      state,pid,exit_code,reason,ended_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)`).run(
+        'process_11111111-1111-4111-8111-111111111111',session,p.projectId,
+        p.auth,'washingtonmsdj/acheguese',commandId,'failed',null,null,
+        'forge_process_spawn_failed',now);
+  assert.equal(f.store.db.prepare('SELECT status FROM lab_command_receipts WHERE id=?')
+    .get(commandId).status,'uncertain');
+  const successor=await acquire(f,'new-chat',p.projectId,p.auth,'Chat sucessor');
+  assert.equal(successor.result.status,'acquired');
+  assert.equal(successor.result.claim.generation,2);
+  assert.equal(f.store.db.prepare('SELECT status FROM lab_command_receipts WHERE id=?')
+    .get(commandId).status,'uncertain');
+  assert.equal(f.store.db.prepare('PRAGMA quick_check').get().quick_check,'ok');
+});
+
+test('A process that may have spawned never qualifies as proven pre-spawn failure',async t=>{
+  const f=fixture(t),p=await setup(f);
+  await acquire(f,'previous-chat',p.projectId,p.auth,'Chat anterior');
+  f.store.db.prepare('UPDATE lab_work_claims SET lease_until=? WHERE task_id=?')
+    .run('2020-01-01T00:00:00.000Z',p.auth);
+  f.store.db.exec(`CREATE TABLE forge_repository_process_runs (
+    id TEXT PRIMARY KEY,workspace_session_id TEXT,project_id TEXT,task_id TEXT,
+    repository TEXT,command_id TEXT UNIQUE,state TEXT,pid INTEGER,
+    exit_code INTEGER,reason TEXT,ended_at TEXT)`);
+  const session=f.store.getWorkspaceSession().id,now=new Date().toISOString();
+  const commandId='command_22222222-2222-4222-8222-222222222222';
+  f.store.db.prepare(`INSERT INTO lab_command_receipts
+    (id,workspace_session_id,actor_id,client_id,request_id,project_id,
+     operation,input_hash,status,result,created_at,updated_at)
+    VALUES(?,?,?,?,?,?,?,?,?,?,?,?)`).run(
+      commandId,session,'authorized-owner','previous-chat','maybe_spawned',
+      p.projectId,'repository_process_start','e'.repeat(64),'uncertain',
+      JSON.stringify({taskId:p.auth}),now,now);
+  f.store.db.prepare(`INSERT INTO forge_repository_process_runs
+    (id,workspace_session_id,project_id,task_id,repository,command_id,
+      state,pid,exit_code,reason,ended_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)`).run(
+      'process_22222222-2222-4222-8222-222222222222',session,p.projectId,
+      p.auth,'washingtonmsdj/acheguese',commandId,'failed',1234,null,
+      'forge_process_spawn_failed',now);
+  assert.equal((await acquire(f,'new-chat',p.projectId,p.auth,'Sucessor'))
+    .result.status,'blocked_unreconciled_effects');
+  f.store.db.prepare('UPDATE forge_repository_process_runs SET pid=NULL,state=? WHERE command_id=?')
+    .run('running',commandId);
+  assert.equal((await acquire(f,'new-chat',p.projectId,p.auth,'Sucessor'))
+    .result.status,'blocked_unreconciled_effects');
+  f.store.db.prepare('UPDATE forge_repository_process_runs SET state=?,reason=? WHERE command_id=?')
+    .run('failed','forge_process_unverified_after_restart',commandId);
+  assert.equal((await acquire(f,'new-chat',p.projectId,p.auth,'Sucessor'))
+    .result.status,'blocked_unreconciled_effects');
+});
