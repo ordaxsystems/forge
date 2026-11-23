@@ -64,6 +64,7 @@ test('live workbench renders actual SQLite edit batches and never fabricates a f
   const commands=[];
   const baseTime='2026-11-23T15:00:00.000Z';
   const events=[{revision:0,operation:'opened',updatedAt:baseTime}];
+  const processes=[];
   const operations={
     repository_document_list:()=>({schema:'forge.shared-document-list/1',projectId,
       documents:[{taskId,repository,path:file,revision,savedRevision:0,
@@ -73,7 +74,7 @@ test('live workbench renders actual SQLite edit batches and never fabricates a f
       dirty:revision!==0,content,baseSha256:'a'.repeat(64)}),
     repository_document_events:()=>({schema:'forge.shared-document-events/1',events}),
     project_administrator_snapshot:()=>({schema:'ordax.forge.project-administrator/1',
-      project:{id:projectId},recentRepositoryProcesses:[]})
+      project:{id:projectId},recentRepositoryProcesses:processes})
   };
   const prior={document:Object.getOwnPropertyDescriptor(globalThis,'document'),
     setInterval:Object.getOwnPropertyDescriptor(globalThis,'setInterval'),
@@ -108,6 +109,23 @@ test('live workbench renders actual SQLite edit batches and never fabricates a f
     assert.deepEqual(seen.map(x=>x.type),['forge:document:edited']);
     assert.equal(seen[0].detail.projectId,projectId);
     assert.equal(commands.some(([name])=>name==='repository_file_write'),false);
+    // A real Owner process timeout must be visible even with all drafts saved.
+    processes.unshift({
+      processId:'process_timeout_fixture',state:'timed_out',reason:'timeout',
+      exitCode:1,repository,taskId,startedAt:'2026-11-23T15:01:00.000Z',
+      endedAt:'2026-11-23T15:04:00.000Z'
+    });
+    await view.refresh();
+    assert.match(nodes.get('forgeLiveActivityStatus').textContent,
+      /Último processo: tempo limite excedido/);
+    assert.match(JSON.stringify(nodes.get('forgeLiveActivityList').children
+      .map(row=>row.children.map(child=>child.textContent))),/Processo interrompido · tempo limite/);
+    processes[0].state='running';
+    processes[0].exitCode=null;
+    processes[0].endedAt=null;
+    await view.refresh();
+    assert.match(nodes.get('forgeLiveActivityStatus').textContent,/1 processo\(s\) MCP em execução/);
+
   }finally{
     for(const [key,descriptor] of Object.entries(prior)){
       if(descriptor)Object.defineProperty(globalThis,key,descriptor);
