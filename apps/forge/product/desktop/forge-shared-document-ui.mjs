@@ -1,73 +1,187 @@
-// The Forge renderer reads the exact SQLite document owned by Forge MCP.
-// No filesystem, Git or GPT execution occurs in this passive presentation.
+// Read-only presentation of ONE Forge SQLite SSOT and its real MCP receipts.
+// The GPT edits through Forge MCP; this panel never writes product files,
+// sends provider messages, grants Owner rights or simulates a typing stream.
 export function mountSharedDocumentViewer({api,getProjectId}={}){
-  const root=document.getElementById('forgeLiveDocuments');
-  const selection=document.getElementById('forgeLiveDocumentSelect');
-  const viewer=document.getElementById('forgeLiveDocumentText');
-  const status=document.getElementById('forgeLiveDocumentStatus');
-  const evidence=document.getElementById('forgeLiveDocumentEvidence');
-  if(!root||!selection||!viewer||!status||!evidence||
+  const el=id=>document.getElementById(id);
+  const root=el('forgeLiveDocuments');
+  const workbench=el('forgeLiveWorkbench');
+  const selection=el('forgeLiveDocumentSelect');
+  const viewer=el('forgeLiveDocumentText');
+  const status=el('forgeLiveDocumentStatus');
+  const evidence=el('forgeLiveDocumentEvidence');
+  const activity=el('forgeLiveActivityList');
+  const activityStatus=el('forgeLiveActivityStatus');
+  const follow=el('forgeLiveFollow');
+  if(!root||!workbench||!selection||!viewer||!status||!evidence||
+     !activity||!activityStatus||!follow||
      typeof api?.orchestratorInvoke!=='function'||
      typeof getProjectId!=='function')return {refresh:async()=>{}};
+
   const key=row=>JSON.stringify([row.taskId,row.repository,row.path]);
-  let activeKey=null,busy=false,again=false;
-  let epoch=0,latestProject=null;
+  let activeKey=null,latestProject=null,seen=new Map();
+  let busy=false,again=false,epoch=0,initialized=false,admin=null,adminReadAt=0;
+  const now=()=>Date.now();
+  const describeTime=stamp=>{
+    const date=new Date(stamp||0);
+    return Number.isFinite(date.getTime())?date.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit',second:'2-digit'}):'';
+  };
+  const clear=()=>{
+    activeKey=null;seen=new Map();initialized=false;admin=null;adminReadAt=0;
+    viewer.value='';selection.replaceChildren();activity.replaceChildren();
+    status.textContent='Nenhum arquivo aberto';
+    evidence.textContent='O GPT abre e edita documentos pelo Forge MCP; as revisões aparecem aqui antes do salvamento.';
+    activityStatus.textContent='Aguardando registros do Forge MCP';
+  };
+  function renderTimeline(events,docMap){
+    activity.replaceChildren();
+    const entries=[];
+    for(const item of events){
+      if(item.status==='rejected')continue;
+      const {doc,result}=item.value;
+      for(const event of result.events||[]){
+        if(!Number.isSafeInteger(event.revision))continue;
+        const editing=event.operation==='splice';
+        const count=typeof event.text==='string'?event.text.length:0;
+        const start=Number.isSafeInteger(event.start)?event.start:0;
+        const end=Number.isSafeInteger(event.end)?event.end:start;
+        entries.push({
+          stamp:event.updatedAt,
+          key:key(doc)+':'+event.revision,
+          title:editing?'Lote aplicado · revisão '+event.revision:'Arquivo aberto no Forge',
+          detail:doc.path+' · '+(editing?Math.max(0,end-start)+' substituídos, '+count+' inseridos':'rascunho compartilhado'),
+          excerpt:editing&&count>0?event.text.replace(/\s+/g,' ').trim().slice(0,110):'',
+          kind:editing?'edit':'open'
+        });
+      }
+    }
+    for(const doc of docMap){
+      if(doc.savedRevision>0&&doc.savedRevision===doc.revision)
+        entries.push({stamp:doc.updatedAt,key:key(doc)+':saved:'+doc.savedRevision,
+          title:'Revisão '+doc.savedRevision+' · salva no Forge',
+          detail:doc.path+' · estado atual verificado no SQLite',
+          excerpt:'',kind:'saved'});
+    }
+    const processes=Array.isArray(admin?.recentRepositoryProcesses)?admin.recentRepositoryProcesses:[];
+    for(const proc of processes.slice(0,12)){
+      if(typeof proc.processId!=='string')continue;
+      const running=proc.state==='running';
+      const succeeded=proc.state==='exited'&&proc.exitCode===0;
+      entries.push({stamp:proc.endedAt||proc.startedAt||proc.updatedAt,
+        key:'proc:'+proc.processId,
+        title:running?'Processo supervisionado em execução':
+          succeeded?'Processo concluído · saída 0':'Processo · '+(proc.state||'estado não verificado'),
+        detail:(proc.repository||'Repositório não identificado')+' · '+proc.processId.slice(-12)+
+          (Number.isInteger(proc.exitCode)?' · saída '+proc.exitCode:''),
+        excerpt:'',kind:running?'running':succeeded?'saved':'attention'});
+    }
+    entries.sort((a,b)=>Date.parse(b.stamp||'')-Date.parse(a.stamp||'')||b.key.localeCompare(a.key));
+    const limit=entries.slice(0,25);
+    for(const entry of limit){
+      const row=document.createElement('li');
+      row.className='fd-workbench-event fd-workbench-'+entry.kind;
+      const header=document.createElement('strong');header.textContent=entry.title;
+      const time=document.createElement('time');time.textContent=describeTime(entry.stamp);
+      const description=document.createElement('span');description.textContent=entry.detail;
+      row.append(header,time,description);
+      if(entry.excerpt){const excerpt=document.createElement('code');excerpt.textContent=entry.excerpt;row.append(excerpt);}
+      activity.append(row);
+    }
+    if(!limit.length){
+      const empty=document.createElement('li');empty.className='fd-workbench-empty';
+      empty.textContent='Nenhuma operação recuperada. A próxima edição real aparecerá aqui quando o Forge MCP registrar o evento.';
+      activity.append(empty);
+    }
+  }
   async function update(){
     const projectId=getProjectId();
     const request=++epoch;
     if(!projectId){
-      latestProject=null;activeKey=null;root.hidden=true;
-      selection.replaceChildren();viewer.value='';
-      return;
+      latestProject=null;clear();return;
     }
+    if(latestProject!==projectId){latestProject=projectId;clear();}
+    root.hidden=false;
     const packet=await api.orchestratorInvoke('repository_document_list',{projectId});
     if(epoch!==request||getProjectId()!==projectId)return;
     if(packet?.schema!=='forge.shared-document-list/1'||packet.projectId!==projectId||
        !Array.isArray(packet.documents))throw Error('forge_document_listing_invalid');
-    if(!packet.documents.length){
-      root.hidden=true;viewer.value='';selection.replaceChildren();
-      latestProject=projectId;activeKey=null;return;
-    }
-    const changedProject=latestProject!==projectId;
-    latestProject=projectId;root.hidden=false;
-    const options=packet.documents.filter(d=>
-      typeof d.taskId==='string'&&typeof d.repository==='string'&&
-      typeof d.path==='string'&&Number.isSafeInteger(d.revision));
-    if(!options.length){root.hidden=true;return;}
-    const valid=options.find(d=>key(d)===activeKey);
-    if(!valid||changedProject)activeKey=key(options[0]);
-    const oldKey=selection.value;
+    const docs=packet.documents.filter(d=>typeof d.taskId==='string'&&
+      typeof d.repository==='string'&&typeof d.path==='string'&&
+      Number.isSafeInteger(d.revision)&&Number.isSafeInteger(d.savedRevision));
+    docs.sort((a,b)=>Date.parse(b.updatedAt||'')-Date.parse(a.updatedAt||''));
+    const changed=docs.filter(d=>seen.has(key(d))&&seen.get(key(d))<d.revision);
+    const opened=initialized?docs.filter(d=>!seen.has(key(d))):[];
+    const isNewActivity=changed.length>0||opened.length>0;
+    if(follow.checked&&(isNewActivity||!activeKey||!docs.some(d=>key(d)===activeKey)))
+      activeKey=docs[0]?key(docs[0]):null;
+    if(!follow.checked&&!docs.some(d=>key(d)===activeKey))
+      activeKey=docs[0]?key(docs[0]):null;
+    const previousValue=selection.value;
     selection.replaceChildren();
-    for(const doc of options){
-      const opt=document.createElement('option');
-      opt.value=key(doc);opt.textContent=doc.path+' · '+doc.repository+
-        (doc.dirty?' · rascunho':' · salvo');
-      selection.append(opt);
+    for(const doc of docs){
+      const option=document.createElement('option');
+      option.value=key(doc);
+      option.textContent=doc.path+' · '+doc.repository+
+        (doc.dirty?' · NÃO SALVO':' · salvo');
+      selection.append(option);
     }
-    selection.value=activeKey;
-    if(selection.value!==activeKey){
-      activeKey=key(options[0]);selection.value=activeKey;
+    if(activeKey)selection.value=activeKey;
+    const selected=docs.find(d=>key(d)===activeKey);
+    if(!selected){
+      viewer.value='';status.textContent='Nenhum arquivo aberto';
+      evidence.textContent='Abra um arquivo pelo Forge MCP para visualizar os lotes de edição.';
+    }else{
+      const snapshot=await api.orchestratorInvoke('repository_document_snapshot',{
+        projectId,taskId:selected.taskId,repository:selected.repository,path:selected.path});
+      if(epoch!==request||getProjectId()!==projectId||key(selected)!==activeKey)return;
+      if(snapshot?.schema!=='forge.shared-document/1'||snapshot.projectId!==projectId||
+         snapshot.taskId!==selected.taskId||snapshot.repository!==selected.repository||
+         snapshot.path!==selected.path||!Number.isSafeInteger(snapshot.revision)||
+         typeof snapshot.content!=='string')throw Error('forge_document_snapshot_invalid');
+      if(viewer.value!==snapshot.content){
+        const atBottom=viewer.scrollTop+viewer.clientHeight>=viewer.scrollHeight-32;
+        const scroll=viewer.scrollTop;
+        viewer.value=snapshot.content;
+        viewer.scrollTop=atBottom?viewer.scrollHeight:scroll;
+      }
+      if(previousValue!==selection.value)viewer.scrollTop=0;
+      status.textContent='Revisão '+snapshot.revision+
+        (snapshot.dirty?' · NÃO SALVO':' · salva');
+      evidence.textContent=snapshot.dirty
+        ?'Rev. '+snapshot.revision+' persistida no SQLite. O arquivo do produto não foi salvo nesta revisão.'
+        :'Última revisão salva no Forge: '+snapshot.savedRevision+
+          '. SHA de base '+snapshot.baseSha256.slice(0,12)+'.';
     }
-    const selected=options.find(d=>key(d)===activeKey);
-    const snapshot=await api.orchestratorInvoke('repository_document_snapshot',{
-      projectId,taskId:selected.taskId,
-      repository:selected.repository,path:selected.path});
-    if(epoch!==request||getProjectId()!==projectId||key(selected)!==activeKey)return;
-    if(snapshot?.schema!=='forge.shared-document/1'||
-       snapshot.projectId!==projectId||snapshot.taskId!==selected.taskId||
-       snapshot.repository!==selected.repository||snapshot.path!==selected.path||
-       typeof snapshot.content!=='string'||!Number.isSafeInteger(snapshot.revision))
-      throw Error('forge_document_snapshot_invalid');
-    if(viewer.value!==snapshot.content){
-      const top=viewer.scrollTop;
-      viewer.value=snapshot.content;viewer.scrollTop=top;
+
+    // All events are read from the same durable document event table. No
+    // synthetic progress counter, guessed process output or provider traffic.
+    const eventResults=await Promise.allSettled(docs.slice(0,12).map(async doc=>({
+      doc,result:await api.orchestratorInvoke('repository_document_events',{
+        projectId,taskId:doc.taskId,repository:doc.repository,path:doc.path,
+        afterRevision:Math.max(-1,doc.revision-8)})
+    })));
+    if(epoch!==request||getProjectId()!==projectId)return;
+    if(!workbench.hidden&&(admin===null||now()-adminReadAt>8000)){
+      try{
+        const result=await api.orchestratorInvoke('project_administrator_snapshot',{projectId});
+        if(epoch!==request||getProjectId()!==projectId)return;
+        admin=result?.schema==='ordax.forge.project-administrator/1'&&
+          result.project?.id===projectId?result:null;
+      }catch{admin=null;}
+      adminReadAt=now();
     }
-    status.textContent='Revisão '+snapshot.revision+
-      (snapshot.dirty?' · NÃO SALVO':' · salvo');
-    evidence.textContent=snapshot.dirty
-      ?'Texto aplicado pelo Forge MCP e persistido no rascunho; o arquivo do repositório ainda não foi substituído.'
-      :'Arquivo confirmado no último salvamento Forge. SHA base '+snapshot.baseSha256.slice(0,12)+'.';
-    if(oldKey!==selection.value)viewer.scrollTop=0;
+    renderTimeline(eventResults,docs);
+    activityStatus.textContent=eventResults.some(item=>item.status==='rejected')
+      ?'Histórico parcial · verifique a conexão'
+      :docs.some(d=>d.dirty)
+        ?'Rascunhos não salvos: '+docs.filter(d=>d.dirty).length
+        :'Eventos persistidos · aguardando nova operação';
+    for(const doc of docs)seen.set(key(doc),doc.revision);
+    initialized=true;
+    if(isNewActivity&&follow.checked){
+      document.dispatchEvent(new CustomEvent('forge:document:edited',{
+        detail:{projectId,path:(changed[0]||opened[0]||docs[0])?.path??null}
+      }));
+    }
   }
   async function refresh(){
     if(busy){again=true;return;}
@@ -77,25 +191,28 @@ export function mountSharedDocumentViewer({api,getProjectId}={}){
         again=false;
         try{await update();}
         catch(error){
-          status.textContent='Não foi possível conferir o rascunho.';
-          evidence.textContent=String(error?.message||'erro de sincronização').slice(0,140);
+          status.textContent='Não foi possível consultar o documento';
+          activityStatus.textContent='Estado não verificado';
+          evidence.textContent=String(error?.message||'Falha de sincronização').slice(0,160);
         }
       }while(again);
     }finally{busy=false;}
   }
   selection.addEventListener('change',()=>{
-    activeKey=selection.value;void refresh();
+    activeKey=selection.value;
+    // Manual choice pins the document until the user re-enables live follow.
+    follow.checked=false;void refresh();
   });
-  api.onOrchestratorChanged?.(()=>{void refresh()});
-  document.addEventListener('visibilitychange',()=>{
-    if(!document.hidden)void refresh();
-  });
-  // The existing renderer event bus notifies immediately for MCP changes.
-  // This lightweight safety refresh only runs while the visible panel is open,
-  // including in the Node Host browser when the event bridge reconnects.
-  setInterval(()=>{
-    if(document.hidden||root.hidden||!getProjectId())return;
+  follow.addEventListener('change',()=>{
+    if(follow.checked)activeKey=null;
     void refresh();
-  },1500);
+  });
+  api.onOrchestratorChanged?.(()=>{void refresh();});
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)void refresh();});
+  // Reconcile after SSE reconnection while the workbench is visible.
+  setInterval(()=>{
+    if(document.hidden||workbench.hidden||!getProjectId())return;
+    void refresh();
+  },4000);
   return {refresh};
 }

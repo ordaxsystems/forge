@@ -2433,3 +2433,56 @@ body.forge-dedicated-dashboard[data-forge-edition="acheguese"] a.fd-source-link:
 #forgeLiveDocumentEvidence{color:var(--muted);font-size:11px;line-height:1.5}
 #forgeLiveDocumentSelect:focus-visible,#forgeLiveDocumentText:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 @media(max-width:640px){#forgeLiveDocumentText{min-height:170px;font-size:12px}}
+
+
+/* Achegue-se live workbench: a distinct, observable MCP workspace.
+   Visual states come from canonical SQLite snapshots and receipts only. */
+.fd-nav button[hidden],.fd-workbench[hidden]{display:none!important}
+.fd-workbench{display:flex;flex:1;min-height:0;flex-direction:column;gap:13px}
+.fd-workbench-intro{display:flex;justify-content:space-between;align-items:center;gap:14px;
+  padding:12px 16px;border:1px solid #2d5046;border-radius:12px;background:#112922}
+.fd-workbench-intro strong{color:#f1faf4;font-size:15px;font-weight:750}
+.fd-workbench-intro p{color:#a2bcb3;font-size:12px;line-height:1.5;margin:4px 0 0}
+.fd-follow-toggle{display:flex;align-items:center;gap:9px;white-space:nowrap;
+  font-size:12px;color:#e4f0ea;cursor:pointer}
+.fd-follow-toggle input{accent-color:#39c38b;width:16px;height:16px}
+.fd-workbench-columns{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(300px,.75fr);
+  gap:14px;flex:1;min-height:0;align-items:stretch}
+.fd-workbench .fd-live-documents{margin:0;padding:17px;min-height:0}
+.fd-workbench .fd-live-documents h3{font-size:15px}
+.fd-workbench .fd-live-documents-head p{max-width:44ch}
+.fd-workbench #forgeLiveDocumentText{flex:1;min-height:310px;max-height:none;height:100%;
+  background:#0c1c1b;border-color:#34564d;color:#e2eeeb;line-height:1.65;font-size:12px}
+.fd-workbench #forgeLiveDocumentText::selection{background:#246e55;color:white}
+.fd-workbench-activity{padding:17px;display:flex;flex-direction:column;gap:14px;min-height:0}
+.fd-workbench-activity header{display:flex;flex-direction:column;gap:6px}
+.fd-workbench-activity header strong{font-size:15px;color:#f0f7f3}
+.fd-workbench-activity header span{font-size:11px;color:#9db9ad;line-height:1.5}
+.fd-workbench-timeline{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;
+  gap:9px;overflow-y:auto;flex:1;min-height:240px;max-height:calc(100vh - 310px)}
+.fd-workbench-event{border-left:2px solid #427566;padding:9px 10px 9px 12px;
+  border-radius:0 8px 8px 0;background:#142921;display:grid;grid-template-columns:1fr auto;
+  gap:5px 8px;min-width:0}
+.fd-workbench-event strong{color:#eef7f1;font-size:12px;font-weight:690;line-height:1.45}
+.fd-workbench-event time{color:#a4bab0;font-size:10px;white-space:nowrap}
+.fd-workbench-event span{grid-column:1 / -1;color:#9db5aa;font-size:11px;
+  line-height:1.55;overflow-wrap:anywhere}
+.fd-workbench-event code{grid-column:1 / -1;color:#d0e5d9;font-size:10px;
+  background:#0c1d1a;border-radius:5px;padding:7px;overflow-wrap:anywhere}
+.fd-workbench-edit{border-color:#42c98f}
+.fd-workbench-saved{border-color:#589f84}
+.fd-workbench-running{border-color:#d5b65e}
+.fd-workbench-attention{border-color:#d17f5c}
+.fd-workbench-empty{font-size:12px;color:#a3b7ac;line-height:1.65;padding:14px;
+  background:#14241e;border:1px dashed #365549;border-radius:9px}
+.fd-workbench-note{color:#879d91;font-size:11px;line-height:1.5;margin:0}
+@media(max-width:1100px){
+  .fd-workbench-columns{grid-template-columns:minmax(0,1fr)}
+  .fd-workbench #forgeLiveDocumentText{min-height:290px;max-height:62vh}
+  .fd-workbench-timeline{max-height:350px;min-height:180px}
+}
+@media(max-width:620px){
+  .fd-workbench-intro{align-items:flex-start;flex-direction:column}
+  .fd-workbench .fd-live-documents{padding:12px}
+  .fd-workbench #forgeLiveDocumentText{min-height:240px}
+}
