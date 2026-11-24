@@ -518,6 +518,40 @@ export class OrchestratorService {
     return this.receipt(this.db.prepare('SELECT * FROM lab_command_receipts WHERE id=?').get(commandId));
   }
 
+  // Authenticated Forge Host user input. This is a local note recorded in
+  // the existing Task event log, NOT a provider prompt, GPT chat message,
+  // claim, workflow or verified external effect. This method is intentionally
+  // absent from the MCP tool catalog and the generic UI invoke dispatcher.
+  recordLocalUserNote(context,raw) {
+    if(!raw||typeof raw!=='object'||Array.isArray(raw)||
+      Object.keys(raw).some(key=>!['projectId','taskId','requestId','content'].includes(key))||
+      !/^[a-zA-Z0-9_-]{1,180}$/.test(raw.projectId||'')||
+      !/^[a-zA-Z0-9_-]{1,180}$/.test(raw.taskId||'')||
+      !/^forge_ui_[A-Za-z0-9_-]{12,100}$/.test(raw.requestId||'')||
+      typeof raw.content!=='string'||raw.content.includes('\0')||
+      raw.content.trim().length<1||raw.content.length>2000)
+      throw Error('forge_local_user_note_invalid');
+    this.requireAccess(context,'forge_local_user_note',raw.projectId);
+    this.task(raw.projectId,raw.taskId,'work');
+    const input={projectId:raw.projectId,taskId:raw.taskId,
+      requestId:raw.requestId,content:raw.content};
+    return this.transaction(()=>{
+      const reserved=this.reserve(context,'forge_local_user_note',input);
+      if(reserved.existing)return reserved.existing;
+      const seq=this.store.event(input.taskId,'forge.user_note.recorded',{
+        projectId:input.projectId,taskId:input.taskId,
+        content:input.content,source:'forge_local_user_note',
+        kind:'request',authorSource:'local_app_user'
+      });
+      return this.finish(reserved.commandId,{
+        schema:'forge.local-user-note/1',projectId:input.projectId,
+        taskId:input.taskId,seq,source:'forge_local_user_note',
+        recorded:true,providerMessagesSent:0,providerReplyVerified:false,
+        filesystemEffectsVerified:false
+      });
+    });
+  }
+
   async invoke(context,operation,raw={}) {
     const {tool,input}=validateOrchestratorInput(operation,raw);
     enforceDedicatedForgeProject(this.store,operation,input);

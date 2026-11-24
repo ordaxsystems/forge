@@ -32,6 +32,7 @@ const STATIC_FILES = new Map([
 export const HOST_BROWSER_METHODS = Object.freeze({
   coordinatorChatStatus:['ordax:orchestrator:chat-status',()=>[]],
   orchestratorInvoke:['ordax:orchestrator:invoke',a=>[{operation:a[0],input:a[1]??{}}]],
+  forgeUserNoteCreate:['ordax:forge:user-note:create',a=>[a[0]]],
   orchestratorMcp:['ordax:orchestrator:mcp',a=>[a[0]]],
   supervisorStatus:['ordax:supervisor:status',()=>[]],
   setTaskSupervisorRole:['ordax:tasks:supervisor-role:set',a=>[{taskId:a[0],role:a[1]}]],

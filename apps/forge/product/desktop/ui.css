@@ -2554,6 +2554,22 @@ body.forge-dedicated-dashboard[data-forge-edition="acheguese"] a.fd-source-link:
 .fd-workbench .fd-inspector-pane .fd-workbench-activity{flex:1;min-height:0}
 @media(max-width:1230px){.fd-workbench-columns{grid-template-columns:minmax(0,1fr)}.fd-workbench-messages{max-height:440px}.fd-workbench #forgeLiveDocumentText{min-height:290px;max-height:60vh}}
 @media(max-width:620px){.fd-workbench-conversation{padding:12px}.fd-workbench-message{padding:12px}}
+.fd-workbench-user-note{display:flex;flex-direction:column;gap:8px;border-top:1px solid #365349;padding-top:12px}
+.fd-workbench-user-note label{color:#e8f0e9;font-size:12px;font-weight:700}
+.fd-workbench-user-note textarea{box-sizing:border-box;width:100%;resize:vertical;min-height:66px;max-height:190px;
+  background:#0e231e;border:1px solid #456858;color:#f0f7ef;
+  padding:10px 12px;font:13px/1.5 'Segoe UI',sans-serif;border-radius:9px}
+.fd-workbench-user-note textarea:focus-visible{outline:2px solid #edce70;outline-offset:1px}
+.fd-workbench-user-note-actions{display:flex;gap:9px;align-items:center;justify-content:space-between}
+.fd-workbench-user-note-actions span{font-size:11px;line-height:1.45;color:#a7bfb1;flex:1}
+.fd-workbench-user-note-actions button{background:#345946;color:#ffeab5;border:1px solid #9b8756;
+  border-radius:8px;padding:9px 12px;font:600 11px 'Segoe UI',sans-serif;
+  cursor:pointer;white-space:nowrap}
+.fd-workbench-user-note-actions button:disabled{cursor:not-allowed;opacity:.48}
+.fd-workbench-message:has(.fd-workbench-message-head strong:first-child){overflow-wrap:anywhere}
+@media(max-width:620px){.fd-workbench-user-note-actions{align-items:stretch;flex-direction:column}
+  .fd-workbench-user-note-actions button{width:100%}}
+
 
 /* Full-height Workbench: one compact, actionable header above both columns.
    The first/project column is the existing rail; no duplicate navigation. */

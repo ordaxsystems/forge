@@ -289,6 +289,15 @@ export function createHostApplication({productRoot,dataRoot,environment=process.
     if(ORCHESTRATOR_TOOLS.some(tool=>tool.operation===payload?.operation&&!tool.readOnly))notify();
     return result;
   });
+  // Browser-only, session-authenticated UI input. Does not enqueue a GPT
+  // request and cannot be called through the Forge MCP tool catalog.
+  add('ordax:forge:user-note:create',(_event,payload)=>{
+    if(!_event?.hostSession||selectedEdition?.id!=='acheguese')
+      throw Error('forge_local_user_note_host_required');
+    const result=service.recordLocalUserNote(context,payload);
+    notify();
+    return result;
+  });
   add('ordax:orchestrator:mcp',async(_event,message)=>{
     // The browser UI cannot tunnel mutating tools/call envelopes.
     assertPassiveUiMcpMessage(message);
