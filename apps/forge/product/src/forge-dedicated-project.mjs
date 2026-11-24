@@ -14,7 +14,10 @@ const REPOSITORY=/^[A-Za-z0-9][A-Za-z0-9-]{0,38}\/[A-Za-z0-9_.-]{1,100}$/;
 const FORBIDDEN=new Set([
   'project_create','project_quick_create','mission_create',
   'project_delete','project_rename','project_auto_title',
-  'project_repository_set','project_observation_set'
+  'project_repository_set','project_observation_set',
+  // Provider proposal and autonomous dialogue controls are historical in
+  // dedicated MCP-first editions. Task claims and activity are authoritative.
+  'proposals_list','autonomous_dialogue_status'
 ]);
 // The original Forge native development port is scoped to exactly one
 // project root. It CANNOT claim the eight independent OrdaX repository
