@@ -5,7 +5,7 @@
   "type": "module",
   "description": "OrdaX Forge — Node-hosted development UI; Electron source remains an explicit desktop target.",
   "scripts": {
-    "test": "node --test tests/*.test.mjs product/test/forge-project-handoff.test.mjs product/test/forge-continuation-decision.test.mjs product/test/forge-cross-chat-page-handoff.test.mjs product/test/forge-workbench-narration.test.mjs product/test/forge-local-user-note.test.mjs product/test/forge-project-activity.test.mjs product/test/forge-mcp-live-presentation-ui.test.mjs",
+    "test": "node --test tests/*.test.mjs product/test/forge-project-handoff.test.mjs product/test/forge-continuation-decision.test.mjs product/test/forge-cross-chat-page-handoff.test.mjs product/test/forge-workbench-narration.test.mjs product/test/forge-local-user-note.test.mjs product/test/forge-local-user-note-reply.test.mjs product/test/forge-project-activity.test.mjs product/test/forge-mcp-live-presentation-ui.test.mjs",
     "validate": "npm run version:check && npm test",
     "start": "node product/scripts/start-host.mjs",
     "start:electron": "node scripts/start-lab.mjs",
