@@ -1634,7 +1634,7 @@ export function mountOrchestratorUi({api,onScopeChange,onOpenWork,onShowCoordina
     ]);
     if(generation!==epoch||p!==projectId||o!==orchestratorId)return;
     const works=result.works;
-    fdWorks=works.map(work=>({taskId:work.taskId,title:work.title,state:workClassForPlan(work)}));
+    fdWorks=works.map(work=>({taskId:work.id,title:work.title,state:workClassForPlan(work)}));
     fdMemory=memory?.schema==='ordax.forge.project-memory/1'&&memory.projectId===p?memory:null;
     renderFDDashboard();
     workCount=works.length;
