@@ -262,7 +262,8 @@ export function createHostApplication({productRoot,dataRoot,environment=process.
 
   add('ordax:orchestrator:invoke',async(_event,payload)=>{
     // Apply the exact native App rule to the browser Host, not a second
-    // executor policy. Only the authenticated MCP ingress may run effects.
+    // executor policy. Only explicit Forge-owned Page storage edits are
+    // human-authorable; Task, repository and external effects stay MCP-only.
     assertPassiveUiOperation(payload?.operation,{dedicatedProject:readDedicatedForgeProject(store)!==null});
     const result=await service.invoke(context,payload.operation,payload?.input??{});
     // Presentation-only references. Never import a project registry into
