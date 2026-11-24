@@ -165,6 +165,10 @@
           <p>Acompanhamento dos dados persistidos pelo Forge MCP.</p></div>
           <span class="fd-readonly">● Consulta e apresentação</span>
         </header>
+        <div class="fd-mcp-presentation" aria-label="Apresentação controlada pelo Forge MCP">
+          <label><input id="fdPresentationFollow" type="checkbox" checked/> Seguir navegação do GPT</label>
+          <span id="fdPresentationStatus" role="status" aria-live="polite">Aguardando instrução visual do Forge MCP</span>
+        </div>
         <section id="forgeLiveWorkbench" class="fd-workbench" aria-label="Trabalho real do GPT pelo Forge MCP" hidden>
           <div class="fd-workbench-intro">
             <div><strong>Área de trabalho do GPT</strong><p>GPT pelo Forge MCP: abrir, editar em revisões visíveis e salvar. A escrita direta de arquivos do produto é bloqueada nesta edição.</p></div>

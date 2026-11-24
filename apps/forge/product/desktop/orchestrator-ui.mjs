@@ -205,8 +205,12 @@ export function mountOrchestratorUi({api,onScopeChange,onOpenWork,onShowCoordina
     host.replaceChildren();
     if(!fdWorks){fdEmpty(host,'Aguardando consulta das tarefas do projeto.');return;}
     if(!fdWorks.length){fdEmpty(host,'Nenhuma tarefa registrada. O GPT cria tarefas pelo Forge MCP.');return;}
-    for(const work of fdWorks.slice(0,limit))
-      fdLine(host,work.title,fdLabels[work.state]||'Estado não confirmado',work.state);
+    for(const work of fdWorks.slice(0,limit)){
+      fdLine(host,work.title,(fdLabels[work.state]||'Estado não confirmado')+
+        (work.taskId===presentedTaskId?' · selecionada pelo MCP':''),work.state);
+      if(work.taskId===presentedTaskId)
+        host.lastElementChild?.classList.add('fd-presented-work');
+    }
   }
   function fdRepositoryRows(host,limit=Infinity){
     host.replaceChildren();
@@ -527,6 +531,85 @@ export function mountOrchestratorUi({api,onScopeChange,onOpenWork,onShowCoordina
       if(fdView==='pages')forgePages.enter();
     });
   }
+  // The same project-scoped MCP/SQLite cursor drives visible navigation.
+  // No DOM input from an MCP caller, OS focus, provider execution, or files.
+  let lastPresentationProject=null,lastPresentationRevision=0,
+      presentationBusy=false,presentedTaskId=null;
+  const presentationViews=new Set(['overview','workbench','pages','tasks','evidence','history']);
+  async function refreshMcpPresentation(){
+    const requestedProject=projectId;
+    if(!dedicatedProject||!requestedProject||document.hidden||presentationBusy)return;
+    presentationBusy=true;
+    try{
+      const activity=await call('project_activity',{projectId:requestedProject});
+      if(activity?.schema!=='ordax.forge.project-activity/1'||
+         activity.project?.id!==requestedProject)throw Error('forge_presentation_scope_unverified');
+      const intent=activity.presentation;
+      if(projectId!==requestedProject||!dedicatedProject)return;
+      if(lastPresentationProject!==requestedProject){
+        lastPresentationProject=requestedProject;lastPresentationRevision=0;
+        presentedTaskId=null;
+      }
+      if(intent?.schema!=='forge.project-presentation/1'||
+         intent.projectId!==requestedProject||intent.presentationOnly!==true||
+         !Number.isSafeInteger(intent.revision)||intent.revision<0||
+         (intent.revision>0&&!presentationViews.has(intent.view))||
+         (intent.pageId!==null&&intent.pageId!==undefined&&intent.view!=='pages')||
+         (intent.taskId!==null&&intent.taskId!==undefined&&
+           !['tasks','workbench'].includes(intent.view)))throw Error('forge_presentation_unverified');
+      if(intent.revision===0)return;
+      if(intent.revision<=lastPresentationRevision)return;
+      // Mark the command as observed once; a rejected human navigation must
+      // never be retried every polling interval or dismiss an unsaved draft.
+      lastPresentationRevision=intent.revision;
+      const text=fd('fdPresentationStatus');
+      const follow=fd('fdPresentationFollow');
+      if(follow?.checked!==true){
+        if(text)text.textContent='Solicitação MCP recebida · acompanhamento pausado';
+        return;
+      }
+      if(fdView==='pages'&&intent.view!=='pages'&&!forgePages.leave()){
+        if(text)text.textContent='Navegação suspensa: Page com edição humana pendente';
+        return;
+      }
+      fdView=intent.view;
+      presentedTaskId=intent.taskId??null;
+      renderFDDashboard();
+      if(fdView==='pages'){
+        forgePages.enter();
+        if(intent.pageId){
+          const opened=await forgePages.presentPage(intent.pageId);
+          if(projectId!==requestedProject)return;
+          if(!opened){
+            if(text)text.textContent='Page solicitada pelo MCP não pôde ser aberta';
+            return;
+          }
+        }
+      }else if(fdView==='evidence')void refreshFDEvidence();
+      else if(fdView==='workbench'&&intent.taskId){
+        document.dispatchEvent(new CustomEvent('forge:presentation:task',{
+          detail:{projectId:requestedProject,taskId:intent.taskId}
+        }));
+      }
+      if(text)text.textContent='MCP → '+fdSections[fdView]+
+        (intent.pageId?' · Page aberta':intent.taskId?' · Task selecionada':'')+
+        ' · revisão de apresentação '+intent.revision;
+    }catch{
+      const text=fd('fdPresentationStatus');
+      if(text)text.textContent='Apresentação MCP indisponível · sem navegação presumida';
+    }finally{presentationBusy=false;}
+  }
+  fd('fdPresentationFollow')?.addEventListener('change',()=>{
+    if(fd('fdPresentationFollow').checked)lastPresentationRevision=0;
+    void refreshMcpPresentation();
+  });
+  api.onOrchestratorChanged?.(()=>void refreshMcpPresentation());
+  document.addEventListener('visibilitychange',()=>{
+    if(!document.hidden)void refreshMcpPresentation();
+  });
+  // MCP mutations already publish the Host's existing SSE. Recheck at a
+  // conservative interval only for reconnects or events observed elsewhere.
+  setInterval(()=>{void refreshMcpPresentation();},5000);
   // Only real persisted MCP document changes can bring the live workbench
   // forward; never fabricate a Task as running or steal OS window focus.
   document.addEventListener('forge:document:edited',event=>{
@@ -1551,7 +1634,7 @@ export function mountOrchestratorUi({api,onScopeChange,onOpenWork,onShowCoordina
     ]);
     if(generation!==epoch||p!==projectId||o!==orchestratorId)return;
     const works=result.works;
-    fdWorks=works.map(work=>({title:work.title,state:workClassForPlan(work)}));
+    fdWorks=works.map(work=>({taskId:work.taskId,title:work.title,state:workClassForPlan(work)}));
     fdMemory=memory?.schema==='ordax.forge.project-memory/1'&&memory.projectId===p?memory:null;
     renderFDDashboard();
     workCount=works.length;
