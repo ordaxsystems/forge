@@ -30,7 +30,8 @@ export function mountForgePagesUi({invoke,getProjectId,onRefresh}={}){
   let active=false,scope=null,pages=null,selected=null,draft=null,
       message='',error='',truncated=false,busy=false,outcomeUncertain=false,
       generation=0,pollBusy=false,pollTimer=null,
-      links=null,linksError='',linksTruncated=false;
+      links=null,linksError='',linksTruncated=false,
+      searchTerm='',searchDraft='',nextCursor=null,loadingMore=false;
   const alive=(projectId,token)=>active&&scope===projectId&&
     getProjectId()===projectId&&generation===token;
 
@@ -141,9 +142,25 @@ export function mountForgePagesUi({invoke,getProjectId,onRefresh}={}){
       error='';message='';redraw();
     }),button('Atualizar Pages',()=>void refreshList()));
     host.append(actions);
+    const search=element('form','fd-page-search');
+    const label=element('label','', 'Buscar no título e conteúdo');
+    const field=element('input');
+    field.id='forgePagesSearchInput';label.htmlFor=field.id;
+    field.type='search';field.maxLength=120;field.placeholder='Pesquisar Pages…';
+    field.value=searchDraft;
+    field.addEventListener('input',()=>{searchDraft=field.value;});
+    const submit=element('button','fd-page-action','Buscar');submit.type='submit';
+    search.addEventListener('submit',event=>{
+      event.preventDefault();searchTerm=searchDraft.trim();void refreshList();
+    });
+    search.append(label,field,submit);
+    if(searchTerm)search.append(button('Limpar',()=>{
+      searchTerm='';searchDraft='';void refreshList();
+    }));
+    host.append(search);
     if(error){note(host,error);return;}
     if(!pages){note(host,'Consultando Pages do projeto...');return;}
-    if(truncated)note(host,'Primeiras 100 Pages; paginação ainda pendente.');
+    note(host,pages.length+' Pages carregadas'+(searchTerm?' para esta pesquisa':'')+'.');
     if(!pages.length){note(host,'Nenhuma Page registrada neste projeto.');return;}
     for(const page of pages){
       const row=element('div','fd-item');
@@ -155,18 +172,59 @@ export function mountForgePagesUi({invoke,getProjectId,onRefresh}={}){
       row.append(marker,copy,button('Abrir Page',()=>void openPage(page.pageId)));
       host.append(row);
     }
+    if(truncated){
+      const more=button(loadingMore?'Carregando…':'Carregar mais Pages',()=>void loadMore());
+      more.disabled=loadingMore||!nextCursor;host.append(more);
+    }
+  }
+  function validPageList(result,projectId,query){
+    return result?.schema===LIST_SCHEMA&&result.projectId===projectId&&
+      result.query===query&&Array.isArray(result.pages)&&
+      result.pages.length<=25&&result.pages.every(page=>
+        page.projectId===projectId&&typeof page.pageId==='string'&&
+        typeof page.title==='string'&&typeof page.sha256==='string')&&
+      (result.hasMore===true
+        ?typeof result.nextCursor==='string'&&result.nextCursor.length>0&&
+          result.nextCursor.length<=512
+        :result.nextCursor===null);
+  }
+  async function loadMore(){
+    if(!active||!pages||!nextCursor||loadingMore||draft||selected)return;
+    const projectId=scope,token=generation,query=searchTerm,cursor=nextCursor;
+    loadingMore=true;redraw();
+    try{
+      const result=await invoke('project_pages_list',{projectId,query,limit:25,cursor});
+      if(!alive(projectId,token)||draft||selected||searchTerm!==query)return;
+      if(!validPageList(result,projectId,query)||
+         (result.hasMore&&result.nextCursor===cursor))
+        throw Error('forge_page_cursor_unverified');
+      const known=new Set(pages.map(page=>page.pageId));
+      if(result.pages.some(page=>known.has(page.pageId)))
+        throw Error('forge_page_cursor_duplicate');
+      pages=[...pages,...result.pages];
+      truncated=result.hasMore===true;
+      nextCursor=result.nextCursor??null;
+      error='';
+    }catch{
+      if(alive(projectId,token))error='Lote não confirmado. Nenhuma Page duplicada foi adicionada.';
+    }finally{
+      loadingMore=false;
+      if(alive(projectId,token))redraw();
+    }
   }
   async function refreshList(){
     const projectId=scope,token=++generation;
     if(!active||!projectId)return;
-    pages=null;selected=null;error='';truncated=false;
-    redraw();
+    const query=searchTerm;
+    pages=null;selected=null;error='';truncated=false;nextCursor=null;
+    loadingMore=false;redraw();
     try{
-      const result=await invoke('project_pages_list',{projectId});
-      if(!alive(projectId,token)||draft)return;
-      if(result?.schema!==LIST_SCHEMA||result.projectId!==projectId||
-         !Array.isArray(result.pages))throw Error('forge_page_list_unverified');
+      const result=await invoke('project_pages_list',{projectId,query,limit:25});
+      if(!alive(projectId,token)||draft||searchTerm!==query)return;
+      if(!validPageList(result,projectId,query))
+        throw Error('forge_page_list_unverified');
       pages=result.pages;truncated=result.hasMore===true;
+      nextCursor=result.nextCursor??null;
     }catch{
       if(!alive(projectId,token)||draft)return;
       error='Não foi possível consultar as Pages neste projeto.';
@@ -250,7 +308,8 @@ export function mountForgePagesUi({invoke,getProjectId,onRefresh}={}){
     }
   }
   async function poll(){
-    if(!active||document.hidden||draft||busy||pollBusy||!scope)return;
+    if(!active||document.hidden||draft||busy||loadingMore||pollBusy||!scope||
+       document.activeElement?.id==='forgePagesSearchInput')return;
     const projectId=scope,token=generation;
     pollBusy=true;
     try{
@@ -264,13 +323,13 @@ export function mountForgePagesUi({invoke,getProjectId,onRefresh}={}){
           selected=next;message='Atualizada por outra conversa';redraw();
         }
       }else{
-        const result=await invoke('project_pages_list',{projectId});
-        if(!alive(projectId,token)||draft||selected)return;
-        if(result?.schema!==LIST_SCHEMA||result.projectId!==projectId||
-           !Array.isArray(result.pages))return;
-        if(!pages||listSignature(pages)!==listSignature(result.pages)||
-           truncated!==(result.hasMore===true)){
-          pages=result.pages;truncated=result.hasMore===true;redraw();
+        const query=searchTerm;
+        const result=await invoke('project_pages_list',{projectId,query,limit:25});
+        if(!alive(projectId,token)||draft||selected||searchTerm!==query)return;
+        if(!validPageList(result,projectId,query))return;
+        if(!pages||listSignature(pages.slice(0,25))!==listSignature(result.pages)){
+          pages=result.pages;truncated=result.hasMore===true;
+          nextCursor=result.nextCursor??null;redraw();
         }
       }
     }catch{/* Preserve last verified data on transient disconnection. */}
@@ -283,6 +342,7 @@ export function mountForgePagesUi({invoke,getProjectId,onRefresh}={}){
     if(scope!==projectId){
       scope=projectId;pages=null;selected=null;draft=null;
       links=null;linksError='';linksTruncated=false;
+      searchTerm='';searchDraft='';nextCursor=null;loadingMore=false;
       error='';message='';truncated=false;outcomeUncertain=false;
     }
     if(pollTimer===null)pollTimer=setInterval(()=>{void poll();},12000);

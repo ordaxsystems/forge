@@ -81,7 +81,8 @@ test('Pages navigation reuses the canonical Forge project service with CAS edito
   assert.match(ui,/mountForgePagesUi/);
   assert.match(ui,/forgePages\.render\(list\)/);
   assert.match(ui,/forgePages\.leave\(\)/);
-  assert.match(editor,/invoke\('project_pages_list',\{projectId\}\)/);
+  assert.match(editor,/invoke\('project_pages_list',\{projectId,query,limit:25\}\)/);
+  assert.match(editor,/invoke\('project_pages_list',\{projectId,query,limit:25,cursor\}\)/);
   assert.match(editor,/invoke\('project_page_read',\{projectId,pageId\}\)/);
   assert.match(editor,/invoke\(method,payload\)/);
   assert.match(editor,/expectedRevision:current\.expectedRevision/);

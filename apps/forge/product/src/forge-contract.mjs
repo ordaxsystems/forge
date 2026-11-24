@@ -27,7 +27,7 @@ const definitions = [
   ['project_repositories','Read the selected project verified repository catalogue from the active Owner adapter. Catalogue is metadata only: it does not grant local Git, Runtime, GitHub or filesystem access.',{projectId:id},['projectId'],true],
   // Spaces reuse canonical project identity. Pages reuse canonical SQLite and
   // command receipts; these operations confer no repository/Runtime authority.
-  ['project_pages_list','List persisted knowledge Pages of the selected Forge project/Space; no repository access.',{projectId:id},['projectId'],true],
+  ['project_pages_list','Search indexed Markdown Pages and traverse a bounded, project-scoped cursor in the existing Forge Store; no repository access.',{projectId:id,query:text(120,0),cursor:{...text(512),pattern:'^[A-Za-z0-9_-]+$'},limit:{type:'integer',minimum:1,maximum:100}},['projectId'],true],
   ['project_page_read','Read one persisted Page by exact project and Page identity.',{projectId:id,pageId:id},['projectId','pageId'],true],
   ['project_page_revisions','Read the immutable Page revision summaries without rewriting content or tasks.',{projectId:id,pageId:id},['projectId','pageId'],true],
   ['project_page_task_links','Read authorized Page-to-Work references from the same Forge project, without claiming a Task or implying execution evidence.',{projectId:id,pageId:id,taskId:id},['projectId'],true],

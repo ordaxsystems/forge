@@ -9,6 +9,33 @@ const pagePattern = /^page_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a
 const MAX_CONTENT_BYTES=65536;
 const MAX_TITLE_LENGTH=180;
 
+const CURSOR_PATTERN=/^[A-Za-z0-9_-]{1,512}$/;
+function searchTerms(query){
+  if(typeof query!=='string'||query.length>120)throw Error('forge_page_query_invalid');
+  const terms=query.match(/[\p{L}\p{N}_]+/gu)||[];
+  if(query!==''&&(!terms.length||terms.length>8))throw Error('forge_page_query_invalid');
+  // Quote every user token. User input never becomes FTS operators or SQL.
+  return terms.map(x=>JSON.stringify(x)+'*').join(' AND ');
+}
+function decodeCursor(cursor,projectId,query){
+  if(cursor===undefined)return null;
+  if(typeof cursor!=='string'||!CURSOR_PATTERN.test(cursor))
+    throw Error('forge_page_cursor_invalid');
+  try{
+    const obj=JSON.parse(Buffer.from(cursor,'base64url').toString('utf8'));
+    if(obj?.version!==1||obj.projectId!==projectId||
+       obj.queryHash!==sha256(query)||typeof obj.updatedAt!=='string'||
+       !/^\d{4}-\d{2}-\d{2}T/.test(obj.updatedAt)||
+       Number.isNaN(Date.parse(obj.updatedAt))||!pagePattern.test(obj.pageId))
+      throw Error('forge_page_cursor_invalid');
+    return obj;
+  }catch{throw Error('forge_page_cursor_invalid');}
+}
+function encodeCursor(projectId,query,row){
+  return Buffer.from(JSON.stringify({version:1,projectId,queryHash:sha256(query),
+    updatedAt:row.updated_at,pageId:row.id}),'utf8').toString('base64url');
+}
+
 function requireProjectId(projectId) {
   if(typeof projectId!=='string'||!projectPattern.test(projectId))
     throw Error('forge_page_project_invalid');
@@ -71,6 +98,37 @@ export class ForgeProjectPages {
       CREATE INDEX IF NOT EXISTS forge_project_page_task_links_task
         ON forge_project_page_task_links(project_id,task_id,created_at DESC);
     `);
+    // FTS5 is an INDEX of the canonical Page table, not a second content store.
+    // Create the index, three sync triggers and backfill existing Pages in one
+    // atomic migration so an interrupted first boot cannot leave an empty index.
+    const indexed=Boolean(this.db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='forge_project_page_fts'").get());
+    if(!indexed)this.db.exec('BEGIN IMMEDIATE');
+    try{
+      this.db.exec(`
+        CREATE VIRTUAL TABLE IF NOT EXISTS forge_project_page_fts
+          USING fts5(title,content,content='forge_project_pages',
+            content_rowid='rowid',tokenize='unicode61');
+        CREATE TRIGGER IF NOT EXISTS forge_page_fts_insert AFTER INSERT ON forge_project_pages BEGIN
+          INSERT INTO forge_project_page_fts(rowid,title,content)
+            VALUES(new.rowid,new.title,new.content);
+        END;
+        CREATE TRIGGER IF NOT EXISTS forge_page_fts_delete AFTER DELETE ON forge_project_pages BEGIN
+          INSERT INTO forge_project_page_fts(forge_project_page_fts,rowid,title,content)
+            VALUES('delete',old.rowid,old.title,old.content);
+        END;
+        CREATE TRIGGER IF NOT EXISTS forge_page_fts_update AFTER UPDATE ON forge_project_pages BEGIN
+          INSERT INTO forge_project_page_fts(forge_project_page_fts,rowid,title,content)
+            VALUES('delete',old.rowid,old.title,old.content);
+          INSERT INTO forge_project_page_fts(rowid,title,content)
+            VALUES(new.rowid,new.title,new.content);
+        END;
+      `);
+      if(!indexed)this.db.exec("INSERT INTO forge_project_page_fts(forge_project_page_fts) VALUES('rebuild')");
+      if(!indexed)this.db.exec('COMMIT');
+    }catch(error){
+      if(!indexed)this.db.exec('ROLLBACK');
+      throw error;
+    }
   }
   project(projectId){
     requireProjectId(projectId);
@@ -82,13 +140,32 @@ export class ForgeProjectPages {
     return this.db.prepare('SELECT * FROM forge_project_pages WHERE project_id=? AND id=?')
       .get(projectId,pageId);
   }
-  list({projectId}){
+  list({projectId,query='',cursor,limit=100}){
     this.project(projectId);
-    const rows=this.db.prepare(`SELECT * FROM forge_project_pages
-      WHERE project_id=? ORDER BY updated_at DESC,id LIMIT 101`).all(projectId);
-    return {schema:'forge.project-page-list/1',projectId,
-      pages:rows.slice(0,100).map(row=>view(row,{includeContent:false})),
-      hasMore:rows.length>100,source:'canonical_forge_sqlite'};
+    if(typeof query!=='string')throw Error('forge_page_query_invalid');
+    query=query.trim();
+    const match=searchTerms(query);
+    if(!Number.isSafeInteger(limit)||limit<1||limit>100)
+      throw Error('forge_page_limit_invalid');
+    const after=decodeCursor(cursor,projectId,query);
+    const scope=after?' AND (p.updated_at<? OR (p.updated_at=? AND p.id>?))':'';
+    const bounds=after?[after.updatedAt,after.updatedAt,after.pageId]:[];
+    // SQL and FTS expression are static; inputs are always bound values.
+    const rows=match
+      ?this.db.prepare(`SELECT p.* FROM forge_project_pages p
+          JOIN forge_project_page_fts ON forge_project_page_fts.rowid=p.rowid
+          WHERE p.project_id=? AND forge_project_page_fts MATCH ?${scope}
+          ORDER BY p.updated_at DESC,p.id ASC LIMIT ?`)
+        .all(projectId,match,...bounds,limit+1)
+      :this.db.prepare(`SELECT p.* FROM forge_project_pages p
+          WHERE p.project_id=?${scope}
+          ORDER BY p.updated_at DESC,p.id ASC LIMIT ?`)
+        .all(projectId,...bounds,limit+1);
+    const pageRows=rows.slice(0,limit),hasMore=rows.length>limit;
+    return {schema:'forge.project-page-list/1',projectId,query,limit,
+      pages:pageRows.map(row=>view(row,{includeContent:false})),hasMore,
+      nextCursor:hasMore?encodeCursor(projectId,query,pageRows.at(-1)):null,
+      source:'canonical_forge_sqlite',searchIndex:'sqlite_fts5'};
   }
   read({projectId,pageId}){
     this.project(projectId);
