@@ -181,7 +181,15 @@
               </header>
               <ol id="forgeLiveNarrationList" class="fd-workbench-messages" aria-label="Atualizações persistidas pelo GPT"></ol>
               <button id="forgeLiveNarrationOlder" class="fd-workbench-older" type="button" hidden>Carregar relatos anteriores</button>
-              <p class="fd-workbench-composer-note">O GPT escreve aqui por <code>forge_work_progress</code>. O usuário conversa no ChatGPT; o Forge não envia mensagens ou executa tarefas sozinho.</p>
+              <form id="forgeLiveUserNoteForm" class="fd-workbench-user-note" aria-label="Registrar solicitação no Forge">
+                <label for="forgeLiveUserNoteText">Escrever para a Task</label>
+                <textarea id="forgeLiveUserNoteText" name="note" rows="3" minlength="1" maxlength="2000" placeholder="Escreva o que precisa ser feito no projeto..." required></textarea>
+                <div class="fd-workbench-user-note-actions">
+                  <span id="forgeLiveUserNoteStatus" role="status" aria-live="polite">Selecione uma Task. A anotação fica no Forge e pode ser lida pelo GPT via MCP.</span>
+                  <button id="forgeLiveUserNoteSend" type="submit" disabled>Registrar solicitação</button>
+                </div>
+              </form>
+              <p class="fd-workbench-composer-note">Mensagens do usuário ficam registradas na Task. O GPT lê pelo Forge MCP e publica atualizações aqui. Este formulário <strong>não</strong> inicia execução nem envia automaticamente ao ChatGPT.</p>
             </section>
             <section class="fd-workbench-inspector" aria-label="Editor, prévia e evidências do trabalho">
               <nav class="fd-inspector-tabs" role="tablist" aria-label="Painel de visualização">

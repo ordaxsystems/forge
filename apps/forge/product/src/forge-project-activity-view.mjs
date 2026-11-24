@@ -104,20 +104,30 @@ export function forgeProjectActivityView(store,projectId,{maxEvents=40,beforeUpd
   const pageSize=Math.min(50,Math.max(1,Number(maxUpdates)||30));
   if(beforeUpdateSeq!==undefined&&(!Number.isSafeInteger(beforeUpdateSeq)||beforeUpdateSeq<1))
     throw Error('forge_activity_cursor_invalid');
-  const progressRows=db.prepare(`SELECT e.seq,e.task_id AS taskId,t.title,
+  const progressRows=db.prepare(`SELECT e.seq,e.kind AS eventKind,e.task_id AS taskId,t.title,
       e.created_at AS createdAt,e.payload AS payload
     FROM events e JOIN lab_task_bindings b ON b.task_id=e.task_id
     JOIN tasks t ON t.id=e.task_id
     WHERE b.project_id=? AND t.workspace_session_id=?
-      AND b.kind='work' AND e.kind='forge.work_progress.recorded'
+      AND b.kind='work' AND e.kind IN ('forge.work_progress.recorded','forge.user_note.recorded')
       AND (? IS NULL OR e.seq<?)
     ORDER BY e.seq DESC LIMIT ?`)
     .all(projectId,session,beforeUpdateSeq??null,beforeUpdateSeq??null,pageSize+1);
   const hasEarlier=progressRows.length>pageSize;
   const workUpdates=progressRows.slice(0,pageSize).flatMap(row=>{
     let payload;try{payload=JSON.parse(row.payload)}catch{return []}
-    if(payload?.projectId!==projectId||
-      typeof payload.summary!=='string'||payload.summary.length<1||
+    if(payload?.projectId!==projectId)return [];
+    if(row.eventKind==='forge.user_note.recorded'){
+      if(payload.taskId!==row.taskId||payload.source!=='forge_local_user_note'||
+        payload.authorSource!=='local_app_user'||payload.kind!=='request'||
+        typeof payload.content!=='string'||payload.content.length<1||
+        payload.content.length>2000)return [];
+      return [{seq:row.seq,taskId:row.taskId,taskTitle:row.title,
+        createdAt:row.createdAt,kind:'request',content:payload.content,
+        source:'forge_local_user_note',isChatGptTranscript:false,
+        providerReplyVerified:false,externalEffectVerified:false}];
+    }
+    if(typeof payload.summary!=='string'||payload.summary.length<1||
       payload.summary.length>2000||
       !['progress','checkpoint','blocked','result'].includes(payload.kind)||
       !Number.isSafeInteger(payload.generation)||payload.generation<1)return [];

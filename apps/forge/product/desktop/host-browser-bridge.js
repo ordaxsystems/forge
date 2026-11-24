@@ -196,6 +196,7 @@
   const methods={
     coordinatorChatStatus:[],chatgptPlanStatus:[],chatgptPlanDisconnect:[],
     orchestratorInvoke:['operation','input'],orchestratorMcp:['message'],
+    forgeUserNoteCreate:['payload'],
     supervisorStatus:[],setTaskSupervisorRole:['taskId','role'],
     supervisorRecoverable:['payload'],supervisorInspect:['payload'],
     workspace:[],setWorkspaceNavigation:['navigation'],listTasks:[],createTask:['title'],getTask:['id'],getTaskDraft:['id'],openTask:['id'],inspectLinkedThread:['taskId'],loadMessagePage:['taskId','before'],
