@@ -1,0 +1,51 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {forgePageInput,forgePageReadback,mountForgePagesUi} from '../desktop/forge-pages-ui.mjs';
+
+test('Forge Pages editor preserves Markdown bytes and validates strict input limits',()=>{
+  const markdown='  # Introdução\n\n- **Primeiro**\n<iframe>não executar</iframe>\n';
+  assert.deepEqual(forgePageInput('  Plano da galeria  ',markdown),
+    {title:'Plano da galeria',content:markdown});
+  assert.throws(()=>forgePageInput('  ',markdown),/forge_page_editor_invalid_input/);
+  assert.throws(()=>forgePageInput('Nome\nInjetado',markdown),/forge_page_editor_invalid_input/);
+  assert.throws(()=>forgePageInput('P','á'.repeat(32769)),
+    /forge_page_editor_invalid_input/,'UTF-8 bytes, not JS string length');
+  assert.equal(forgePageInput('P','á'.repeat(32768)).content.length,32768);
+});
+
+test('Readback requires succeeded receipt, same project and exact immutable revision/hash/content',()=>{
+  const input={projectId:'project_a',title:'Página',content:'# Conteúdo'};
+  const page={schema:'forge.project-page/1',projectId:'project_a',pageId:'page_a',
+    revision:2,sha256:'e'.repeat(64),title:input.title,content:input.content};
+  const receipt={status:'succeeded',result:page};
+  assert.equal(forgePageReadback(receipt,page,input),true);
+  assert.equal(forgePageReadback({...receipt,status:'running'},page,input),false);
+  assert.equal(forgePageReadback(receipt,{...page,revision:3},input),false);
+  assert.equal(forgePageReadback(receipt,{...page,sha256:'a'.repeat(64)},input),false);
+  assert.equal(forgePageReadback(receipt,{...page,projectId:'project_b'},input),false);
+  assert.equal(forgePageReadback(receipt,{...page,content:'other'},input),false);
+});
+
+test('A Pages view only invokes authorized project read and stops its refresh when left',async()=>{
+  let projectId='project_a';
+  const calls=[];
+  let refreshes=0;
+  const view=mountForgePagesUi({
+    invoke:async(operation,input)=>{
+      calls.push({operation,input});
+      return {schema:'forge.project-page-list/1',projectId,pages:[],hasMore:false};
+    },
+    getProjectId:()=>projectId,
+    onRefresh:()=>{refreshes++;}
+  });
+  view.enter();
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.deepEqual(calls,[{operation:'project_pages_list',input:{projectId:'project_a'}}]);
+  assert.ok(refreshes>=1);
+  assert.equal(view.leave(),true);
+  projectId='project_b';
+  view.enter();
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(calls.at(-1).input.projectId,'project_b');
+  assert.equal(view.leave(),true);
+});

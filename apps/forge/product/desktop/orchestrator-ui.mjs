@@ -1,6 +1,7 @@
 // Native App UI is a client of the same command service as MCP. No DOM of
 // ChatGPT, coordinates or direct SQLite access is used to operate the Lab.
 import {providerComposeAvailability,COMPOSE_STATUS_MESSAGES} from '../src/provider-compose-availability.mjs';
+import {mountForgePagesUi} from './forge-pages-ui.mjs';
 
 // Only canonical Works count as active/reviewable. An idle session must never
 // be presented as an active execution just because a historical mission exists.
@@ -163,13 +164,14 @@ export function mountOrchestratorUi({api,onScopeChange,onOpenWork,onShowCoordina
   // The dedicated dashboard is a read-only projection of the existing Work,
   // repository and memory results. No second store, timer, GPT dispatch or IPC write.
   let fdView='overview',fdWorks=null,fdRepositories=null,fdCoordinations=null,fdMemory=null,fdHostStatus=null,fdEvidenceSnapshot=null;
-  let fdPages=null,fdPagesScope=null,fdSelectedPage=null,fdPagesError=null,fdPagesTruncated=false,fdPageLoadGeneration=0;
+  const forgePages=mountForgePagesUi({invoke:call,getProjectId:()=>projectId,
+    onRefresh:()=>renderFDDashboard()});
   const fd=id=>$(id);
   const fdLabels={running:'Em andamento',ready:'Aguardando',attention:'Revisar',completed:'Concluída'};
   const fdSections={workbench:'Trabalho ao vivo',overview:'Visão geral',architecture:'Arquitetura',pages:'Pages',tasks:'Tarefas',agents:'Agentes',
     repositories:'Repositórios',memory:'Memória',evidence:'Evidências',history:'Histórico'};
   const fdNotes={
-    pages:'Documentos Markdown persistidos no Space/projeto. Somente leitura; edições pelo Forge MCP.',
+    pages:'Documentos Markdown persistidos no mesmo projeto Forge, editáveis com revisão CAS.',
     architecture:'Entradas de código e documentação. Consulte a fonte antes de inferir escopo ou concluir um release.',
     tasks:'Estados persistidos; ações somente pelo Forge MCP.',
     agents:'Coordenações registradas não comprovam disponibilidade de uma sessão GPT.',
@@ -198,91 +200,7 @@ export function mountOrchestratorUi({api,onScopeChange,onOpenWork,onShowCoordina
     note.textContent=String(description||'Nenhum registro disponível.');
     host.append(note);
   }
-  // Pages are project-scoped knowledge in the canonical Forge Store. The
-  // renderer only reads: GPT uses the Forge MCP to create and edit content.
-  // No HTML/Markdown is interpreted as DOM or given script privileges.
-  function renderFDPages(host){
-    host.replaceChildren();
-    if(fdSelectedPage?.projectId===projectId){
-      const back=document.createElement('button');
-      back.type='button';back.className='fd-page-action';
-      back.textContent='Voltar às Pages';
-      back.addEventListener('click',()=>{fdSelectedPage=null;renderFDDashboard();});
-      const heading=document.createElement('h4');
-      heading.className='fd-page-title';heading.textContent=fdSelectedPage.title;
-      const provenance=document.createElement('p');
-      provenance.className='fd-page-provenance';
-      provenance.textContent='Revisão '+fdSelectedPage.revision+
-        ' · SHA-256 '+fdSelectedPage.sha256.slice(0,12)+
-        ' · registro no Forge, não publicação no Git';
-      const content=document.createElement('pre');
-      content.className='fd-page-markdown';
-      content.textContent=fdSelectedPage.content;
-      host.append(back,heading,provenance,content);
-      return;
-    }
-    if(fdPagesError){fdEmpty(host,fdPagesError);return;}
-    if(!fdPages){fdEmpty(host,'Consultando Pages do projeto no Forge...');return;}
-    const refresh=document.createElement('button');
-    refresh.type='button';refresh.className='fd-page-action';
-    refresh.textContent='Atualizar Pages';
-    refresh.addEventListener('click',()=>void refreshFDPages());
-    host.append(refresh);
-    if(fdPagesTruncated){
-      const hint=document.createElement('p');hint.className='fd-page-provenance';
-      hint.textContent='A consulta retornou somente as primeiras 100 Pages; paginação ainda pendente.';
-      host.append(hint);
-    }
-    if(fdPages.length===0){
-      const empty=document.createElement('p');empty.className='fd-empty';
-      empty.textContent='Nenhuma Page registrada. O GPT pode criá-las pelo Forge MCP.';
-      host.append(empty);return;
-    }
-    for(const page of fdPages){
-      const row=fdLine(host,page.title,
-        'Revisão '+page.revision+' · SHA-256 '+page.sha256.slice(0,12));
-      const open=document.createElement('button');
-      open.type='button';open.className='fd-page-action';
-      open.textContent='Abrir Page';
-      open.addEventListener('click',()=>void openFDPage(page.pageId));
-      row.append(open);
-    }
-  }
-  async function refreshFDPages(){
-    const scoped=projectId,generation=++fdPageLoadGeneration;
-    fdPages=null;fdSelectedPage=null;fdPagesError=null;fdPagesTruncated=false;
-    fdPagesScope=scoped;
-    renderFDDashboard();
-    if(!scoped||!dedicatedProject)return;
-    try{
-      const result=await call('project_pages_list',{projectId:scoped});
-      if(generation!==fdPageLoadGeneration||scoped!==projectId||fdView!=='pages')return;
-      if(result?.schema!=='forge.project-page-list/1'||result.projectId!==scoped||
-        !Array.isArray(result.pages))throw Error('forge_pages_unverified');
-      fdPages=result.pages;
-      fdPagesTruncated=result.hasMore===true;
-    }catch{
-      if(generation!==fdPageLoadGeneration||scoped!==projectId||fdView!=='pages')return;
-      fdPagesError='Não foi possível ler as Pages do Forge. Verifique o Core e o projeto autorizado.';
-    }
-    renderFDDashboard();
-  }
-  async function openFDPage(pageId){
-    const scoped=projectId,generation=++fdPageLoadGeneration;
-    if(!scoped||fdView!=='pages')return;
-    try{
-      const page=await call('project_page_read',{projectId:scoped,pageId});
-      if(generation!==fdPageLoadGeneration||scoped!==projectId||fdView!=='pages')return;
-      if(page?.schema!=='forge.project-page/1'||page.projectId!==scoped||
-         page.pageId!==pageId||typeof page.content!=='string')
-        throw Error('forge_page_unverified');
-      fdSelectedPage=page;fdPagesError=null;
-    }catch{
-      if(generation!==fdPageLoadGeneration||scoped!==projectId||fdView!=='pages')return;
-      fdPagesError='A Page não pôde ser relida. Ela pode ter mudado ou a autorização expirou.';
-    }
-    renderFDDashboard();
-  }
+  // The existing dashboard delegates Pages to one UI client of the canonical Forge service.
   function fdTaskRows(host,limit=Infinity){
     host.replaceChildren();
     if(!fdWorks){fdEmpty(host,'Aguardando consulta das tarefas do projeto.');return;}
@@ -543,7 +461,7 @@ export function mountOrchestratorUi({api,onScopeChange,onOpenWork,onShowCoordina
     const list=fd('fdDetailList');list.replaceChildren();
     list.classList.toggle('fd-source-grid',fdView==='architecture');
     if(fdView==='architecture')renderEditionSourceMap(list);
-    else if(fdView==='pages')renderFDPages(list);
+    else if(fdView==='pages')forgePages.render(list);
     else if(fdView==='tasks')fdTaskRows(list);
     else if(fdView==='history')
       fdEmpty(list,'A linha do tempo de eventos não foi consultada nesta tela. Consulte os recibos canônicos no Forge MCP.');
@@ -602,10 +520,11 @@ export function mountOrchestratorUi({api,onScopeChange,onOpenWork,onShowCoordina
   }
   for(const button of document.querySelectorAll('#forgeDashboardNav button')){
     button.addEventListener('click',()=>{
-      fdView=button.dataset.fdView||'overview';renderFDDashboard();
+      const nextView=button.dataset.fdView||'overview';
+      if(fdView==='pages'&&nextView!=='pages'&&!forgePages.leave())return;
+      fdView=nextView;renderFDDashboard();
       if(fdView==='evidence')void refreshFDEvidence();
-      if(fdView==='pages')void refreshFDPages();
-      else ++fdPageLoadGeneration;
+      if(fdView==='pages')forgePages.enter();
     });
   }
   // Only real persisted MCP document changes can bring the live workbench
@@ -1661,10 +1580,6 @@ export function mountOrchestratorUi({api,onScopeChange,onOpenWork,onShowCoordina
     if(generation!==projectRefreshGeneration)return projectsCache;
     fdHostStatus=hostStatus;
     projectsCache=result.projects;
-    if(fdPagesScope!==projectId){
-      fdPages=null;fdSelectedPage=null;fdPagesError=null;fdPagesTruncated=false;fdPagesScope=projectId;
-      ++fdPageLoadGeneration;
-    }
     const priorEdition=dedicatedScope?.editionId??null;
     dedicatedScope=result.projectScope?.mode==='dedicated'?result.projectScope:null;
     dedicatedProject=dedicatedScope!==null;

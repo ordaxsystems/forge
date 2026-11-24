@@ -28,8 +28,14 @@ test('Node Forge Host serves the exact real renderer editor module (no missing-i
   assert.equal(module.status,200);
   assert.match(module.headers.get('content-type'),/^text\/javascript/);
   assert.match(await module.text(),/mountSharedDocumentViewer/);
+  const pages=await fetch(origin+'/forge-pages-ui.mjs');
+  assert.equal(pages.status,200,'Pages editor must load through the canonical Host');
+  assert.match(pages.headers.get('content-type'),/^text\/javascript/);
+  assert.match(await pages.text(),/mountForgePagesUi/);
   const original=await fetch(origin+'/ui.js');
   assert.equal(original.status,200);
   const unknown=await fetch(origin+'/desktop/forge-shared-document-ui.mjs');
   assert.equal(unknown.status,401,'do not expose unlisted filesystem routes');
+  const unknownPages=await fetch(origin+'/desktop/forge-pages-ui.mjs');
+  assert.equal(unknownPages.status,401,'only the explicit Pages route is public');
 });
