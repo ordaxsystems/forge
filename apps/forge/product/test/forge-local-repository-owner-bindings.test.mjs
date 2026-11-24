@@ -145,6 +145,19 @@ test('App Owner revocation denies new reads without a second grant database',asy
   }),/forge_local_repository_owner_oauth_required/);
 });
 
+test('Owner revocation during asynchronous identity verification cannot mint a process grant',async t=>{
+  const f=await fixture(t),projectId=f.scope.projectId;
+  f.trust.trustApp({expectedScopeHash:f.trust.appScopeHash()});
+  f.trust.bindRemoteOwnerIdentity({subjectId:SUBJECT,issuer:ISSUER});
+  f.roots.bindSelected({projectId,repository:REPO,selectedRoot:f.root});
+  f.roots.approveProcess({projectId,repository:REPO});
+  const pending=f.roots.resolve({projectId,taskId:f.taskId,repository:REPO,access:'process'});
+  const rejected=assert.rejects(pending,/forge_local_repository_owner_binding_changed/);
+  await new Promise(resolve=>setImmediate(resolve));
+  f.roots.revokeProcess({projectId,repository:REPO});
+  await rejected;
+});
+
 test('Owner PROCESS is separate from WRITE and launches a Task-scoped child with receipt and logs',async t=>{
   const f=await fixture(t),projectId=f.scope.projectId;
   f.trust.trustApp({expectedScopeHash:f.trust.appScopeHash()});
@@ -342,13 +355,16 @@ test('all Owner root checks get bounded Git timeout without weakening grants or 
   f.trust.bindRemoteOwnerIdentity({subjectId:SUBJECT,issuer:ISSUER});
   f.roots.bindSelected({projectId,repository:REPO,selectedRoot:f.root});
   f.roots.approveProcess({projectId,repository:REPO});
-  const timeouts=[],originalGit=f.roots.git;
+  const timeouts=[],originalGit=f.roots.git,originalAsyncGit=f.roots.gitAsync;
   f.roots.git=(...args)=>{timeouts.push(args[2]?.timeout);return originalGit(...args);};
+  f.roots.gitAsync=(...args)=>{timeouts.push(args[2]?.timeout);return originalAsyncGit(...args);};
   const args={projectId,taskId:f.taskId,repository:REPO};
   await f.roots.resolve({...args,access:'read'});
   assert.deepEqual(timeouts,[12000,12000,12000]);
   timeouts.length=0;
   f.roots.approveWrite({projectId,repository:REPO});
+  assert.deepEqual(timeouts,[12000,12000,12000]);
+  timeouts.length=0;
   await f.roots.resolve({...args,access:'write'});
   assert.deepEqual(timeouts,[12000,12000,12000]);
   timeouts.length=0;

@@ -3,12 +3,15 @@
 // The trusted Owner/Runtime adapter must supply a fresh approved binding.
 import fs from 'node:fs';
 import path from 'node:path';
-import {execFileSync} from 'node:child_process';
+import {execFile} from 'node:child_process';
+import {promisify} from 'node:util';
 import {ForgeProjectFiles} from './forge-project-files.mjs';
 import {forgeExternalProcessEnvironment} from './forge-external-process-environment.mjs';
 import {FORGE_NATIVE_OAUTH_CLIENT_ID} from './forge-product-session.mjs';
 import {canonicalForgeGitHubRepository,canonicalForgeGitHubRemote} from './forge-github-repository-identity.mjs';
 
+const execFileAsync=promisify(execFile);
+const defaultGit=async (binary,args,options)=>(await execFileAsync(binary,args,options)).stdout;
 const PROJECT=/^project_[A-Za-z0-9-]{1,100}$/;
 const TASK=/^task_[A-Za-z0-9-]{1,120}$/;
 const SHA=/^[0-9a-f]{40}$/;
@@ -25,7 +28,7 @@ const same=(a,b)=>process.platform==='win32'
   :path.resolve(a)===path.resolve(b);
 
 export class ForgeRepositoryOwnerReadPort {
-  constructor({store,repositoryCatalog,resolveOwnerBinding,git=execFileSync,clock=Date.now}={}){
+  constructor({store,repositoryCatalog,resolveOwnerBinding,git=defaultGit,clock=Date.now}={}){
     if(!store?.db||typeof store.getWorkspaceSession!=='function'||
        typeof repositoryCatalog?.read!=='function'||
        typeof resolveOwnerBinding!=='function'||
@@ -98,26 +101,32 @@ export class ForgeRepositoryOwnerReadPort {
        !same(fs.realpathSync.native(root),root)||
        physicalIdentity(root)!==grant.rootIdentity)
       throw Error('forge_repository_root_reparse_denied');
-    const cmd=args=>String(this.git('git',['-C',root,...args],{
+    const cmd=async args=>String(await this.git('git',['-C',root,...args],{
       encoding:'utf8',timeout:12000,maxBuffer:2048,windowsHide:true,
       env:{...forgeExternalProcessEnvironment(),GIT_OPTIONAL_LOCKS:'0',
         GIT_TERMINAL_PROMPT:'0'}
     })).trim();
-    const top=cmd(['rev-parse','--show-toplevel']);
+    const top=await cmd(['rev-parse','--show-toplevel']);
     if(!path.isAbsolute(top)||!same(top,root))
       throw Error('forge_repository_root_identity_mismatch');
-    if(canonicalForgeGitHubRemote(cmd(['remote','get-url','origin']))!==repository)
+    if(canonicalForgeGitHubRemote(await cmd(['remote','get-url','origin']))!==repository)
       throw Error('forge_repository_origin_mismatch');
-    const head=cmd(['rev-parse','--verify','HEAD']);
+    const head=await cmd(['rev-parse','--verify','HEAD']);
     if(!SHA.test(head))throw Error('forge_repository_head_invalid');
+    // The async child may outlive the scope/attestation captured before Git.
+    const finalSession=this.store.getWorkspaceSession();
+    if(finalSession?.status!=='active'||finalSession.id!==session.id||expiry<=this.clock())
+      throw Error('forge_repository_session_unavailable');
+    if(!same(fs.realpathSync.native(root),root)||physicalIdentity(root)!==grant.rootIdentity)
+      throw Error('forge_repository_root_reparse_denied');
     return {projectId,taskId,repository,root,head};
   }
   // Reuse the same exact owner-verified Git root. No arbitrary command
   // execution, shell or second repository authority is introduced.
-  gitOutput(scope,args){
+  async gitOutput(scope,args){
     let output;
     try {
-      output=String(this.git('git',['-C',scope.root,'-c','core.fsmonitor=false',...args],{
+      output=String(await this.git('git',['-C',scope.root,'-c','core.fsmonitor=false',...args],{
         encoding:'utf8',timeout:10000,maxBuffer:256*1024,windowsHide:true,
         env:{...forgeExternalProcessEnvironment(),GIT_OPTIONAL_LOCKS:'0',
         GIT_TERMINAL_PROMPT:'0'}
@@ -132,9 +141,9 @@ export class ForgeRepositoryOwnerReadPort {
   }
   async gitStatus(input={}){
     const scope=await this.authorize(input);
-    const porcelain=this.gitOutput(scope,['status','--porcelain=v1',
+    const porcelain=await this.gitOutput(scope,['status','--porcelain=v1',
       '--untracked-files=normal','--ignore-submodules=all']);
-    const branch=this.gitOutput(scope,['branch','--show-current']).trim();
+    const branch=(await this.gitOutput(scope,['branch','--show-current'])).trim();
     const entries=porcelain.split(/\r?\n/u).filter(Boolean);
     const after=await this.authorize(input);
     if(!same(after.root,scope.root)||after.head!==scope.head)
@@ -163,7 +172,7 @@ export class ForgeRepositoryOwnerReadPort {
     if(input.staged===true)cmd.push('--cached');
     cmd.push('--');
     if(relative)cmd.push(':(top,literal)'+relative);
-    const output=this.gitOutput(scope,cmd);
+    const output=await this.gitOutput(scope,cmd);
     const bytes=Buffer.from(output,'utf8');
     const after=await this.authorize(input);
     if(!same(after.root,scope.root)||after.head!==scope.head)
@@ -181,7 +190,7 @@ export class ForgeRepositoryOwnerReadPort {
     const scope=await this.authorize(input);
     // Read only the current, already-verified HEAD. No input-supplied ref,
     // revspec, Git flags or path can expand this authority.
-    const output=this.gitOutput(scope,['-c','log.showSignature=false',
+    const output=await this.gitOutput(scope,['-c','log.showSignature=false',
       'log','--no-color','--max-count=21',
       '--format=%H%x09%ct%x09%s','HEAD','--']);
     const rows=output.split(/\r?\n/u).filter(Boolean);
@@ -203,7 +212,7 @@ export class ForgeRepositoryOwnerReadPort {
   }
   async gitBranches(input={}){
     const scope=await this.authorize(input);
-    const output=this.gitOutput(scope,['for-each-ref','--count=41',
+    const output=await this.gitOutput(scope,['for-each-ref','--count=41',
       '--sort=-committerdate','--format=%(refname:short)%09%(objectname)',
       'refs/heads']);
     const rows=output.split(/\r?\n/u).filter(Boolean);

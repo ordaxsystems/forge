@@ -67,7 +67,10 @@ async function fixture(t){
 
 test('Forge-native read port verifies exact Task, owner grant, Git origin/HEAD and reuses existing safe file broker',async t=>{
   const f=await fixture(t),args={projectId:f.scope.projectId,taskId:f.taskId,repository:REPO};
-  const proof=await f.port.inspect(args);
+  const inspection=f.port.inspect(args);
+  const first=await Promise.race([inspection.then(()=> 'inspection'),new Promise(resolve=>setImmediate(()=>resolve('event_loop')))]);
+  assert.equal(first,'event_loop','native Git verification must not block the Host event loop');
+  const proof=await inspection;
   assert.equal(proof.originVerified,true);
   assert.equal(proof.ownerGrantVerified,true);
   assert.equal(proof.rootPathExposed,false);
