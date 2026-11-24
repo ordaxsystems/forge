@@ -21,6 +21,17 @@ test('Page detail renders only verified Task references and keeps writes MCP-onl
   assert.doesNotMatch(policy,/DEDICATED_UI_PAGE_STORAGE=new Set\(\[[^\]]*project_page_task_link_set/);
 });
 
+test('Search and cursor UI use one project-scoped list operation with bounded batches',()=>{
+  const code=readFileSync(new URL('../desktop/forge-pages-ui.mjs',import.meta.url),'utf8');
+  assert.match(code,/forgePagesSearchInput/);
+  assert.match(code,/invoke\('project_pages_list',\{projectId,query,limit:25,cursor\}\)/);
+  assert.match(code,/invoke\('project_pages_list',\{projectId,query,limit:25\}\)/);
+  assert.match(code,/result\.query===query/);
+  assert.match(code,/forge_page_cursor_duplicate/);
+  assert.match(code,/Carregar mais Pages/);
+  assert.doesNotMatch(code,/innerHTML\s*=/);
+});
+
 test('Forge Pages editor preserves Markdown bytes and validates strict input limits',()=>{
   const markdown='  # Introdução\n\n- **Primeiro**\n<iframe>não executar</iframe>\n';
   assert.deepEqual(forgePageInput('  Plano da galeria  ',markdown),
@@ -52,14 +63,14 @@ test('A Pages view only invokes authorized project read and stops its refresh wh
   const view=mountForgePagesUi({
     invoke:async(operation,input)=>{
       calls.push({operation,input});
-      return {schema:'forge.project-page-list/1',projectId,pages:[],hasMore:false};
+      return {schema:'forge.project-page-list/1',projectId,query:input.query,pages:[],hasMore:false,nextCursor:null};
     },
     getProjectId:()=>projectId,
     onRefresh:()=>{refreshes++;}
   });
   view.enter();
   await new Promise(resolve=>setImmediate(resolve));
-  assert.deepEqual(calls,[{operation:'project_pages_list',input:{projectId:'project_a'}}]);
+  assert.deepEqual(calls,[{operation:'project_pages_list',input:{projectId:'project_a',query:'',limit:25}}]);
   assert.ok(refreshes>=1);
   assert.equal(view.leave(),true);
   projectId='project_b';
