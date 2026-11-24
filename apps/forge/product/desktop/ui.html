@@ -175,6 +175,24 @@
             <label class="fd-follow-toggle"><input id="forgeLiveFollow" type="checkbox" checked/> Seguir arquivo em edição</label>
           </div>
           <div class="fd-workbench-columns">
+            <section class="fd-card fd-workbench-conversation" aria-label="Relatos e trabalho do GPT">
+              <header class="fd-workbench-conversation-head">
+                <div><span class="fd-workspace-eyebrow">GPT / FORGE MCP</span>
+                <h3>Conversa de trabalho</h3>
+                <p>Relatos que o GPT publica na Task pelo Forge MCP. Não é uma cópia automática do ChatGPT.</p></div>
+                <span id="forgeLiveNarrationStatus" role="status" aria-live="polite">Consultando registros...</span>
+              </header>
+              <ol id="forgeLiveNarrationList" class="fd-workbench-messages" aria-label="Atualizações persistidas pelo GPT"></ol>
+              <button id="forgeLiveNarrationOlder" class="fd-workbench-older" type="button" hidden>Carregar relatos anteriores</button>
+              <p class="fd-workbench-composer-note">O GPT escreve aqui por <code>forge_work_progress</code>. O usuário conversa no ChatGPT; o Forge não envia mensagens ou executa tarefas sozinho.</p>
+            </section>
+            <section class="fd-workbench-inspector" aria-label="Editor, prévia e evidências do trabalho">
+              <nav class="fd-inspector-tabs" role="tablist" aria-label="Painel de visualização">
+                <button id="fdInspectorEditorTab" class="active" type="button" role="tab" aria-selected="true" aria-controls="forgeLiveEditorPane">Editor</button>
+                <button id="fdInspectorPreviewTab" type="button" role="tab" aria-selected="false" aria-controls="forgeLivePreviewPane">Prévia</button>
+                <button id="fdInspectorEvidenceTab" type="button" role="tab" aria-selected="false" aria-controls="forgeLiveEvidencePane">Evidências</button>
+              </nav>
+              <div id="forgeLiveEditorPane" class="fd-inspector-pane" role="tabpanel" aria-labelledby="fdInspectorEditorTab">
             <section id="forgeLiveDocuments" class="fd-card fd-live-documents" aria-label="Editor de arquivos compartilhados" hidden>
               <div class="fd-live-documents-head">
                 <div><h3>Editor compartilhado</h3><p>Rascunho real do Forge MCP, antes do salvamento no projeto.</p></div>
@@ -185,11 +203,21 @@
               <textarea id="forgeLiveDocumentText" aria-label="Texto real do rascunho compartilhado" readonly spellcheck="false" rows="18"></textarea>
               <small id="forgeLiveDocumentEvidence">O GPT aplica os lotes pelo Forge MCP. O arquivo físico só muda após salvamento verificado.</small>
             </section>
-
+              </div>
+              <section id="forgeLivePreviewPane" class="fd-card fd-inspector-pane fd-inspector-preview" role="tabpanel" aria-labelledby="fdInspectorPreviewTab" hidden>
+                <header><h3>Prévia do projeto</h3><p>Somente HTML local cuja origem e integridade foram verificadas pelo Forge.</p></header>
+                <div id="forgeLivePreviewStatus" role="status" aria-live="polite">Nenhum host ou HTML verificado foi aberto.</div>
+                <button id="forgeLivePreviewCheck" type="button">Verificar prévia autorizada</button>
+                <iframe id="forgeLivePreviewFrame" title="Prévia HTML isolada do projeto" sandbox="" referrerpolicy="no-referrer" loading="lazy" hidden></iframe>
+                <small>Prévia estática isolada, não um servidor do Achegue-se. Uma página ou porta não verificada nunca é aberta automaticamente.</small>
+              </section>
+              <div id="forgeLiveEvidencePane" class="fd-inspector-pane" role="tabpanel" aria-labelledby="fdInspectorEvidenceTab" hidden>
             <section class="fd-card fd-workbench-activity" aria-label="Atividade verificável">
               <header><strong>Atividade verificável</strong><span id="forgeLiveActivityStatus" role="status" aria-live="polite">Consultando o Forge...</span></header>
               <ol id="forgeLiveActivityList" class="fd-workbench-timeline" aria-label="Eventos persistidos de edição e execução"></ol>
               <p class="fd-workbench-note">Somente revisões, recibos e processos já persistidos aparecem aqui. Uma Task aguardando não significa GPT executando.</p>
+            </section>
+              </div>
             </section>
           </div>
         </section>

@@ -1,3 +1,5 @@
+import {mountForgeWorkbenchPanels} from './forge-workbench-panels.mjs';
+
 // Read-only presentation of ONE Forge SQLite SSOT and its real MCP receipts.
 // The GPT edits through Forge MCP; this panel never writes product files,
 // sends provider messages, grants Owner rights or simulates a typing stream.
@@ -17,6 +19,7 @@ export function mountSharedDocumentViewer({api,getProjectId}={}){
      typeof api?.orchestratorInvoke!=='function'||
      typeof getProjectId!=='function')return {refresh:async()=>{}};
 
+  const panels=mountForgeWorkbenchPanels({api,getProjectId});
   const key=row=>JSON.stringify([row.taskId,row.repository,row.path]);
   let activeKey=null,latestProject=null,seen=new Map();
   let busy=false,again=false,epoch=0,initialized=false,admin=null,adminReadAt=0,
@@ -29,6 +32,7 @@ export function mountSharedDocumentViewer({api,getProjectId}={}){
   const clear=()=>{
     activeKey=null;seen=new Map();initialized=false;admin=null;adminReadAt=0;
     activityFeed=null;presentedTaskId=null;
+    panels.reset();
     viewer.value='';selection.replaceChildren();activity.replaceChildren();
     status.textContent='Nenhum arquivo aberto';
     evidence.textContent='O GPT abre e edita documentos pelo Forge MCP; as revisões aparecem aqui antes do salvamento.';
@@ -236,6 +240,7 @@ export function mountSharedDocumentViewer({api,getProjectId}={}){
           feed.project?.id===projectId?feed:null;
       }catch{activityFeed=null;}
     }
+    panels.update(activityFeed,{projectId,taskId:presentedTaskId});
     renderTimeline(eventResults,docs);
     const knownProcesses=Array.isArray(admin?.recentRepositoryProcesses)
       ?admin.recentRepositoryProcesses:[];

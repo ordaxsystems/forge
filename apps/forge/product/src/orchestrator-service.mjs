@@ -1460,7 +1460,9 @@ export class OrchestratorService {
     }
     if(operation==='project_memory')return forgeProjectMemoryView(this.store,input.projectId);
     if(operation==='project_administrator_snapshot')return forgeProjectAdministratorView(this.store,input.projectId);
-    if(operation==='project_activity')return forgeProjectActivityView(this.store,input.projectId);
+    if(operation==='project_activity')return forgeProjectActivityView(this.store,input.projectId,{
+      beforeUpdateSeq:input.beforeUpdateSeq,maxUpdates:input.maxUpdates
+    });
     if(operation==='work_repositories'){
       const dedicated=readDedicatedForgeProject(this.store);
       if(!dedicated||dedicated.projectId!==input.projectId)
