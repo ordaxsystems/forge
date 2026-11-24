@@ -1,0 +1,108 @@
+# Forge Spaces + Pages — produto, arquitetura e execução
+
+**Decisão do proprietário: 23/11/2026.** O Forge será a implementação própria de um ambiente de trabalho persistente comparável ao ChatGPT Spaces, mas com execução real pelo GPT usando Forge MCP. Assim como OrdaX MCP é a alternativa própria ao Remote Desktop Commander, Forge terá conhecimento, organização, continuidade, interface e efeitos verificáveis integrados. **Não depende do ChatGPT Space para funcionar.**
+
+**Owner de código:** `ordaxsystems/forge` — `apps/forge/product`. Este documento define os requisitos específicos de Spaces/Pages do Forge. `docs/ARCHITECTURE.md`, `AGENTS.md` e `docs/CUTOVER.md` continuam governando os limites entre edições, grants, Git, MCP, app e instalação. O arquivo `Forge-Achegue-se-Arquitetura.md` e as conversas “Implementar reformulação do Forge” / “MCP usando o Forge” orientam a primeira aplicação; não são prova de E2E nem concedem acesso a arquivos.
+
+## 1. Produto e SSOT
+
+```text
+Usuário + GPT (outra conversa pode retomar)
+             |
+    Forge MCP genérico autenticado
+             |
+  Core/SQLite existente (Projects, Pages,
+  Tasks, claims, eventos e command receipts)
+             |
+        Forge Desktop / UI
+             |
+  adaptador da edição Achegue-se, OrdaX...
+             |
+   Owner-granted arquivos/Git/processos
+```
+
+- **Space lógico = Project existente do Forge**, com identidade e escopo de autorização persistentes. Não criar tabela `spaces`, outro gerenciador de projetos, outro SQLite, novo scheduler, novo login ou daemon. O nome “Space” é conceito de experiência/organização. A edição dedicada Achegue-se tem **um único projeto autorizado**, não poderá criar projetos extras apenas pela nova apresentação. Multi-Space interprojetos exige decisão específica sobre isolamento/edições e gates do cutover.
+- **Page:** documento Markdown do projeto, com Page ID estável, título, conteúdo, revisão, hash e histórico imutável de revisões. Não é arquivo de checkout, rascunho de código, memória de modelo nem Task. O conteúdo de Page não é prova de efeito externo.
+- **Task:** unidade de execução, claim, persistência operacional, histórico de comandos e evidências. Uma Page pode acompanhar uma Task, mas não pode emitir novos grants ou reexecutar um receipt incerto.
+- **Forge Shared Document:** rascunho de arquivo real do repositório, associado a Task, versão de disco e Git HEAD. `repository_document_*` continua sendo o caminho exclusivo para mudanças de código e salvamento do produto.
+- **MCP:** mesmo catálogo, serviço e ledger para MCP e interface, com controles de permissão pelo projeto real. O GPT executa; o Forge App apresenta e armazena.
+- **OrdaX MCP:** exclusivamente evolução, testes e recuperação do próprio Forge/Host/MCP; jamais writer alternativo do produto Achegue-se.
+
+## 2. Contrato inicial — incremento implementado no Core (candidato local)
+
+| Operação Forge MCP | Semântica | Evidência |
+| --- | --- | --- |
+| `project_pages_list(projectId)` | Lista limitada de Pages no Space/projeto; não retorna corpo de documentos | Identidade e revisão por Page |
+| `project_page_read(projectId,pageId)` | Lê exatamente uma Page dentro do mesmo projeto | Conteúdo, SHA-256 e revisão |
+| `project_page_revisions(projectId,pageId)` | Histórico limitado de títulos, SHA-256 e revisão; sem conteúdo duplicado por versão | Trilhas de revisão |
+| `project_page_create(projectId,title,content?,requestId)` | Cria Page com recibo transacional idempotente | Page ID, revisão 1 e hash |
+| `project_page_update(projectId,pageId,expectedRevision,title?,content?,requestId)` | CAS exato; rejeita conflito e operação sem mudança | Revisão N+1 e hash |
+
+As operações usam `forge_project_pages` e `forge_project_page_revisions` **dentro do SQLite existente** `Store`, com FK para `lab_projects`; o registro de comandos usa `lab_command_receipts` existente. A tabela de revisão é apenas **trilha/hash**, não cópia de todas as versões; versão atual está na Page. Revisions e corpo são dados locais, não mudanças no Git. Todas as ferramentas respeitam o mesmo `requireAccess` e escopo de projeto já aplicados pelo Service.
+
+**Limites do incremento:** 64 KiB UTF-8 por Page, título máximo de 180 caracteres Unicode, 100 Pages/revisões por leitura com `hasMore`. Sem busca, anexos, exclusão, associações explícitas Task↔Page, navegação visual, sync entre dispositivos, exportação ou Pages colaborativas nesta etapa. A listagem limitada não é paginação concluída; adicionar cursor antes de prometer espaços grandes.
+
+## 3. Inventário: o que existe e o que não existe
+
+| Capacidade | Estado em 23/11/2026 |
+| --- | --- |
+| Projeto dedicado Achegue-se, Tasks/claims/memória | **Confirmado no Host Forge alpha.48** como ferramenta/estado da instância online; E2E cross-chat ainda pendente |
+| Forge shared documents/editor em lotes | **Disponível no catálogo**, com relatos físicos de edição/salvamento; reexecutar Gate 1 para confirmação independente |
+| API de Pages em Core/MCP | **Implementação local candidata**; só marcar verde após testes, commit, CI e catálogo da versão instalada |
+| UI de Spaces/Pages no Forge | **Não implementada** nesta primeira entrega |
+| Vários Spaces/projetos numa única edição dedicada | **Não habilitado**; isolamento e modelo de instâncias ainda precisam ser definidos |
+| Compartilhamento automático com outra conversa GPT | **Não automático**; outra conversa pode consultar Page pelo Forge MCP com autenticação e acesso à mesma instância |
+| Persistência/revisões das Pages após restart | **Exige teste local** do mesmo SQLite, seguido por teste físico da edição instalada |
+| Instância única do Forge no desktop | **Reportada**; não homologada após ciclo de reboot/segunda abertura |
+| Entrega pública do Achegue-se | **Não executada nem certificada** por este incremento |
+
+## 4. Roadmap, priorizado por valor e gates
+
+### S0 — Base de Pages e integração canônica (primeiro incremento)
+- Implementar Page no mesmo SQLite e Ledger com CAS, SHA-256, revisões limitadas e escopo de projeto.
+- Expor contratos MCP de list/read/create/update/revisions pelo Owner Core atual, sem novo endpoint ou transporte.
+- Cobrir criação, update concorrente, idempotência, reinício, isolamento entre projetos, limite de tamanho, integridade SQLite e negativa de grant.
+- **Gate S0:** testes locais e CI oficiais aprovados; versão instalada expõe as ferramentas. Até então, registrar **código candidato**, não capacidade de produção.
+
+### S1 — Interface visual do Forge para Pages
+- Barra lateral de Spaces/Projects e Pages; em edição dedicada, mostrar o único Space real e bloquear criação de outros.
+- Abrir/editar Page com estado de revisão, rascunho local, Salvar real via CAS; erro de conflito/ausência de permissão aparece na UI.
+- Reusar Host e renderer; nenhuma segunda instância, SQLite ou modo simulador.
+- **Gate S1:** criar Page pelo GPT, observar no mesmo app; editar pelo app e reler pelo MCP; reabrir após restart.
+
+### S2 — Referências e continuação por Tasks
+- Vínculos explícitos `Page↔Task`, evidências verificáveis, referências de documentos sem copiar arquivos.
+- Leitura indexada/busca autorizada, paginação real e trilha de origem; jamais transformar texto do GPT em prova de mudança externa.
+- **Gate S2:** duas conversas consultam a mesma Page, uma Task é retomada sem claim simultâneo nem replay de comando incerto.
+
+### S3 — Execução integrada
+- Editor ao vivo de arquivos do checkout, processos/testes, prévias reais, inspeção visual/DOM e curadoria Achegue-se reunidos na mesma Task, com Pages de acompanhamento.
+- O trabalho sobre Achegue-se continua 100% pelo Forge MCP, via Owner verificado e grants separados.
+- **Gate S3:** abrir galeria real → dois lotes visíveis antes do save → salvar com readback → preview celular/desktop → testes → capturas e recibos correlacionados.
+
+### S4 — Produto Forge multi-Space e entrega
+- Revisar se múltiplos Spaces são projetos independentes, filhos ou apenas vistas em uma instalação única. Manter isolamento entre edições e não transformar edição dedicada em multiplexador cross-project.
+- Busca, templates, arquivamento, sharing, exportação, abertura por links e UI acessível após consolidar os contratos.
+- **Gate S4:** testes E2E duas edições com isolamento total, reinstalação/rollback e publicação canônica, sem serviço paralelo e sem perda de Tasks.
+
+## 5. Checklist de aceitação — sem falsos positivos
+
+- [ ] Execução de `node --test test/forge-project-pages.test.mjs` sem falhas.
+- [ ] Testes Forge existentes e CI oficiais do HEAD final.
+- [ ] Reconciliação de efeitos incertos antes de qualquer replay, inclusive históricos.
+- [ ] Ferramentas novas anunciadas pelo MCP da **versão física instalada**, com grants corretos.
+- [ ] UI Forge mostra Pages/Task/revisão e reconcilia estado com o mesmo Host após reboot.
+- [ ] Uma janela/Host verificados e resultado persistido com hash.
+- [ ] Trabalho real no Achegue-se visível no Forge, sem escrita paralela por OrdaX MCP.
+
+**Importante:** incluir a classe `ForgeProjectPages` e os contratos MCP em código não significa que a versão alpha.48 instalada já os oferece. Atualizações físicas, cutover, testes de interface, publicação e aceitação têm gates próprios.
+
+## Checkpoint da implementação candidata — 23/11/2026
+
+- **Código:** novo serviço Pages no SQLite do Forge; operações MCP e Owner ingress adicionados; teste de revisão, CAS, reinício e isolamento entre projetos. Conteúdo Markdown é preservado sem a normalização genérica de espaços; nomes de Pages usam normalização do contrato já existente.
+- **Prova positiva:** `node --test test/forge-project-pages.test.mjs` — **3/3 PASS**, saída exit 0 no Windows autorizado. O teste específico `Draft and event history survive Forge restart with one SQLite SSOT` também deu **1/1 PASS** depois de fechar o segundo handle SQLite antes de remover a fixture. `git diff --check` — exit 0.
+- **Correções de testes existentes:** operações read-only de documento recebiam indevidamente campos `claimToken/claimGeneration`, rejeitados pelo contrato; a fixture foi ajustada para emitir exatamente o schema anunciado. Limpeza de SQLite Windows era feita antes de fechar o segundo handle; ordem corrigida sem relaxar integridade.
+- **Catálogo reconcilidado na candidata:** o teste antigo comparava equivocadamente o conjunto global de capacidades do App (83 antes das Pages; 88 após) com o orçamento de 64 ferramentas efetivamente anunciado por um Owner dedicado. A projeção real `FORGE_NODE_EDITION_OWNER_REMOTE_MCP_OPERATIONS` contém **61 operações**. O contrato de testes agora exige **≤64 nesta projeção autorizada**, unicidade e presença de todo o subconjunto SQLite, além de validar ferramentas retornadas pelo cliente de testes. **Não foi elevado o orçamento, ocultado teste nem retirado grant real.**
+- **Integração direcionada:** Pages, rascunhos compartilhados, MCP multi-projeto e dashboard: **15/15 PASS, exit 0** no Windows autorizado antes do incremento visual.
+- **S1 iniciado (código não instalado):** navegação `Pages` no dashboard dedicado, leitura pelo mesmo `orchestratorInvoke`, resultado restrito ao projeto corrente, prevenção de resposta assíncrona obsoleta, pré-visualização Markdown por `textContent` (sem HTML interpretado) e botão de atualização manual, sem segundo renderer/serviço/Store ou editor de produto alternativo. Ainda faltam E2E físico da UI e integração com a versão publicada.
+- **Não aprovado ainda:** suíte integral, CI, merge, instalação, UI visual validada, edição de Pages pelo App, múltiplos Spaces em edição dedicada e E2E GPT→Forge→app. Nenhuma modificação do produto Achegue-se foi realizada por OrdaX MCP.

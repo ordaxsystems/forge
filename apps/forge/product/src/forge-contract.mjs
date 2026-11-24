@@ -25,6 +25,13 @@ const definitions = [
   ['forge_discover','Read the actual Forge app capabilities and authorized current project. Start here to avoid assuming folder access, completed operations, or deployment.',{projectId:id},['projectId'],true],
   ['project_context','Discover the canonical Forge execution protocol, selected project identity, workspace grant state and work availability. Does not read or create files, grant access or send GPT.',{projectId:id},['projectId'],true],
   ['project_repositories','Read the selected project verified repository catalogue from the active Owner adapter. Catalogue is metadata only: it does not grant local Git, Runtime, GitHub or filesystem access.',{projectId:id},['projectId'],true],
+  // Spaces reuse canonical project identity. Pages reuse canonical SQLite and
+  // command receipts; these operations confer no repository/Runtime authority.
+  ['project_pages_list','List persisted knowledge Pages of the selected Forge project/Space; no repository access.',{projectId:id},['projectId'],true],
+  ['project_page_read','Read one persisted Page by exact project and Page identity.',{projectId:id,pageId:id},['projectId','pageId'],true],
+  ['project_page_revisions','Read the immutable Page revision summaries without rewriting content or tasks.',{projectId:id,pageId:id},['projectId','pageId'],true],
+  ['project_page_create','Create a Markdown Page in the existing Forge project/Space with a durable idempotent receipt.',{projectId:id,title:text(180),content:text(65536,0)},['projectId','title'],false],
+  ['project_page_update','CAS-update Page Markdown or title in the existing Forge project/Space; rejects stale revision and records immutable hash evidence.',{projectId:id,pageId:id,expectedRevision:{type:'integer',minimum:1},title:text(180),content:text(65536,0)},['projectId','pageId','expectedRevision'],false],
   // Native Forge repository tools, advertised only when an Owner read port exists.
   ['repository_inspect','Verify Git origin and HEAD for a Task-assigned repository with a fresh Forge Owner read grant, without exposing its root path.',{projectId:id,taskId:id,...claimProof,repository:{...text(128),pattern:FORGE_GITHUB_REPOSITORY_SCHEMA_PATTERN}},['projectId','taskId','claimToken','claimGeneration','repository'],true],
   ['repository_files_list','List bounded entries in one Task-assigned repository under a Forge native Owner read grant; never returns the root path.',{projectId:id,taskId:id,...claimProof,repository:{...text(128),pattern:FORGE_GITHUB_REPOSITORY_SCHEMA_PATTERN},directory:text(240,0)},['projectId','taskId','claimToken','claimGeneration','repository'],true],
@@ -157,6 +164,7 @@ function validateInputAgainstTool(tool,operation,input) {
       normalized[key]=((operation.startsWith('project_file_')&&['content','path'].includes(key))||
         (operation==='repository_file_write'&&['content','path'].includes(key))||
         (operation==='repository_document_apply'&&key==='text')||
+        (['project_page_create','project_page_update'].includes(operation)&&key==='content')||
         (operation==='project_files_list'&&key==='directory')||
         (operation==='project_view_live_fill'&&key==='value')||
         (operation==='app_ui_fill'&&key==='value'))?value:value.trim();

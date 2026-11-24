@@ -1,5 +1,7 @@
 # Corte do Forge — estado e gates
 
+**Escopo atualizado em 23/11/2026:** Forge também será nossa implementação de Spaces + Pages. A evolução é incremental no Core/MCP único, sem alterar os gates de cutover nem declarar instalações concluídas. Consultar [roadmap Spaces + Pages](SPACES-PAGES-ROADMAP.md) para S0–S4, estados e aceitação. O projeto dedicado Achegue-se continua único nesta edição até haver homologação de multi-Space.
+
 **Origem:** `ordaxsystems/ordax-apps/main` em `405c2dce3f08449169553edcb2aed16152386fc9` (snapshot inicial; deve-se reconferir `main` antes do corte).
 
 **Destino:** `ordaxsystems/forge`.

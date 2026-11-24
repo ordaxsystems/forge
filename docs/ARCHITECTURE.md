@@ -1,5 +1,7 @@
 # Arquitetura canônica do Forge — evolução multi-edição
 
+**Atualização de produto 23/11/2026:** o Forge é nossa alternativa própria ao ChatGPT Spaces, com execução observável por GPT/Forge MCP. **Space lógico corresponde ao projeto já existente**; Pages persistem no SQLite canônico, sem segundo banco/autoridade. Esta camada é descrita em [Forge Spaces + Pages — roadmap](SPACES-PAGES-ROADMAP.md). As edições dedicadas permanecem restritas aos seus projetos autorizados; API de Pages em código não significa UI nem instalação homologadas.
+
 ## Autoridade de produto
 
 O Forge é um **produto independente** com uma fonte Git. Edições são configurações isoladas do mesmo núcleo, não forks permanentes. O projeto administrado pelo Forge não é proprietário do Forge. Código do Achegue-se e do OrdaX permanece nos seus respectivos repositórios.

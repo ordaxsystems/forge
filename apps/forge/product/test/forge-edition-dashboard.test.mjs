@@ -71,6 +71,23 @@ test('Achegue-se guide maps real owners without duplicating lifecycle or exposin
 });
 
 
+
+test('Pages navigation is bound to the current dedicated project and renders Markdown as text',()=>{
+  const html=fs.readFileSync(path.join(root,'apps/forge/product/desktop/ui.html'),'utf8');
+  const ui=fs.readFileSync(path.join(root,'apps/forge/product/desktop/orchestrator-ui.mjs'),'utf8');
+  const css=fs.readFileSync(path.join(root,'apps/forge/product/desktop/ui.css'),'utf8');
+  assert.match(html,/data-fd-view="pages"/);
+  assert.match(ui,/call\('project_pages_list',\{projectId:scoped\}\)/);
+  assert.match(ui,/call\('project_page_read',\{projectId:scoped,pageId\}\)/);
+  assert.match(ui,/page\.projectId!==scoped/);
+  assert.match(ui,/generation!==fdPageLoadGeneration\|\|scoped!==projectId/);
+  assert.match(ui,/content\.textContent=fdSelectedPage\.content/);
+  assert.match(ui,/if\(fdView==='pages'\)void refreshFDPages\(\)/);
+  assert.match(ui,/fdPageLoadGeneration/);
+  assert.match(css,/\.fd-page-markdown/);
+  assert.doesNotMatch(ui,/fdSelectedPage\.content\s*\}/);
+});
+
 test('Achegue-se App never treats gateway presence as this ChatGPT client binding',()=>{
   const empty=forgeEditionConnectionProjection(null);
   assert.equal(empty.gatewayConnected,false);

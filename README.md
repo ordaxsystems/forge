@@ -1,5 +1,7 @@
 # Forge
 
+**Direção de produto (23/11/2026):** Forge é nossa implementação de ambiente persistente semelhante a ChatGPT Spaces, com **Spaces (projetos), Pages, Tasks e execução visível pelo GPT/Forge MCP**. A primeira camada de Pages está em implementação no Core; UI, instalação e E2E ainda não estão homologados. [Arquitetura e roadmap de Spaces/Pages](docs/SPACES-PAGES-ROADMAP.md). O app não depende do ChatGPT Space.
+
 Repositório próprio do produto Forge. **Estado: extração em validação; corte da instalação e dos consumidores ainda não executado.**
 
 O código foi extraído de `ordaxsystems/ordax-apps` (referência inicial da origem: `405c2dce3f08449169553edcb2aed16152386fc9`), filtrando exclusivamente as famílias Forge e Forge Git e preservando o histórico Git pertinente. Não é um fork do sistema operacional.

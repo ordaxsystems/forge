@@ -23,6 +23,7 @@ import {forgeVerifiedWorkAcceptances} from './forge-work-acceptance-evidence.mjs
 import {forgeMcpWorkObservation} from './forge-mcp-observation.mjs';
 import {ForgeWorkClaims} from './forge-work-claims.mjs';
 import {ForgeSharedDocuments} from './forge-shared-documents.mjs';
+import {ForgeProjectPages} from './forge-project-pages.mjs';
 import {normalizeGitHubRepositoryUrl} from './remote-repository-context.mjs';
 import {readDedicatedForgeProject,enforceDedicatedForgeProject,dedicatedForgeMcpOperations} from './forge-dedicated-project.mjs';
 import {runForgeOrdaxRepositoryProbe} from './forge-ordax-repository-service.mjs';
@@ -112,6 +113,7 @@ export class OrchestratorService {
     `);
     this.workClaims=new ForgeWorkClaims(store);
     this.sharedDocuments=new ForgeSharedDocuments(store);
+    this.projectPages=new ForgeProjectPages(store);
     const receiptSchema=this.db.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='lab_command_receipts'").get()?.sql||'';
     // Legacy table migration renames the referenced table. Drop only its
     // derived VIEW before that migration so SQLite cannot retain a dangling
@@ -785,6 +787,19 @@ export class OrchestratorService {
         filesystemAccessGranted:false
       });
     });
+    // A Forge Space is the existing scoped project, not a second project or
+    // authorization store. Pages persist in the same SQLite and receipt ledger.
+    if(operation==='project_pages_list')return this.projectPages.list(input);
+    if(operation==='project_page_read')return this.projectPages.read(input);
+    if(operation==='project_page_revisions')return this.projectPages.revisions(input);
+    if(operation==='project_page_create'||operation==='project_page_update')
+      return this.transaction(()=>{
+        const reserved=this.reserve(context,operation,input);
+        if(reserved.existing)return reserved.existing;
+        const page=operation==='project_page_create'
+          ?this.projectPages.create(input):this.projectPages.update(input);
+        return this.finish(reserved.commandId,page);
+      });
     if(operation==='repository_document_open')return this.openRepositoryDocument(context,input);
     if(operation==='repository_document_save')return this.saveRepositoryDocument(context,input);
     if(operation==='repository_document_apply')return this.transaction(()=>{

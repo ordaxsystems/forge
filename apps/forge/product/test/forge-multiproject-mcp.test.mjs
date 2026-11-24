@@ -9,6 +9,8 @@ import {ForgeProjectFiles} from '../src/forge-project-files.mjs';
 import {createOrchestratorMcp} from '../src/orchestrator-mcp.mjs';
 import {createForgeLoopbackMcp,FORGE_APP_MCP_SCOPE,FORGE_APP_MCP_OPERATIONS} from '../src/forge-loopback-mcp.mjs';
 import {ORCHESTRATOR_TOOLS} from '../src/forge-contract.mjs';
+import {FORGE_NODE_REMOTE_MCP_OPERATIONS,
+  FORGE_NODE_EDITION_OWNER_REMOTE_MCP_OPERATIONS} from '../src/forge-remote-mcp-owner.mjs';
 
 function fixture(t) {
   const root=fs.mkdtempSync(path.join(os.tmpdir(),'forge-multi-mcp-'));
@@ -243,7 +245,17 @@ test('one app MCP token discovers projects and writes only verified owner folder
   assert.equal(tools.includes('forge_project_create'),false);
   assert.equal(tools.includes('forge_project_quick_create'),false);
   assert.equal(tools.includes('forge_project_auto_title'),false);
-  assert.ok(FORGE_APP_MCP_OPERATIONS.length<=64);
+  // The all-capabilities desktop catalog is NOT what the dedicated Node
+  // Owner advertises. Its immutable union predates the old 64-tool budget.
+  // Enforce that the live edition-Owner projection fits the client budget,
+  // with no duplicate tools or capability outside its grant-derived catalog.
+  assert.ok(FORGE_NODE_EDITION_OWNER_REMOTE_MCP_OPERATIONS.length<=64,
+    'the dedicated Owner catalog must remain bounded; do not raise the budget');
+  assert.equal(new Set(FORGE_NODE_EDITION_OWNER_REMOTE_MCP_OPERATIONS).size,
+    FORGE_NODE_EDITION_OWNER_REMOTE_MCP_OPERATIONS.length);
+  assert.ok(FORGE_NODE_REMOTE_MCP_OPERATIONS.every(operation=>
+    FORGE_NODE_EDITION_OWNER_REMOTE_MCP_OPERATIONS.includes(operation)));
+  assert.equal(new Set(tools).size,tools.length,'tools/list cannot duplicate names');
   assert.ok(tools.length<=FORGE_APP_MCP_OPERATIONS.length,
     'runtime capability filtering may hide unavailable owner ports');
   const operationByToolName=new Map(ORCHESTRATOR_TOOLS.map(tool=>[tool.name,tool.operation]));

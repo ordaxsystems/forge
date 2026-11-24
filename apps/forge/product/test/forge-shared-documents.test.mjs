@@ -31,9 +31,18 @@ function fixture(t){
     }}});
   let seq=0;
   const context={actorId:'local-owner',clientId:'gpt',workspaceSessionId:store.getWorkspaceSession().id};
-  const run=(operation,input)=>service.invoke(context,operation,{
-    ...(!ORCHESTRATOR_TOOLS.find(t=>t.operation===operation).readOnly
-      ?{requestId:'shared_doc_request_'+(++seq)}:{}),...input});
+  const run=(operation,input)=>{
+    const tool=ORCHESTRATOR_TOOLS.find(t=>t.operation===operation);
+    // Read-only document tools intentionally do not accept mutation claim
+    // fields; send the exact public MCP schema rather than a superset.
+    const args={...input};
+    if(['repository_document_snapshot','repository_document_events'].includes(operation)){
+      delete args.claimToken;
+      delete args.claimGeneration;
+    }
+    return service.invoke(context,operation,{
+      ...(!tool.readOnly?{requestId:'shared_doc_request_'+(++seq)}:{}),...args});
+  };
   t.after(()=>{store.close();fs.rmSync(dir,{recursive:true,force:true})});
   return {store,filePath,service,run,source,changeDisk:v=>{disk=v},get disk(){return disk},
     get writes(){return writeCalls}};
@@ -105,11 +114,15 @@ test('Draft and event history survive Forge restart with one SQLite SSOT',async 
   await f.run('repository_document_open',id);
   await f.run('repository_document_apply',{...id,expectedRevision:0,start:0,end:0,text:'A '});
   const secondStore=new Store(f.filePath);
-  const reopened=new ForgeSharedDocuments(secondStore);
-  t.after(()=>secondStore.close());
-  const snap=reopened.snapshot(id);
-  assert.equal(snap.revision,1);
-  assert.equal(snap.content,'A first photo');
-  assert.equal(reopened.events({...id,afterRevision:0}).events.length,1);
-  assert.equal(f.disk,'first photo');
+  try {
+    const reopened=new ForgeSharedDocuments(secondStore);
+    const snap=reopened.snapshot(id);
+    assert.equal(snap.revision,1);
+    assert.equal(snap.content,'A first photo');
+    assert.equal(reopened.events({...id,afterRevision:0}).events.length,1);
+    assert.equal(f.disk,'first photo');
+  } finally {
+    // Close the second SQLite handle before fixture cleanup on Windows.
+    secondStore.close();
+  }
 });
