@@ -18,6 +18,9 @@ test('same Forge dashboard has opt-in GPT navigation and no second presentation 
   assert.match(ui,/forgePages\.presentPage\(intent\.pageId\)/);
   assert.match(ui,/forgePages\.leave\(\)/);
   assert.match(ui,/forge:presentation:task/);
+  // work_list returns Work.id, not Work.taskId: the visible highlight must
+  // resolve the actual selected Task instead of silently remaining idle.
+  assert.match(ui,/fdWorks=works\.map\(work=>\(\{taskId:work\.id,/);
   assert.match(ui,/renderFDDashboard\(\)/);
   assert.match(css,/\.fd-mcp-presentation/);
   assert.doesNotMatch(ui,/innerHTML\s*=/);

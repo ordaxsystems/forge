@@ -39,6 +39,9 @@ test('Forge MCP presents an existing Page and Task in one project-scoped SQLite 
     title:'Page real',content:'# Markdown persistido'})).result;
   const foreign=(await f.invoke('project_page_create',{projectId:b.projectId,
     title:'Outro projeto'})).result;
+  const sourceWorkList=await f.invoke('work_list',{projectId:a.projectId});
+  assert.equal(sourceWorkList.works[0].id,task.taskId,
+    'Task identity in the list is id, not taskId');
   const first=await f.invoke('project_presentation_set',{projectId:a.projectId,
     view:'pages',pageId:page.pageId,requestId:'stable_presentation_1'});
   assert.equal(first.status,'succeeded');
