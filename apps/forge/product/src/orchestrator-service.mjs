@@ -792,6 +792,15 @@ export class OrchestratorService {
     if(operation==='project_pages_list')return this.projectPages.list(input);
     if(operation==='project_page_read')return this.projectPages.read(input);
     if(operation==='project_page_revisions')return this.projectPages.revisions(input);
+    if(operation==='project_page_task_links')return this.projectPages.taskLinks(input);
+    if(operation==='project_page_task_link_set')return this.transaction(()=>{
+      // Both inputs must refer to the selected project and a Work, not the
+      // coordinator Task or another project's Task. This never claims Work.
+      this.task(input.projectId,input.taskId,'work');
+      const reserved=this.reserve(context,operation,input);
+      if(reserved.existing)return reserved.existing;
+      return this.finish(reserved.commandId,this.projectPages.setTaskLink(input));
+    });
     if(operation==='project_page_create'||operation==='project_page_update')
       return this.transaction(()=>{
         const reserved=this.reserve(context,operation,input);

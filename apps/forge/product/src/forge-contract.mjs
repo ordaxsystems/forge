@@ -30,6 +30,8 @@ const definitions = [
   ['project_pages_list','List persisted knowledge Pages of the selected Forge project/Space; no repository access.',{projectId:id},['projectId'],true],
   ['project_page_read','Read one persisted Page by exact project and Page identity.',{projectId:id,pageId:id},['projectId','pageId'],true],
   ['project_page_revisions','Read the immutable Page revision summaries without rewriting content or tasks.',{projectId:id,pageId:id},['projectId','pageId'],true],
+  ['project_page_task_links','Read authorized Page-to-Work references from the same Forge project, without claiming a Task or implying execution evidence.',{projectId:id,pageId:id,taskId:id},['projectId'],true],
+  ['project_page_task_link_set','Link or unlink a Page and existing Work in the same Forge project; durable receipt, no claim, task execution, or repository effects.',{projectId:id,pageId:id,taskId:id,linked:{type:'boolean'}},['projectId','pageId','taskId','linked'],false],
   ['project_page_create','Create a Markdown Page in the existing Forge project/Space with a durable idempotent receipt.',{projectId:id,title:text(180),content:text(65536,0)},['projectId','title'],false],
   ['project_page_update','CAS-update Page Markdown or title in the existing Forge project/Space; rejects stale revision and records immutable hash evidence.',{projectId:id,pageId:id,expectedRevision:{type:'integer',minimum:1},title:text(180),content:text(65536,0)},['projectId','pageId','expectedRevision'],false],
   // Native Forge repository tools, advertised only when an Owner read port exists.

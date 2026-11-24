@@ -29,7 +29,8 @@ export function mountForgePagesUi({invoke,getProjectId,onRefresh}={}){
      typeof onRefresh!=='function')throw Error('forge_page_ui_ports_required');
   let active=false,scope=null,pages=null,selected=null,draft=null,
       message='',error='',truncated=false,busy=false,outcomeUncertain=false,
-      generation=0,pollBusy=false,pollTimer=null;
+      generation=0,pollBusy=false,pollTimer=null,
+      links=null,linksError='',linksTruncated=false;
   const alive=(projectId,token)=>active&&scope===projectId&&
     getProjectId()===projectId&&generation===token;
 
@@ -111,13 +112,26 @@ export function mountForgePagesUi({invoke,getProjectId,onRefresh}={}){
           expectedRevision:selected.revision,title:selected.title,
           content:selected.content,dirty:false};
         message='';redraw();
-      }),button('Reler revisão',()=>void openPage(selected.pageId)));
+      }),button('Reler revisão e vínculos',()=>void openPage(selected.pageId)));
       host.append(actions);
       if(message){
         const status=element('p','fd-page-notice',message);
         status.setAttribute('role','status');host.append(status);
       }
       host.append(element('pre','fd-page-markdown',selected.content));
+      const linked=element('section','fd-page-linked-tasks');
+      linked.append(element('h4','fd-page-title','Tasks relacionadas'));
+      if(linksError)note(linked,linksError);
+      else if(links===null)note(linked,'Consultando referências do projeto no Forge...');
+      else if(links.length===0)note(linked,'Nenhuma Task vinculada a esta Page. O GPT pode registrar a relação pelo Forge MCP.');
+      else for(const link of links){
+        const row=element('p','fd-page-task-reference');
+        row.append(element('strong','',link.taskTitle),
+          element('small','',link.taskId+' · referência, não prova de execução'));
+        linked.append(row);
+      }
+      if(linksTruncated)note(linked,'Primeiras 100 relações; paginação pendente.');
+      host.append(linked);
       return;
     }
     const actions=element('div','fd-page-actions');
@@ -159,6 +173,22 @@ export function mountForgePagesUi({invoke,getProjectId,onRefresh}={}){
     }
     if(alive(projectId,token))redraw();
   }
+  async function refreshPageLinks(projectId,pageId,token){
+    try{
+      const result=await invoke('project_page_task_links',{projectId,pageId});
+      if(!alive(projectId,token)||selected?.pageId!==pageId||draft)return;
+      if(result?.schema!=='forge.project-page-task-links/1'||
+         result.projectId!==projectId||result.pageId!==pageId||
+         !Array.isArray(result.links)||result.links.some(x=>
+           x.pageId!==pageId||typeof x.taskId!=='string'))
+        throw Error('forge_page_task_links_unverified');
+      links=result.links;linksTruncated=result.hasMore===true;linksError='';
+    }catch{
+      if(!alive(projectId,token)||selected?.pageId!==pageId||draft)return;
+      linksError='Referências de Tasks indisponíveis ou não verificadas.';
+    }
+    redraw();
+  }
   async function openPage(pageId){
     const projectId=scope,token=++generation;
     if(!active||!projectId||draft)return;
@@ -168,7 +198,8 @@ export function mountForgePagesUi({invoke,getProjectId,onRefresh}={}){
       if(next?.schema!==PAGE_SCHEMA||next.projectId!==projectId||
          next.pageId!==pageId||typeof next.content!=='string')
         throw Error('forge_page_unverified');
-      selected=next;message='';
+      selected=next;message='';links=null;linksError='';linksTruncated=false;
+      void refreshPageLinks(projectId,pageId,token);
     }catch{
       if(!alive(projectId,token))return;
       message='Não foi possível reler a Page com identidade confirmada.';
@@ -197,6 +228,8 @@ export function mountForgePagesUi({invoke,getProjectId,onRefresh}={}){
         throw Error('forge_page_readback_unconfirmed');
       if(!alive(projectId,token)||draft!==current)return;
       draft=null;selected=proof;error='';outcomeUncertain=false;
+      links=null;linksError='';linksTruncated=false;
+      void refreshPageLinks(projectId,proof.pageId,token);
       message='Page salva e relida · revisão '+proof.revision+'.';
     }catch{
       if(!alive(projectId,token)||draft!==current)return;
@@ -249,6 +282,7 @@ export function mountForgePagesUi({invoke,getProjectId,onRefresh}={}){
     active=true;
     if(scope!==projectId){
       scope=projectId;pages=null;selected=null;draft=null;
+      links=null;linksError='';linksTruncated=false;
       error='';message='';truncated=false;outcomeUncertain=false;
     }
     if(pollTimer===null)pollTimer=setInterval(()=>{void poll();},12000);
