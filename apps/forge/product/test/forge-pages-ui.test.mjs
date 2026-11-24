@@ -1,6 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import {forgePageInput,forgePageReadback,mountForgePagesUi} from '../desktop/forge-pages-ui.mjs';
+
+test('Page save and conflict notices precede long Markdown and editor fields',()=>{
+  const code=readFileSync(new URL('../desktop/forge-pages-ui.mjs',import.meta.url),'utf8');
+  assert.match(code,/host\.append\(title\);\s*if\(message\)\{[\s\S]{0,180}host\.append\(status\);[\s\S]{0,70}host\.append\(form\);/);
+  assert.match(code,/host\.append\(actions\);\s*if\(message\)\{[\s\S]{0,180}host\.append\(status\);[\s\S]{0,80}host\.append\(element\('pre','fd-page-markdown'/);
+});
 
 test('Forge Pages editor preserves Markdown bytes and validates strict input limits',()=>{
   const markdown='  # Introdução\n\n- **Primeiro**\n<iframe>não executar</iframe>\n';

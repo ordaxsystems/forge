@@ -84,11 +84,12 @@ export function mountForgePagesUi({invoke,getProjectId,onRefresh}={}){
         element('small','fd-page-provenance',
           'Markdown puro · até 64 KiB UTF-8 · salva no Forge, não no Git.'),
         actions);
-      host.append(title,form);
+      host.append(title);
       if(message){
         const status=element('p','fd-page-notice',message);
         status.setAttribute('role','status');host.append(status);
       }
+      host.append(form);
       if(outcomeUncertain){
         host.append(button('Conferir sem repetir a gravação',()=>{
           draft=null;message='';outcomeUncertain=false;
@@ -111,11 +112,12 @@ export function mountForgePagesUi({invoke,getProjectId,onRefresh}={}){
           content:selected.content,dirty:false};
         message='';redraw();
       }),button('Reler revisão',()=>void openPage(selected.pageId)));
-      host.append(actions,element('pre','fd-page-markdown',selected.content));
+      host.append(actions);
       if(message){
         const status=element('p','fd-page-notice',message);
         status.setAttribute('role','status');host.append(status);
       }
+      host.append(element('pre','fd-page-markdown',selected.content));
       return;
     }
     const actions=element('div','fd-page-actions');
