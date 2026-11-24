@@ -109,6 +109,26 @@ test('two GPT clients recover one Task and its Pages, without duplicate claims o
     'SELECT COUNT(*) AS count FROM lab_command_receipts').get().count,afterReadCount,
     'reading handoff cannot enqueue or replay commands');
   assert.ok(afterReadCount>originalCount);
+  // A historical unknown external effect is quarantined: a new conversation
+  // may inspect the receipt but cannot acquire the Task or replay the effect.
+  const at=store.now();
+  store.db.prepare(`INSERT INTO lab_command_receipts
+    (id,workspace_session_id,actor_id,client_id,request_id,project_id,
+      operation,input_hash,status,created_at,updated_at)
+    VALUES(?,?,?,?,?,?,?,?,?,?,?)`).run('command_unverified_external',
+    sessionId,clientA.actorId,clientA.clientId,'unknown_external_effect',
+    project.projectId,'project_command_run','hash','uncertain',at,at);
+  const quarantined=await call(clientB,'project_handoff',
+    {projectId:project.projectId,taskId:work.taskId});
+  assert.ok(quarantined.continuation.blockedReasons.includes('unresolved_command_receipts'));
+  assert.equal(quarantined.continuation.requiresReceiptReconciliation,true);
+  const refusal=await call(clientB,'work_claim',{projectId:project.projectId,
+    taskId:work.taskId,action:'acquire',chatLabel:'Chat B'});
+  assert.equal(refusal.result.status,'blocked_unreconciled_effects');
+  assert.equal(refusal.result.acquired,false);
+  assert.equal(store.db.prepare(
+    "SELECT status FROM lab_command_receipts WHERE id='command_unverified_external'")
+    .get().status,'uncertain','unknown effect is never made successful by handoff');
   assert.equal(store.db.prepare('PRAGMA quick_check').get().quick_check,'ok');
 });
 
