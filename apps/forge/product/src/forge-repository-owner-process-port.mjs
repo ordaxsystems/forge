@@ -3,7 +3,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {randomUUID} from 'node:crypto';
-import {spawn} from 'node:child_process';
+import {spawn,execFile} from 'node:child_process';
+import {promisify} from 'node:util';
 import {ForgeRepositoryOwnerReadPort} from './forge-repository-owner-read-port.mjs';
 import {forgeExternalProcessEnvironment} from './forge-external-process-environment.mjs';
 
@@ -25,6 +26,24 @@ export function ownerCheckStopReason(error){
   return 'owner_or_repository_revoked';
 }
 const PROCESS=/^process_[a-f0-9-]{36}$/;
+const execFileAsync=promisify(execFile);
+// One direct child, exact IPv4 loopback, no other listener on that port.
+// Child logs and model-supplied addresses cannot establish socket ownership.
+export function forgePreviewListenerMatches(rows,port,pid){
+  return Number.isSafeInteger(port)&&port>=1024&&port<=65535&&
+    Number.isSafeInteger(pid)&&pid>0&&Array.isArray(rows)&&rows.length===1&&
+    rows[0]?.LocalAddress==='127.0.0.1'&&rows[0].LocalPort===port&&
+    rows[0].OwningProcess===pid;
+}
+async function inspectWindowsPreviewListener(port){
+  if(process.platform!=='win32')throw Error('forge_preview_listener_platform_unavailable');
+  if(!Number.isSafeInteger(port)||port<1024||port>65535)throw Error('forge_preview_port_invalid');
+  const exe=path.join(process.env.SystemRoot||process.env.SYSTEMROOT||'C:/Windows','System32','WindowsPowerShell','v1.0','powershell.exe');
+  const script="@(Get-NetTCPConnection -State Listen -LocalPort "+port+" -ErrorAction Stop | Select-Object LocalAddress,LocalPort,OwningProcess) | ConvertTo-Json -Compress";
+  const {stdout}=await execFileAsync(exe,['-NoProfile','-NonInteractive','-Command',script],{
+    windowsHide:true,timeout:12000,maxBuffer:32768,env:forgeExternalProcessEnvironment()});
+  const rows=JSON.parse(stdout.trim());return Array.isArray(rows)?rows:[rows];
+}
 const iso=()=>new Date().toISOString();
 const same=(a,b)=>process.platform==='win32'
   ?path.resolve(a).toLowerCase()===path.resolve(b).toLowerCase()
@@ -209,6 +228,7 @@ export class ForgeRepositoryOwnerProcessPort extends ForgeRepositoryOwnerReadPor
       throw Error('forge_repository_process_spawn_failed');
     }
     const live={id,child,projectId:input.projectId,repository:input.repository,
+      root:first.root,head:first.head,
       stdout:'',stderr:'',outTruncated:false,
       errTruncated:false,dirty:false,finished:false,stopReason:null,
       timer:null,monitor:null,checking:false};
@@ -265,12 +285,31 @@ export class ForgeRepositoryOwnerProcessPort extends ForgeRepositoryOwnerReadPor
     return stopped;
   }
   async status(input){
-    await this.authorize(input,'process');
-    const row=this.row(input);
-    this.flush(this.live.get(row.id));
-    const result=this.view(this.row(input));
-    await this.authorize(input,'process');
-    return result;
+    const grant=await this.authorize(input,'process');
+    const row=this.row(input),live=this.live.get(row.id);
+    this.flush(live);
+    if(input.previewPort===undefined){
+      const result=this.view(this.row(input));
+      await this.authorize(input,'process');return result;
+    }
+    const port=input.previewPort;
+    const validLive=()=>row.state==='running'&&live&&this.live.get(row.id)===live&&!live.finished&&!live.stopReason&&
+      live.child.exitCode===null&&live.child.signalCode===null&&
+      Number.isSafeInteger(live.child.pid)&&live.child.pid===row.pid;
+    let verified=false,reason='forge_preview_process_not_live';
+    if(validLive()&&same(grant.root,live.root)&&grant.head===live.head){
+      reason='forge_preview_listener_not_owned';
+      try{verified=forgePreviewListenerMatches(await inspectWindowsPreviewListener(port),port,row.pid);}
+      catch{reason='forge_preview_listener_unavailable';}
+    }
+    const fresh=await this.authorize(input,'process');
+    if(!validLive()||!same(fresh.root,live.root)||fresh.head!==live.head){verified=false;reason='forge_preview_process_scope_changed';}
+    // Observation only. The consumer must revalidate before displaying and
+    // while visible; no socket grant or browser navigation is issued here.
+    return {...this.view(this.row(input)),previewListener:{schema:'forge.preview-listener/1',
+      verified,port,reason:verified?null:reason,observedAt:iso(),
+      ...(verified?{origin:'http://127.0.0.1:'+port,gitHeadSha:fresh.head}:{}),
+      browserNavigationAuthorized:false,source:'native_owner_socket_observation'}};
   }
   async logs(input){
     await this.authorize(input,'process');

@@ -363,3 +363,43 @@ test('all Owner root checks get bounded Git timeout without weakening grants or 
   assert.equal(ownerCheckStopReason(Error('forge_local_repository_owner_oauth_required')),
     'owner_oauth_session_unavailable');
 });
+
+test('Windows Owner status verifies real child loopback listener and rejects unrelated ports', {skip:process.platform!=='win32',timeout:60000},async t=>{
+  const f=await fixture(t),projectId=f.scope.projectId;
+  f.trust.trustApp({expectedScopeHash:f.trust.appScopeHash()});
+  f.trust.bindRemoteOwnerIdentity({subjectId:SUBJECT,issuer:ISSUER});
+  f.roots.bindSelected({projectId,repository:REPO,selectedRoot:f.root});
+  f.roots.approveProcess({projectId,repository:REPO});
+  const port=new ForgeRepositoryOwnerProcessPort({store:f.store,
+    repositoryCatalog:f.catalog,resolveOwnerBinding:x=>f.roots.resolve(x)});
+  f.kernel.service.repositoryProcessPort=port;
+  const claim={projectId,taskId:f.taskId,repository:REPO,
+    claimToken:f.claim.claimToken,claimGeneration:f.claim.claim.generation};
+  const head=git(f.root,'rev-parse','HEAD');
+  const first=await f.kernel.service.invoke(f.kernel.context,'repository_process_start',{
+    ...claim,requestId:'preview_listener_physical_start',expectedHeadSha:head,
+    argv:[process.execPath,'-e','const s=require("node:http").createServer((q,r)=>r.end("ok"));s.listen(0,"127.0.0.1",()=>console.log(s.address().port));setTimeout(()=>s.close(),40000)'],
+    timeoutMs:45000});
+  const processId=first.result.processId;
+  try{
+    let selected;
+    for(let n=0;n<50;n++){
+      const logs=await port.logs({...claim,processId});
+      selected=Number(logs.stdout.trim());
+      if(selected>=1024&&selected<=65535)break;
+      await new Promise(resolve=>setTimeout(resolve,100));
+    }
+    assert.ok(selected>=1024&&selected<=65535);
+    const proof=await f.kernel.service.invoke(f.kernel.context,'repository_process_status',{
+      ...claim,processId,previewPort:selected});
+    assert.equal(proof.previewListener.verified,true,JSON.stringify(proof.previewListener));
+    assert.equal(proof.previewListener.origin,'http://127.0.0.1:'+selected);
+    assert.equal(proof.previewListener.gitHeadSha,head);
+    assert.equal(proof.previewListener.browserNavigationAuthorized,false);
+    const other=await port.status({...claim,processId,previewPort:selected===65535?65534:selected+1});
+    assert.equal(other.previewListener.verified,false);
+    assert.equal(Object.hasOwn(other.previewListener,'origin'),false);
+  }finally{
+    await port.stop({...claim,processId});
+  }
+});
