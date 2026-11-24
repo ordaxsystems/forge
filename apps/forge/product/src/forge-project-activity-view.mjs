@@ -105,7 +105,13 @@ export function forgeProjectActivityView(store,projectId,{maxEvents=40,beforeUpd
   if(beforeUpdateSeq!==undefined&&(!Number.isSafeInteger(beforeUpdateSeq)||beforeUpdateSeq<1))
     throw Error('forge_activity_cursor_invalid');
   const progressRows=db.prepare(`SELECT e.seq,e.kind AS eventKind,e.task_id AS taskId,t.title,
-      e.created_at AS createdAt,e.payload AS payload
+      e.created_at AS createdAt,e.payload AS payload,
+      CASE WHEN e.kind='forge.user_note.recorded' THEN
+        (SELECT reply.seq FROM events reply
+          WHERE reply.task_id=e.task_id AND reply.kind='forge.work_progress.recorded'
+            AND reply.seq>e.seq AND json_extract(reply.payload,'$.replyToSeq')=e.seq
+            AND json_extract(reply.payload,'$.kind')='result'
+          ORDER BY reply.seq LIMIT 1) ELSE NULL END AS replySeq
     FROM events e JOIN lab_task_bindings b ON b.task_id=e.task_id
     JOIN tasks t ON t.id=e.task_id
     WHERE b.project_id=? AND t.workspace_session_id=?
@@ -125,6 +131,7 @@ export function forgeProjectActivityView(store,projectId,{maxEvents=40,beforeUpd
       return [{seq:row.seq,taskId:row.taskId,taskTitle:row.title,
         createdAt:row.createdAt,kind:'request',content:payload.content,
         source:'forge_local_user_note',isChatGptTranscript:false,
+        replyState:row.replySeq?'answered':'pending',replySeq:row.replySeq??null,
         providerReplyVerified:false,externalEffectVerified:false}];
     }
     if(typeof payload.summary!=='string'||payload.summary.length<1||
@@ -134,10 +141,37 @@ export function forgeProjectActivityView(store,projectId,{maxEvents=40,beforeUpd
     return [{seq:row.seq,taskId:row.taskId,taskTitle:row.title,
       createdAt:row.createdAt,kind:payload.kind,content:payload.summary,
       source:'forge_mcp_claimed_work_progress',isChatGptTranscript:false,
+      replyToSeq:Number.isSafeInteger(payload.replyToSeq)?payload.replyToSeq:null,
       providerReplyVerified:false,externalEffectVerified:false}];
   });
   const updateCursor=hasEarlier&&workUpdates.length
     ?workUpdates[workUpdates.length-1].seq:null;
+  // Only an explicit, Task-scoped final MCP result with replyToSeq closes
+  // a user request. A newer generic checkpoint must never impersonate an answer.
+  // No scheduler, extra table or catalog tool: derive one bounded inbox read.
+  const pendingNotes=db.prepare(`SELECT e.seq,e.task_id AS taskId,
+      t.title AS taskTitle,e.created_at AS createdAt,
+      COUNT(*) OVER() AS pendingCount
+    FROM events e JOIN lab_task_bindings b ON b.task_id=e.task_id
+      JOIN tasks t ON t.id=e.task_id
+    WHERE b.project_id=? AND t.workspace_session_id=?
+      AND b.kind='work' AND e.kind='forge.user_note.recorded'
+      AND json_extract(e.payload,'$.projectId')=?
+      AND json_extract(e.payload,'$.source')='forge_local_user_note'
+      AND NOT EXISTS (
+        SELECT 1 FROM events reply
+          WHERE reply.task_id=e.task_id AND reply.seq>e.seq
+            AND reply.kind='forge.work_progress.recorded'
+            AND json_extract(reply.payload,'$.replyToSeq')=e.seq
+            AND json_extract(reply.payload,'$.kind')='result')
+    ORDER BY e.seq DESC LIMIT 12`).all(projectId,session,projectId);
+  const userNoteInbox={schema:'forge.user-note-inbox/1',projectId,
+    pendingCount:pendingNotes[0]?.pendingCount??0,
+    pending:pendingNotes.map(({pendingCount,...note})=>note),
+    hasMore:pendingNotes.length<(pendingNotes[0]?.pendingCount??0),
+    source:'canonical_forge_sqlite_events',
+    automaticNotificationEnabled:false,providerMessagesSent:0,
+    readOnly:true};
   const coordinationSessions=tasks.filter(x=>x.claim).map(x=>({
     taskId:x.taskId,chatLabel:x.claim.chatLabel,generation:x.claim.generation,
     claimState:x.claim.state,coordinationIdentity:x.claim.coordinationIdentity,
@@ -171,6 +205,7 @@ export function forgeProjectActivityView(store,projectId,{maxEvents=40,beforeUpd
     counts,
     tasks,
     coordinationSessions,
+    userNoteInbox,
     recentActivity:events,
     workUpdates:{schema:'forge.work-updates/1',projectId,entries:workUpdates,
       hasEarlier,nextBeforeSeq:updateCursor,source:'canonical_forge_sqlite_events',

@@ -22,6 +22,7 @@ export function mountForgeWorkbenchPanels({api,getProjectId}={}){
 
   let project=null,previous=[],cursor=null,selectedTask=null;
   let recent=[],loading=false,previewBusy=false,selectedPane='editor';
+  let pendingCount=0;
   let noteBusy=false,noteUncertain=false;
   const time=value=>{
     const date=new Date(value||0);
@@ -64,7 +65,7 @@ export function mountForgeWorkbenchPanels({api,getProjectId}={}){
     if(code)host.append(code);
   }
   function reset(){
-    project=null;previous=[];recent=[];cursor=null;selectedTask=null;
+    project=null;previous=[];recent=[];cursor=null;selectedTask=null;pendingCount=0;
     list.replaceChildren();status.textContent='Aguardando registros da Task';
     older.hidden=true;preview.removeAttribute('srcdoc');preview.hidden=true;
     previewStatus.textContent='Nenhuma prévia foi verificada.';
@@ -94,10 +95,15 @@ export function mountForgeWorkbenchPanels({api,getProjectId}={}){
       const userNote=entry.source==='forge_local_user_note';
       actor.textContent=userNote?'Você · Forge App':'Relato da Task · Forge MCP';
       const label=document.createElement('small');label.textContent=userNote
-        ?'Solicitação local registrada · não enviada automaticamente ao GPT':
-        (entry.kind==='result'?'Resultado declarado':
-         entry.kind==='checkpoint'?'Checkpoint':entry.kind==='blocked'?'Bloqueio relatado':'Progresso')+
-        ' · não é prova de execução';
+        ?(entry.replyState==='answered'
+          ?'Resposta vinculada pelo Forge MCP · sem envio automático'
+          :'Aguardando resposta vinculada · sem envio automático')
+        :(entry.replyToSeq
+          ?'Resposta vinculada à solicitação #'+entry.replyToSeq
+          :(entry.kind==='result'?'Resultado declarado':
+            entry.kind==='checkpoint'?'Checkpoint':
+            entry.kind==='blocked'?'Bloqueio relatado':'Progresso'))+
+          ' · não é prova de execução';
       const stamp=document.createElement('time');stamp.textContent=time(entry.createdAt);
       head.append(actor,label,stamp);
       const body=document.createElement('div');body.className='fd-workbench-markdown';
@@ -110,7 +116,9 @@ export function mountForgeWorkbenchPanels({api,getProjectId}={}){
       list.append(empty);
     }
     status.textContent=(list.querySelectorAll('.fd-workbench-message').length)+
-      ' registro(s) persistidos · histórico da Task';
+      ' registro(s) persistidos · '+(pendingCount
+        ?pendingCount+' solicitação(ões) aguardando resposta vinculada no projeto'
+        :'nenhuma solicitação pendente no projeto');
     older.hidden=cursor===null;
     if(historyPage)list.scrollTop=previousTop+Math.max(0,list.scrollHeight-previousHeight);
     else if(nearEnd)list.scrollTop=list.scrollHeight;
@@ -121,14 +129,22 @@ export function mountForgeWorkbenchPanels({api,getProjectId}={}){
       feed.workUpdates.projectId!==projectId||!Array.isArray(feed.workUpdates.entries)){
       status.textContent='Relatos não verificados';return;
     }
+    const inbox=feed.userNoteInbox;
+    if(inbox?.schema!=='forge.user-note-inbox/1'||inbox.projectId!==projectId||
+      !Number.isSafeInteger(inbox.pendingCount)||inbox.pendingCount<0){
+      status.textContent='Estado das solicitações não verificado';return;
+    }
     if(project!==projectId){reset();project=projectId;}
+    pendingCount=inbox.pendingCount;
     selectedTask=taskId;
     noteSend.disabled=noteBusy||noteUncertain||!selectedTask||
       typeof api.forgeUserNoteCreate!=='function';
     if(!noteBusy&&!noteUncertain){
       noteStatus.textContent=!selectedTask?'Selecione uma Task para registrar uma solicitação.':
         typeof api.forgeUserNoteCreate!=='function'?'Entrada indisponível neste Host.':
-        'Será registrada no Forge. O GPT poderá ler pelo MCP, sem envio automático.';
+        (pendingCount?pendingCount+' solicitação(ões) ainda aguardam resposta vinculada. ':
+          'Nenhuma solicitação pendente. ')+
+        'O GPT lê pelo Forge MCP; não há envio automático.';
     }
     recent=feed.workUpdates.entries;
     if(!previous.length)cursor=feed.workUpdates.hasEarlier?

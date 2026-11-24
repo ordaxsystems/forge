@@ -156,13 +156,34 @@ export class ForgeWorkClaims {
   progress(context,input){
     const row=this.authorized(this.row(input.projectId,input.taskId,context.workspaceSessionId),input);
     if(Date.parse(row.lease_until)<=Date.now())throw Error('forge_work_claim_renew_required');
+    // A final answer must identify the exact local user note, not infer
+    // acknowledgement from a newer generic GPT progress message.
+    const replyToSeq=input.replyToSeq??null;
+    if(replyToSeq!==null){
+      if(input.kind!=='result')throw Error('forge_user_note_reply_requires_result');
+      const note=this.db.prepare(`SELECT payload FROM events WHERE seq=?
+        AND task_id=? AND kind='forge.user_note.recorded'`).get(replyToSeq,input.taskId);
+      let payload=null;
+      try{payload=note?JSON.parse(note.payload):null;}catch{}
+      if(payload?.projectId!==input.projectId||payload?.taskId!==input.taskId||
+         payload?.source!=='forge_local_user_note'||
+         payload?.authorSource!=='local_app_user'||payload?.kind!=='request')
+        throw Error('forge_user_note_reply_scope_invalid');
+      if(this.db.prepare(`SELECT 1 FROM events WHERE task_id=?
+        AND kind='forge.work_progress.recorded'
+        AND json_extract(payload,'$.replyToSeq')=?
+        AND json_extract(payload,'$.kind')='result' LIMIT 1`)
+        .get(input.taskId,replyToSeq))
+        throw Error('forge_user_note_reply_already_recorded');
+    }
     const summary=input.summary.trim(),now=this.store.now();
     this.db.prepare('UPDATE lab_work_claims SET last_progress=?,heartbeat_at=?,updated_at=? WHERE task_id=?')
       .run(summary,now,now,input.taskId);
     this.store.event(input.taskId,'forge.work_progress.recorded',
       {projectId:input.projectId,generation:row.generation,kind:input.kind,
-        summary,externalEffectVerified:false});
+        summary,...(replyToSeq===null?{}:{replyToSeq}),externalEffectVerified:false});
     return {status:'recorded',kind:input.kind,
+      ...(replyToSeq===null?{}:{replyToSeq}),
       claim:this.snapshot(input.projectId,input.taskId,context.workspaceSessionId),
       externalEffectVerified:false,providerMessagesSent:0};
   }
