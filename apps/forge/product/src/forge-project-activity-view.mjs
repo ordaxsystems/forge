@@ -16,7 +16,7 @@ const latest=(pairs)=>{
 
 // Read-only projection over existing canonical SQLite activity sources.
 // No second activity store, timer, notification scheduler or GPT wake path.
-export function forgeProjectActivityView(store,projectId,{maxEvents=40}={}) {
+export function forgeProjectActivityView(store,projectId,{maxEvents=40,beforeUpdateSeq,maxUpdates=30}={}) {
   if(typeof projectId!=='string'||!PROJECT.test(projectId))
     throw Error('forge_project_activity_scope_invalid');
   const db=store.db,session=store.getWorkspaceSession().id;
@@ -97,6 +97,37 @@ export function forgeProjectActivityView(store,projectId,{maxEvents=40}={}) {
         return event;
       return {...event,operation:'work_claim',outcome:payload.outcome};
     });
+  // This is NOT a new conversation store. Work progress text already lives in
+  // the immutable events table, written only by the owner of the Task claim.
+  // Expose a strict, project-scoped, bounded projection without claim tokens
+  // or raw gateway payloads. A tool-submitted claim is NOT a verified GPT Run.
+  const pageSize=Math.min(50,Math.max(1,Number(maxUpdates)||30));
+  if(beforeUpdateSeq!==undefined&&(!Number.isSafeInteger(beforeUpdateSeq)||beforeUpdateSeq<1))
+    throw Error('forge_activity_cursor_invalid');
+  const progressRows=db.prepare(`SELECT e.seq,e.task_id AS taskId,t.title,
+      e.created_at AS createdAt,e.payload AS payload
+    FROM events e JOIN lab_task_bindings b ON b.task_id=e.task_id
+    JOIN tasks t ON t.id=e.task_id
+    WHERE b.project_id=? AND t.workspace_session_id=?
+      AND b.kind='work' AND e.kind='forge.work_progress.recorded'
+      AND (? IS NULL OR e.seq<?)
+    ORDER BY e.seq DESC LIMIT ?`)
+    .all(projectId,session,beforeUpdateSeq??null,beforeUpdateSeq??null,pageSize+1);
+  const hasEarlier=progressRows.length>pageSize;
+  const workUpdates=progressRows.slice(0,pageSize).flatMap(row=>{
+    let payload;try{payload=JSON.parse(row.payload)}catch{return []}
+    if(payload?.projectId!==projectId||
+      typeof payload.summary!=='string'||payload.summary.length<1||
+      payload.summary.length>2000||
+      !['progress','checkpoint','blocked','result'].includes(payload.kind)||
+      !Number.isSafeInteger(payload.generation)||payload.generation<1)return [];
+    return [{seq:row.seq,taskId:row.taskId,taskTitle:row.title,
+      createdAt:row.createdAt,kind:payload.kind,content:payload.summary,
+      source:'forge_mcp_claimed_work_progress',isChatGptTranscript:false,
+      providerReplyVerified:false,externalEffectVerified:false}];
+  });
+  const updateCursor=hasEarlier&&workUpdates.length
+    ?workUpdates[workUpdates.length-1].seq:null;
   const coordinationSessions=tasks.filter(x=>x.claim).map(x=>({
     taskId:x.taskId,chatLabel:x.claim.chatLabel,generation:x.claim.generation,
     claimState:x.claim.state,coordinationIdentity:x.claim.coordinationIdentity,
@@ -131,6 +162,9 @@ export function forgeProjectActivityView(store,projectId,{maxEvents=40}={}) {
     tasks,
     coordinationSessions,
     recentActivity:events,
+    workUpdates:{schema:'forge.work-updates/1',projectId,entries:workUpdates,
+      hasEarlier,nextBeforeSeq:updateCursor,source:'canonical_forge_sqlite_events',
+      isChatGptTranscript:false,readOnly:true},
     presentation,
     limits:{tasksTruncated:rows.length>=256,eventsTruncated:Number(totalEvents)>events.length},
     notificationPreparation:{

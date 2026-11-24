@@ -1,0 +1,183 @@
+import {buildStaticPreviewSource} from '../src/static-html-preview.mjs';
+
+// One passive presentation over the same Forge events and verified project
+// assets. It cannot send GPT messages, claim Tasks or write product files.
+export function mountForgeWorkbenchPanels({api,getProjectId}={}){
+  const el=id=>document.getElementById(id);
+  const list=el('forgeLiveNarrationList'),status=el('forgeLiveNarrationStatus');
+  const older=el('forgeLiveNarrationOlder'),preview=el('forgeLivePreviewFrame');
+  const previewStatus=el('forgeLivePreviewStatus'),previewCheck=el('forgeLivePreviewCheck');
+  const tabs=[
+    ['editor',el('fdInspectorEditorTab'),el('forgeLiveEditorPane')],
+    ['preview',el('fdInspectorPreviewTab'),el('forgeLivePreviewPane')],
+    ['evidence',el('fdInspectorEvidenceTab'),el('forgeLiveEvidencePane')]
+  ];
+  if(!list||!status||!older||!preview||!previewStatus||!previewCheck||
+    tabs.some(([,button,panel])=>!button||!panel)||
+    typeof api?.orchestratorInvoke!=='function'||typeof getProjectId!=='function')
+    return {update:()=>{},reset:()=>{}};
+
+  let project=null,previous=[],cursor=null,selectedTask=null;
+  let recent=[],loading=false,previewBusy=false,selectedPane='editor';
+  const time=value=>{
+    const date=new Date(value||0);
+    return Number.isFinite(date.getTime())
+      ?date.toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'}):'';
+  };
+  function inline(host,text){
+    for(const part of String(text).split(/(\*\*[^*]+\*\*|`[^`]+`)/g)){
+      if(!part)continue;
+      if(part.startsWith('**')&&part.endsWith('**')){
+        const strong=document.createElement('strong');
+        strong.textContent=part.slice(2,-2);host.append(strong);
+      }else if(part.startsWith('`')&&part.endsWith('`')){
+        const code=document.createElement('code');
+        code.textContent=part.slice(1,-1);host.append(code);
+      }else host.append(document.createTextNode(part));
+    }
+  }
+  function markdown(host,content){
+    let ul=null,code=null;
+    for(const line of String(content).split(/\r?\n/)){
+      if(line.trim().startsWith('```')){
+        if(code){host.append(code);code=null}else code=document.createElement('pre');
+        ul=null;continue;
+      }
+      if(code){code.textContent+=line+'\n';continue;}
+      if(!line.trim()){ul=null;continue;}
+      const heading=/^#{1,3}\s+(.+)$/.exec(line);
+      const bullet=/^[-*]\s+(.+)$/.exec(line);
+      if(heading){ul=null;const h=document.createElement('h4');inline(h,heading[1]);host.append(h);}
+      else if(bullet){
+        if(!ul){ul=document.createElement('ul');host.append(ul);}
+        const li=document.createElement('li');inline(li,bullet[1]);ul.append(li);
+      }else{
+        ul=null;
+        const p=document.createElement(line.trim().startsWith('|')?'pre':'p');
+        inline(p,line);host.append(p);
+      }
+    }
+    if(code)host.append(code);
+  }
+  function reset(){
+    project=null;previous=[];recent=[];cursor=null;selectedTask=null;
+    list.replaceChildren();status.textContent='Aguardando registros da Task';
+    older.hidden=true;preview.removeAttribute('srcdoc');preview.hidden=true;
+    previewStatus.textContent='Nenhuma prévia foi verificada.';
+  }
+  function show(){
+    list.replaceChildren();
+    const ordered=[...new Map([...previous,...recent].map(x=>[x.seq,x])).values()]
+      .filter(x=>!selectedTask||x.taskId===selectedTask)
+      .sort((a,b)=>a.seq-b.seq);
+    for(const entry of ordered){
+      if(!Number.isSafeInteger(entry.seq)||entry.seq<1||
+        typeof entry.content!=='string'||entry.content.length>2000||
+        entry.source!=='forge_mcp_claimed_work_progress'||
+        entry.providerReplyVerified!==false||
+        entry.externalEffectVerified!==false)continue;
+      const li=document.createElement('li');li.className='fd-workbench-message';
+      const head=document.createElement('div');head.className='fd-workbench-message-head';
+      const actor=document.createElement('strong');actor.textContent='Relato da Task · Forge MCP';
+      const label=document.createElement('small');label.textContent=
+        (entry.kind==='result'?'Resultado declarado':
+         entry.kind==='checkpoint'?'Checkpoint':entry.kind==='blocked'?'Bloqueio relatado':'Progresso')+
+        ' · não é prova de execução';
+      const stamp=document.createElement('time');stamp.textContent=time(entry.createdAt);
+      head.append(actor,label,stamp);
+      const body=document.createElement('div');body.className='fd-workbench-markdown';
+      markdown(body,entry.content);
+      li.append(head,body);list.append(li);
+    }
+    if(!list.children.length){
+      const empty=document.createElement('li');empty.className='fd-workbench-empty';
+      empty.textContent='Nenhum relato enviado pelo GPT a esta Task. O GPT pode publicar suas explicações pelo forge_work_progress.';
+      list.append(empty);
+    }
+    status.textContent=(list.querySelectorAll('.fd-workbench-message').length)+
+      ' relato(s) persistidos · consulta somente leitura';
+    older.hidden=cursor===null;
+  }
+  function update(feed,{projectId,taskId=null}={}){
+    if(!projectId||feed?.schema!=='ordax.forge.project-activity/1'||
+      feed.project?.id!==projectId||feed.workUpdates?.schema!=='forge.work-updates/1'||
+      feed.workUpdates.projectId!==projectId||!Array.isArray(feed.workUpdates.entries)){
+      status.textContent='Relatos não verificados';return;
+    }
+    if(project!==projectId){reset();project=projectId;}
+    selectedTask=taskId;
+    recent=feed.workUpdates.entries;
+    if(!previous.length)cursor=feed.workUpdates.hasEarlier?
+      feed.workUpdates.nextBeforeSeq:null;
+    show();
+  }
+  older.addEventListener('click',async()=>{
+    if(loading||cursor===null||!project)return;
+    loading=true;older.disabled=true;
+    const scope=project,at=cursor;
+    try{
+      const feed=await api.orchestratorInvoke('project_activity',{
+        projectId:scope,beforeUpdateSeq:at,maxUpdates:30
+      });
+      if(getProjectId()!==scope||project!==scope)return;
+      const page=feed?.workUpdates;
+      if(feed?.project?.id!==scope||page?.schema!=='forge.work-updates/1'||
+        page.projectId!==scope||!Array.isArray(page.entries)||
+        page.entries.some(x=>!Number.isSafeInteger(x.seq)||x.seq>=at))
+        throw Error('forge_work_updates_page_invalid');
+      previous.push(...page.entries);
+      cursor=page.hasEarlier?page.nextBeforeSeq:null;
+      show();
+    }catch{status.textContent='Não foi possível consultar relatos anteriores';}
+    finally{loading=false;older.disabled=false;}
+  });
+  function selectPane(pane){
+    selectedPane=pane;
+    for(const [id,button,panel] of tabs){
+      const active=id===pane;
+      button.classList.toggle('active',active);
+      button.setAttribute('aria-selected',String(active));
+      panel.hidden=!active;
+    }
+  }
+  for(const [id,button] of tabs){
+    button.addEventListener('click',()=>{
+      selectPane(id);
+      if(id==='preview')void verifyPreview();
+    });
+  }
+  async function verifyPreview(){
+    if(previewBusy||selectedPane!=='preview'||!project)return;
+    previewBusy=true;previewCheck.disabled=true;
+    preview.hidden=true;preview.removeAttribute('srcdoc');
+    previewStatus.textContent='Conferindo ambiente e origem da prévia...';
+    const scope=project;
+    try{
+      if(typeof api.forgeWorkspaceStatus!=='function')
+        throw Error('forge_workspace_port_unavailable');
+      const space=await api.forgeWorkspaceStatus(scope);
+      if(project!==scope||getProjectId()!==scope)return;
+      if(space?.projectId!==scope||space.configured!==true||space.verified!==true)
+        throw Error('forge_preview_workspace_not_verified');
+      const file=await api.orchestratorInvoke('project_file_read',{
+        projectId:scope,path:'index.html'
+      });
+      if(project!==scope||getProjectId()!==scope)return;
+      if(file?.projectId!==scope||file.path!=='index.html'||
+        file.verified!=='local_readback'||!/^[a-f0-9]{64}$/.test(file.sha256)||
+        !Number.isSafeInteger(file.bytes)||file.bytes<40||file.bytes>65536)
+        throw Error('forge_preview_source_not_verified');
+      const source=buildStaticPreviewSource(file.content);
+      if(preview.getAttribute('sandbox')!=='')
+        throw Error('forge_preview_sandbox_required');
+      preview.srcdoc=source;preview.hidden=false;
+      previewStatus.textContent='index.html verificado · SHA-256 '+file.sha256.slice(0,12)+
+        ' · prévia isolada (não é host do produto)';
+    }catch{
+      previewStatus.textContent='Prévia indisponível: o Forge ainda não verificou um index.html autorizado. O host do Achegue-se não será aberto por suposição.';
+    }finally{previewBusy=false;previewCheck.disabled=false;}
+  }
+  previewCheck.addEventListener('click',()=>void verifyPreview());
+  selectPane('editor');
+  return {update,reset};
+}
