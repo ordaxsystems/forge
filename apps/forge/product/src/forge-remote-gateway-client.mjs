@@ -1,5 +1,6 @@
 import {createHash,randomUUID} from 'node:crypto';
 
+export const FORGE_REMOTE_MCP_MAX_TOOLS=64;
 export const FORGE_REMOTE_GATEWAY_ORIGIN='https://forge-mcp.ordax.com.br';
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const TOOL=/^forge_[a-z0-9_]{2,112}$/;
@@ -17,7 +18,7 @@ export function forgeRemoteCatalogDigest(catalog){
   return createHash('sha256').update(JSON.stringify(canonical(catalog))).digest('hex');
 }
 function validCatalog(catalog){
-  return Array.isArray(catalog)&&catalog.length>=1&&catalog.length<=64&&
+  return Array.isArray(catalog)&&catalog.length>=1&&catalog.length<=FORGE_REMOTE_MCP_MAX_TOOLS&&
     catalog.every(tool=>tool&&typeof tool==='object'&&!Array.isArray(tool)&&
       TOOL.test(String(tool.name||''))&&typeof tool.description==='string'&&tool.description.length>=1&&
       tool.description.length<=4000&&tool.inputSchema?.type==='object'&&

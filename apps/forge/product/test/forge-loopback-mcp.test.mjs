@@ -1,3 +1,5 @@
+import {FORGE_REMOTE_MCP_MAX_TOOLS} from '../src/forge-remote-gateway-client.mjs';
+import {FORGE_NODE_EDITION_OWNER_REMOTE_MCP_OPERATIONS} from '../src/forge-remote-mcp-owner.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
@@ -121,8 +123,10 @@ test('application MCP can create durable synthetic projects without exposing rec
     'forge_work_send','forge_forjador_send','forge_autonomous_dialogue_start',
     'forge_autonomous_dialogue_continue','forge_project_observation_set'])
     assert.ok(!tools.includes(name),'App-internal or recursive operation leaked into ChatGPT MCP: '+name);
-  assert.ok(FORGE_APP_MCP_OPERATIONS.length<=64,'shared remote catalog must remain within the gateway contract');
-  assert.ok(tools.length<=64,'runtime capability filtering may only reduce the canonical catalog');
+  assert.ok(FORGE_NODE_EDITION_OWNER_REMOTE_MCP_OPERATIONS.length<=FORGE_REMOTE_MCP_MAX_TOOLS,'actual dedicated remote catalog must fit the gateway');
+  assert.equal(new Set(tools).size,tools.length,'loopback tools must be unique');
+  assert.ok(tools.length<=FORGE_APP_MCP_OPERATIONS.length,'loopback cannot exceed the canonical local catalog');
+  assert.ok(tools.every(name=>FORGE_APP_MCP_OPERATIONS.includes(name==='forge_discover'?name:name.slice(6))));
   const created=await rpc(ready.endpoint,ready.token,init.session,call(31,'mission_create',{
     name:'Synthetic autonomy lab',mission:'Exercise durable Task and Run continuity.',
     requestId:'app_mission_create_1'

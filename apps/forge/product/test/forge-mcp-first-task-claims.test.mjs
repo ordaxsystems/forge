@@ -1,3 +1,7 @@
+import {FORGE_REMOTE_MCP_MAX_TOOLS} from '../src/forge-remote-gateway-client.mjs';
+import {FORGE_NODE_EDITION_OWNER_REMOTE_MCP_OPERATIONS} from '../src/forge-remote-mcp-owner.mjs';
+import {forgeProjectHandoffView} from '../src/forge-project-handoff-view.mjs';
+import {forgeTaskClaimAdmission} from '../src/forge-work-claims.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -172,7 +176,8 @@ test('Real MCP tool path can execute a claimed Task while passive UI stays block
 
 test('MCP JSON-RPC surfaces claim tools without exposing deprecated autonomous controls',async t=>{
   const f=fixture(t),p=await setup(f);
-  assert.ok(FORGE_APP_MCP_OPERATIONS.length<=64);
+  assert.ok(FORGE_NODE_EDITION_OWNER_REMOTE_MCP_OPERATIONS.length<=FORGE_REMOTE_MCP_MAX_TOOLS);
+  assert.equal(new Set(FORGE_APP_MCP_OPERATIONS).size,FORGE_APP_MCP_OPERATIONS.length);
   assert.ok(FORGE_APP_MCP_OPERATIONS.includes('work_claim'));
   assert.ok(!FORGE_APP_MCP_OPERATIONS.includes('autonomous_dialogue_continue'));
   const mcp=createOrchestratorMcp({service:f.service,getContext:()=>f.context('gpt-tool')});
@@ -298,6 +303,14 @@ test('Proven Owner pre-spawn failures permit Task takeover without rewriting the
         'forge_process_spawn_failed',now);
   assert.equal(f.store.db.prepare('SELECT status FROM lab_command_receipts WHERE id=?')
     .get(commandId).status,'uncertain');
+  const admission=forgeTaskClaimAdmission(f.store.db,p.projectId,p.auth);
+  assert.equal(admission.blocked,false);
+  assert.equal(admission.blockingUnresolvedReceipt,false);
+  assert.equal(admission.taskLeaseGranted,false);
+  const handoff=forgeProjectHandoffView(f.store,p.projectId,{taskId:p.auth});
+  assert.deepEqual(handoff.taskClaimAdmission,admission);
+  assert.equal(handoff.receiptAdmission.blockingUnresolvedCommands,1);
+  assert.equal(handoff.unresolvedCommands.some(row=>row.commandId===commandId),true);
   const successor=await acquire(f,'new-chat',p.projectId,p.auth,'Chat sucessor');
   assert.equal(successor.result.status,'acquired');
   assert.equal(successor.result.claim.generation,2);
@@ -332,6 +345,7 @@ test('A process that may have spawned never qualifies as proven pre-spawn failur
       'forge_process_spawn_failed',now);
   assert.equal((await acquire(f,'new-chat',p.projectId,p.auth,'Sucessor'))
     .result.status,'blocked_unreconciled_effects');
+  assert.equal(forgeTaskClaimAdmission(f.store.db,p.projectId,p.auth).blocked,true);
   f.store.db.prepare('UPDATE forge_repository_process_runs SET pid=NULL,state=? WHERE command_id=?')
     .run('running',commandId);
   assert.equal((await acquire(f,'new-chat',p.projectId,p.auth,'Sucessor'))

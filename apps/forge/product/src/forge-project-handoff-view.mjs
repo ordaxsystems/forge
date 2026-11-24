@@ -2,6 +2,7 @@ import {forgeProjectFileReceiptView} from './forge-project-file-receipts.mjs';
 import {forgeProjectMissionsView} from './forge-project-missions-view.mjs';
 import {forgeVerifiedWorkAcceptances} from './forge-work-acceptance-evidence.mjs';
 import {forgeMcpWorkObservation} from './forge-mcp-observation.mjs';
+import {forgeTaskClaimAdmission} from './forge-work-claims.mjs';
 
 // Deterministic handoff read model. Rehydrates one project from canonical SQLite;
 // it does not summarize with a model, rotate chats or verify external artifacts.
@@ -158,6 +159,9 @@ export function forgeProjectHandoffView(store,projectId,{taskId=null}={}) {
       editorialNoteOnly:true,externalEffectVerified:false})),
     unresolvedCommands:unresolved,
     receiptAdmission,
+    // Claim takeover and provider dispatch are separate gates. Historical
+    // proven pre-spawn failures stay in the audit ledger and never grant a lease.
+    taskClaimAdmission:task?.kind==='work'?forgeTaskClaimAdmission(db,projectId,task.id):null,
     recentFileWriteReceipts:recentFileWrites.items,
     limits:{tasksTruncated:counts.tasks>tasks.length,
       messagesTruncated:counts.messages>messageRows.length,

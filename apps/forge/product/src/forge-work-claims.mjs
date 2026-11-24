@@ -8,6 +8,39 @@ const validToken=value=>typeof value==='string'&&/^[A-Za-z0-9_-]{43}$/.test(valu
 const safeEqual=(stored,token)=>typeof stored==='string'&&/^[a-f0-9]{64}$/.test(stored)&&
   validToken(token)&&timingSafeEqual(Buffer.from(stored,'hex'),Buffer.from(digest(token),'hex'));
 
+export function forgeTaskClaimAdmission(db,projectId,taskId){
+    const live=db.prepare("SELECT 1 FROM runs WHERE task_id=? AND status='running' LIMIT 1").get(taskId);
+    // The existing scoped receipt view is the authority for effects whose
+    // completion is uncertain, even after the claimant's heartbeat expires.
+    // An old process-start receipt can remain uncertain when Node rejected
+    // spawn() before creating a child. Only an exact, terminal Owner-owned
+    // process row proving NO PID and a spawn failure may unblock takeover.
+    // Keep the original receipt untouched for audit and never replay it.
+    // Other uncertain receipts (including a child with a PID) stay blocked.
+    const hasProcessEvidence=Boolean(db.prepare(
+      "SELECT 1 FROM sqlite_master WHERE type='table' AND name='forge_repository_process_runs'"
+    ).get());
+    const provenNoSpawn=hasProcessEvidence?`
+      AND NOT (s.operation='repository_process_start' AND EXISTS(
+        SELECT 1 FROM forge_repository_process_runs p
+        WHERE p.command_id=s.id AND p.workspace_session_id=c.workspace_session_id
+          AND p.project_id=s.project_id AND p.task_id=?
+          AND p.state='failed' AND p.reason='forge_process_spawn_failed'
+          AND p.pid IS NULL AND p.exit_code IS NULL AND p.ended_at IS NOT NULL
+      ))`:'';
+    const unresolved=db.prepare(`SELECT 1 FROM lab_command_receipt_scope s
+      JOIN lab_command_receipts c ON c.id=s.id
+      WHERE s.project_id=? AND s.status IN ('running','uncertain')
+      AND (s.task_id=? OR s.task_id IS NULL OR s.unknown_work_target=1)
+      AND s.operation NOT IN ('work_claim','work_progress','work_memory_set')
+      ${provenNoSpawn} LIMIT 1`).get(...(hasProcessEvidence?
+      [projectId,taskId,taskId]:[projectId,taskId]));
+    return {schema: 'ordax.forge.task-claim-admission/1',projectId,taskId,
+      source: 'canonical_sqlite_task_claim_policy',
+      activeRun:Boolean(live),blockingUnresolvedReceipt:Boolean(unresolved),
+      blocked:Boolean(live||unresolved),taskLeaseGranted:false};
+  }
+
 export class ForgeWorkClaims {
   constructor(store){
     this.store=store;
@@ -50,33 +83,7 @@ export class ForgeWorkClaims {
       chatIdentityVerified:false,source:'canonical_sqlite_task_claim'};
   }
   blockers(projectId,taskId){
-    const live=this.db.prepare("SELECT 1 FROM runs WHERE task_id=? AND status='running' LIMIT 1").get(taskId);
-    // The existing scoped receipt view is the authority for effects whose
-    // completion is uncertain, even after the claimant's heartbeat expires.
-    // An old process-start receipt can remain uncertain when Node rejected
-    // spawn() before creating a child. Only an exact, terminal Owner-owned
-    // process row proving NO PID and a spawn failure may unblock takeover.
-    // Keep the original receipt untouched for audit and never replay it.
-    // Other uncertain receipts (including a child with a PID) stay blocked.
-    const hasProcessEvidence=Boolean(this.db.prepare(
-      "SELECT 1 FROM sqlite_master WHERE type='table' AND name='forge_repository_process_runs'"
-    ).get());
-    const provenNoSpawn=hasProcessEvidence?`
-      AND NOT (s.operation='repository_process_start' AND EXISTS(
-        SELECT 1 FROM forge_repository_process_runs p
-        WHERE p.command_id=s.id AND p.workspace_session_id=c.workspace_session_id
-          AND p.project_id=s.project_id AND p.task_id=?
-          AND p.state='failed' AND p.reason='forge_process_spawn_failed'
-          AND p.pid IS NULL AND p.exit_code IS NULL AND p.ended_at IS NOT NULL
-      ))`:'';
-    const unresolved=this.db.prepare(`SELECT 1 FROM lab_command_receipt_scope s
-      JOIN lab_command_receipts c ON c.id=s.id
-      WHERE s.project_id=? AND s.status IN ('running','uncertain')
-      AND (s.task_id=? OR s.task_id IS NULL OR s.unknown_work_target=1)
-      AND s.operation NOT IN ('work_claim','work_progress','work_memory_set')
-      ${provenNoSpawn} LIMIT 1`).get(...(hasProcessEvidence?
-      [projectId,taskId,taskId]:[projectId,taskId]));
-    return Boolean(live||unresolved);
+    return forgeTaskClaimAdmission(this.db,projectId,taskId).blocked;
   }
   authorized(row,input,{requireActive=true}={}){
     if(!row||!safeEqual(row.claim_hash,input.claimToken)||

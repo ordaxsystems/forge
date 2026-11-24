@@ -50,3 +50,9 @@ test('Document mutations require actual Owner ports, while recovered drafts stay
   });
   assert.equal(full.includes('repository_document_save'),true);
 });
+
+test('Dedicated MCP-first catalog excludes retired provider proposal controls',()=>{
+  assert.equal(FORGE_NODE_EDITION_OWNER_REMOTE_MCP_OPERATIONS.includes('proposals_list'),false);
+  const ops=dedicatedForgeMcpOperations(fakeStore,['proposals_list','autonomous_dialogue_status','work_claim','project_activity']);
+  assert.deepEqual(ops,['work_claim','project_activity']);
+});
