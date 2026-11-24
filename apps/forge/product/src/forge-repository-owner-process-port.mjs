@@ -66,7 +66,10 @@ function checkedInput(input){
     throw Error('forge_repository_process_directory_invalid');
   if(!Number.isSafeInteger(timeoutMs)||timeoutMs<1000||timeoutMs>MAX_TIMEOUT)
     throw Error('forge_repository_process_timeout_invalid');
-  return {argv,relative,timeoutMs};
+  const previewPort=input.previewPort??null;
+  if(previewPort!==null&&(!Number.isSafeInteger(previewPort)||previewPort<1024||previewPort>65535))
+    throw Error('forge_preview_port_invalid');
+  return {argv,relative,timeoutMs,previewPort};
 }
 function safeCwd(root,relative){
   let cwd=root;
@@ -192,7 +195,7 @@ export class ForgeRepositoryOwnerProcessPort extends ForgeRepositoryOwnerReadPor
     this.live.delete(live.id);
   }
   async start(input,commandId,assertLease=()=>{}){
-    const {argv,relative,timeoutMs}=checkedInput(input);
+    const {argv,relative,timeoutMs,previewPort}=checkedInput(input);
     if(!/^command_[a-f0-9-]{36}$/.test(commandId??''))
       throw Error('forge_repository_process_command_invalid');
     if(this.live.size>=MAX_RUNNING)
@@ -209,6 +212,8 @@ export class ForgeRepositoryOwnerProcessPort extends ForgeRepositoryOwnerReadPor
     // A different Task may have started while the Owner grants were checked.
     if(this.live.size>=MAX_RUNNING)
       throw Error('forge_repository_process_limit_reached');
+    if(previewPort!==null&&[...this.live.values()].some(p=>p.projectId===input.projectId&&p.previewPort!==null&&!p.finished))
+      throw Error('forge_preview_process_already_exists');
     const id='process_'+randomUUID(),session=this.store.getWorkspaceSession();
     this.db.prepare(`INSERT INTO forge_repository_process_runs
       (id,workspace_session_id,project_id,task_id,repository,command_id,state,started_at)
@@ -228,7 +233,7 @@ export class ForgeRepositoryOwnerProcessPort extends ForgeRepositoryOwnerReadPor
       throw Error('forge_repository_process_spawn_failed');
     }
     const live={id,child,projectId:input.projectId,repository:input.repository,
-      root:first.root,head:first.head,
+      root:first.root,head:first.head,taskId:input.taskId,previewPort,
       stdout:'',stderr:'',outTruncated:false,
       errTruncated:false,dirty:false,finished:false,stopReason:null,
       timer:null,monitor:null,checking:false};
@@ -272,6 +277,7 @@ export class ForgeRepositoryOwnerProcessPort extends ForgeRepositoryOwnerReadPor
     return {schema:'ordax.forge.repository-process-start/1',
       processId:id,commandId,taskId:input.taskId,repository:input.repository,
       state:'running',gitHeadSha:first.head,
+      ...(previewPort!==null?{previewPort,previewRequested:true}:{}),
       ownerProcessGrantVerified:true,processExecutionAccepted:true,
       commandOutcomeVerified:false,rootPathExposed:false,
       externalEffectsVerified:false};
@@ -310,6 +316,19 @@ export class ForgeRepositoryOwnerProcessPort extends ForgeRepositoryOwnerReadPor
       verified,port,reason:verified?null:reason,observedAt:iso(),
       ...(verified?{origin:'http://127.0.0.1:'+port,gitHeadSha:fresh.head}:{}),
       browserNavigationAuthorized:false,source:'native_owner_socket_observation'}};
+  }
+  // Host UI only observes the declared preview of the same native process.
+  // Its ephemeral binding cannot survive a Host restart.
+  async livePreview(projectId){
+    const unavailable={schema:'forge.live-preview/1',projectId,verified:false};
+    const candidates=[...this.live.values()].filter(p=>p.projectId===projectId&&p.previewPort!==null&&!p.finished&&!p.stopReason);
+    if(candidates.length!==1)return unavailable;
+    const p=candidates[0];
+    try{
+      const proof=await this.status({projectId,taskId:p.taskId,repository:p.repository,processId:p.id,previewPort:p.previewPort});
+      if(!proof.previewListener?.verified||proof.state!=='running')return unavailable;
+      return {...unavailable,verified:true,processId:p.id,taskId:p.taskId,repository:p.repository,port:p.previewPort,origin:proof.previewListener.origin};
+    }catch{return unavailable;}
   }
   async logs(input){
     await this.authorize(input,'process');

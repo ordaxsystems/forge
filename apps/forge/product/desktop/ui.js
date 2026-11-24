@@ -272,6 +272,7 @@ function clearWorkSurfacePreview(){
   const panel=$('#workSurfacePreview');
   panel.hidden=true;
   const frame=$('#workSurfaceFrame');
+  frame.removeAttribute('src');
   frame.removeAttribute('srcdoc');
   frame.style.visibility='visible';
   $('#workSurfaceModeToggle').textContent='Interativo';
@@ -289,6 +290,34 @@ async function refreshForgeProjectHtmlPreview({force=false}={}){
   if(activeRightPane!=='preview')return;
   const projectId=orchestrationUi?.getProjectId?.()||null;
   if(!projectId)return;
+  if(typeof window.ordax.forgeLivePreviewStatus==='function'){
+    const liveEpoch=++workSurfacePreviewEpoch;
+    const current=()=>liveEpoch===workSurfacePreviewEpoch&&activeRightPane==='preview'&&projectId===orchestrationUi?.getProjectId?.();
+    let proof;try{proof=await window.ordax.forgeLivePreviewStatus(projectId);}catch{}
+    if(!current())return;
+    if(proof?.verified===true&&proof.projectId===projectId&&/^process_[a-f0-9-]{36}$/.test(proof.processId||'')&&
+       Number.isSafeInteger(proof.port)&&proof.port>=1024&&proof.port<=65535){
+      const key='live:'+projectId+':'+proof.processId+':'+proof.port;
+      const frame=$('#workSurfaceFrame');
+      if(workSurfacePreviewKey!==key){
+        clearWorkSurfacePreview();
+        frame.removeAttribute('srcdoc');
+        frame.setAttribute('sandbox','allow-scripts allow-same-origin');
+        frame.src='/preview/live?projectId='+encodeURIComponent(projectId)+'&processId='+encodeURIComponent(proof.processId);
+      }
+      workSurfacePreviewKey=key;
+      $('#workSurfaceFilename').textContent='Projeto em execução';
+      $('#workSurfaceProof').textContent='Processo Owner verificado · porta '+proof.port;
+      $('#workSurfaceModeToggle').textContent='Preview isolado';
+      $('#workSurfaceModeToggle').disabled=true;
+      $('#workSurfaceRefresh').hidden=false;
+      $('#workSurfaceStatus').textContent='Servidor local supervisionado pelo Forge. Sessão do projeto isolada; não publicado.';
+      $('#workSurfacePreview').hidden=false;
+      const placeholder=$('#previewPanel .preview-state-card');if(placeholder)placeholder.hidden=true;
+      document.body.classList.add('work-surface-active');queueWorkSurfaceBounds();return;
+    }
+    if(workSurfacePreviewKey?.startsWith('live:'))clearWorkSurfacePreview();
+  }
   const localKey='workspace:'+projectId+':';
   const existing=$('#workSurfacePreview').hidden!==true;
   if(existing&&!(force&&workSurfacePreviewKey?.startsWith(localKey)))return;
@@ -464,6 +493,7 @@ async function refreshVerifiedWorkSurface(taskId){
   }
 }
 $('#workSurfaceRefresh').addEventListener('click',()=>{
+  if(workSurfacePreviewKey?.startsWith('live:'))clearWorkSurfacePreview();
   void refreshForgeProjectHtmlPreview({force:true});
 });
 $('#workSurfaceVersion').addEventListener('change',()=>{
@@ -566,6 +596,7 @@ function queueProviderBounds() {
 }
 async function selectRightPane(name) {
   if(!rightPaneDefinitions.some(([pane])=>pane===name))throw new Error('right_pane_invalid');
+  if(name!=='preview'&&workSurfacePreviewKey?.startsWith('live:'))clearWorkSurfacePreview();
   activeRightPane=name;
   for(const [pane,tabId,panelId] of rightPaneDefinitions) {
     const selected=pane===name;

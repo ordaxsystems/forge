@@ -114,6 +114,7 @@ function sanitizeResult(value) {
 }
 
 export function createHostBrowserServer({productRoot,assetsRoot,invoke,readAsset,
+  readLivePreview=async projectId=>({schema:'forge.live-preview/1',projectId,verified:false}),
   onShutdown=()=>{},clock=Date.now,presentationName=null}) {
   // Edition branding is presentation-only. The canonical manifest provides
   // the label; neither OAuth, profile ownership nor MCP grants come from it.
@@ -170,7 +171,7 @@ export function createHostBrowserServer({productRoot,assetsRoot,invoke,readAsset
         }
         res.writeHead(200,{'Content-Type':STATIC_FILES.get(url.pathname)[1],'Content-Length':body.length,'Cache-Control':'no-store',
           'X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','X-Frame-Options':'DENY',
-          'Content-Security-Policy':"default-src 'none'; script-src 'self'; connect-src 'self'; img-src 'self' data:; font-src 'self'; style-src 'self' 'unsafe-inline'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"});
+          'Content-Security-Policy':"default-src 'none'; script-src 'self'; connect-src 'self'; img-src 'self' data:; font-src 'self'; style-src 'self' 'unsafe-inline'; frame-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"});
         return res.end(body);
       }catch{return json(res,404,{error:'not_found'});}
     }
@@ -198,6 +199,26 @@ export function createHostBrowserServer({productRoot,assetsRoot,invoke,readAsset
 
     const session=authenticated(req);
     if(!session)return json(res,401,{error:'host_session_required'});
+
+    // The local UI observes only an Owner-declared and freshly verified process.
+    // Credentialless framing is mandatory: ports alone do not isolate cookies.
+    if(req.method==='GET'&&['/api/live-preview','/preview/live'].includes(url.pathname)){
+      if(req.headers['sec-fetch-site']&&!['same-origin','none'].includes(req.headers['sec-fetch-site']))
+        return json(res,403,{error:'origin_rejected'});
+      const projectId=url.searchParams.get('projectId');
+      if(!/^project_[A-Za-z0-9-]{1,100}$/.test(projectId||''))return json(res,400,{error:'preview_scope_invalid'});
+      let proof;
+      try{proof=await readLivePreview(projectId);}catch{}
+      const valid=proof?.schema==='forge.live-preview/1'&&proof.projectId===projectId&&proof.verified===true&&
+        /^process_[a-f0-9-]{36}$/.test(proof.processId||'')&&Number.isSafeInteger(proof.port)&&proof.port>=1024&&proof.port<=65535&&
+        proof.origin==='http://127.0.0.1:'+proof.port&&proof.origin!==origin;
+      if(url.pathname==='/api/live-preview')return json(res,200,valid?{schema:proof.schema,projectId,verified:true,processId:proof.processId,port:proof.port}:{schema:'forge.live-preview/1',projectId,verified:false});
+      if(!valid||url.searchParams.get('processId')!==proof.processId)return json(res,404,{error:'preview_process_unverified'});
+      const nonce=randomBytes(18).toString('base64url');
+      const html='<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>Preview isolado</title><style>html,body,iframe{width:100%;height:100%;margin:0;border:0}body{font:14px system-ui}</style><body>Preview indisponível neste navegador.<script nonce="'+nonce+'">if("credentialless" in HTMLIFrameElement.prototype){const f=document.createElement("iframe");f.credentialless=true;f.setAttribute("sandbox","allow-scripts allow-same-origin");f.referrerPolicy="no-referrer";f.title="Projeto em execução";f.src='+JSON.stringify(proof.origin) +';document.body.replaceChildren(f);}</script></body></html>';
+      res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff','X-Frame-Options':'SAMEORIGIN','Content-Security-Policy':"default-src 'none'; script-src 'nonce-"+nonce+"'; style-src 'unsafe-inline'; frame-src "+proof.origin+"; frame-ancestors 'self'; base-uri 'none'; form-action 'none'"});
+      return res.end(html);
+    }
 
     // Model-provider OAuth callbacks were removed. The Forge MCP account
     // uses its separate native PKCE flow, never this Host endpoint.

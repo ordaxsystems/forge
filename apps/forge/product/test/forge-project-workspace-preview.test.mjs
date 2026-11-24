@@ -22,7 +22,7 @@ function harness({workspace={projectId:PROJECT,configured:true,verified:true},
   const elements=new Map();
   const el=name=>{
     if(!elements.has(name))elements.set(name,{hidden:name==='#workSurfacePreview',
-      textContent:'',style:{},disabled:false,setAttribute(prop,value){this[prop]=value;}});
+      textContent:'',style:{},disabled:false,setAttribute(prop,value){this[prop]=value;},removeAttribute(prop){delete this[prop];}});
     return elements.get(name);
   };
   const env={
@@ -35,11 +35,11 @@ function harness({workspace={projectId:PROJECT,configured:true,verified:true},
     document:{body:{classList:{add(){}}}},
     buildStaticPreviewSource:html=>'<meta data-csp="verified">'+html,
     queueWorkSurfaceBounds:()=>{},$:el,
-    clearWorkSurfacePreview:()=>{el('#workSurfacePreview').hidden=true;el('#workSurfaceFrame').srcdoc=undefined;el('#workSurfaceRefresh').hidden=true;}
+    clearWorkSurfacePreview:()=>{el('#workSurfacePreview').hidden=true;el('#workSurfaceFrame').srcdoc=undefined;el('#workSurfaceFrame').src=undefined;el('#workSurfaceRefresh').hidden=true;}
   };
   const globals="let activeRightPane='preview',workSurfacePreviewEpoch=0,workSurfacePreviewKey=null,workSurfacePreviewTaskId=null,workSurfaceInteractiveActive=false;";
   vm.runInNewContext(globals+fn+"globalThis.refresh=refreshForgeProjectHtmlPreview;",env);
-  return {refresh:env.refresh,el,calls,select:id=>selected=id,
+  return {env,refresh:env.refresh,el,calls,select:id=>selected=id,
     setFile:value=>latest=value,setWorkspace:value=>latestWorkspace=value};
 }
 
@@ -121,5 +121,24 @@ test('switching project while workspace status is in flight invalidates stale Pr
   resolve({projectId:PROJECT,configured:true,verified:true});
   await attempt;
   assert.equal(h.calls.length,1);
+  assert.equal(h.el('#workSurfacePreview').hidden,true);
+});
+
+
+test('live Owner preview uses one existing frame, preserves HMR and removes a revoked origin',async()=>{
+  const h=harness();
+  let proof={projectId:PROJECT,verified:true,processId:'process_12345678-1234-1234-1234-123456789abc',port:5175};
+  h.env.window.ordax.forgeLivePreviewStatus=async()=>proof;
+  await h.refresh();
+  assert.equal(h.el('#workSurfacePreview').hidden,false);
+  assert.match(h.el('#workSurfaceFrame').src,/^\/preview\/live\?projectId=/);
+  assert.match(h.el('#workSurfaceFrame').src,/process_12345678-1234-1234-1234-123456789abc$/);
+  const src=h.el('#workSurfaceFrame').src;
+  await h.refresh({force:true});
+  assert.equal(h.el('#workSurfaceFrame').src,src);
+  proof={projectId:PROJECT,verified:false};
+  h.setWorkspace({projectId:PROJECT,verified:false});
+  await h.refresh({force:true});
+  assert.equal(h.el('#workSurfaceFrame').src,undefined);
   assert.equal(h.el('#workSurfacePreview').hidden,true);
 });
