@@ -117,4 +117,16 @@ test('Forge workbench is one three-column renderer with safe progress and verifi
   assert.match(server,/\['\/forge-workbench-panels\.mjs'/);
   assert.match(css,/\.fd-workbench-conversation/);
   assert.match(css,/\.fd-workbench-inspector/);
+  const renderer=read('../desktop/orchestrator-ui.mjs');
+  assert.match(renderer,/classList\.toggle\('forge-full-height-workspace',live\)/);
+  assert.match(renderer,/fd\('fdLiveFollowWrap'\)\.hidden=!live/);
+  assert.match(html,/id="fdLiveFollowWrap"[^>]*hidden/);
+  assert.equal((html.match(/id="forgeLiveFollow"/g)||[]).length,1);
+  assert.ok(html.indexOf('id="fdLiveFollowWrap"')<
+    html.indexOf('id="forgeLiveWorkbench"'));
+  assert.doesNotMatch(html,/class="fd-workbench-intro"/);
+  assert.match(css,/body\.forge-full-height-workspace \.fd-dashboard/);
+  assert.match(css,/grid-template-rows:auto minmax\(0,1fr\)/);
+  assert.match(css,/body\.forge-full-height-workspace \.fd-workbench-messages/);
+  assert.match(css,/\.fd-mcp-presentation \.fd-follow-toggle\[hidden\]\{display:none!important\}/);
 });

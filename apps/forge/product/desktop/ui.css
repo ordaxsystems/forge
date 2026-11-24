@@ -2472,10 +2472,6 @@ body.forge-dedicated-dashboard[data-forge-edition="acheguese"] a.fd-source-link:
    Visual states come from canonical SQLite snapshots and receipts only. */
 .fd-nav button[hidden],.fd-workbench[hidden]{display:none!important}
 .fd-workbench{display:flex;flex:1;min-height:0;flex-direction:column;gap:13px}
-.fd-workbench-intro{display:flex;justify-content:space-between;align-items:center;gap:14px;
-  padding:12px 16px;border:1px solid #2d5046;border-radius:12px;background:#112922}
-.fd-workbench-intro strong{color:#f1faf4;font-size:15px;font-weight:750}
-.fd-workbench-intro p{color:#a2bcb3;font-size:12px;line-height:1.5;margin:4px 0 0}
 .fd-follow-toggle{display:flex;align-items:center;gap:9px;white-space:nowrap;
   font-size:12px;color:#e4f0ea;cursor:pointer}
 .fd-follow-toggle input{accent-color:#39c38b;width:16px;height:16px}
@@ -2515,7 +2511,6 @@ body.forge-dedicated-dashboard[data-forge-edition="acheguese"] a.fd-source-link:
   .fd-workbench-timeline{max-height:350px;min-height:180px}
 }
 @media(max-width:620px){
-  .fd-workbench-intro{align-items:flex-start;flex-direction:column}
   .fd-workbench .fd-live-documents{padding:12px}
   .fd-workbench #forgeLiveDocumentText{min-height:240px}
 }
@@ -2559,3 +2554,88 @@ body.forge-dedicated-dashboard[data-forge-edition="acheguese"] a.fd-source-link:
 .fd-workbench .fd-inspector-pane .fd-workbench-activity{flex:1;min-height:0}
 @media(max-width:1230px){.fd-workbench-columns{grid-template-columns:minmax(0,1fr)}.fd-workbench-messages{max-height:440px}.fd-workbench #forgeLiveDocumentText{min-height:290px;max-height:60vh}}
 @media(max-width:620px){.fd-workbench-conversation{padding:12px}.fd-workbench-message{padding:12px}}
+
+/* Full-height Workbench: one compact, actionable header above both columns.
+   The first/project column is the existing rail; no duplicate navigation. */
+body.forge-full-height-workspace .fd-dashboard{
+  display:grid;grid-template-columns:minmax(270px,1fr) auto;
+  grid-template-rows:auto minmax(0,1fr);gap:10px 14px;
+  padding:10px 14px 12px;overflow:hidden;height:100%;
+}
+body.forge-full-height-workspace .fd-header{
+  grid-column:1;grid-row:1;min-width:0;align-self:center;gap:0;
+}
+body.forge-full-height-workspace .fd-header h2{
+  font-size:18px;margin:3px 0 0;line-height:1.25;letter-spacing:-.015em;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+body.forge-full-height-workspace #fdBreadcrumb{
+  display:block;font-size:10px;line-height:1.3;
+}
+body.forge-full-height-workspace .fd-header p,
+body.forge-full-height-workspace .fd-readonly,
+body.forge-full-height-workspace .fd-footer{display:none!important}
+body.forge-full-height-workspace .fd-mcp-presentation{
+  grid-column:2;grid-row:1;display:flex;flex-wrap:nowrap;
+  justify-content:flex-end;align-items:center;align-self:center;
+  margin:0;padding:8px 10px;gap:13px;min-width:0;
+  background:#17342d;border-color:#345c4c;
+}
+.fd-mcp-presentation .fd-follow-toggle[hidden]{display:none!important}
+body.forge-full-height-workspace .fd-mcp-presentation label{
+  white-space:nowrap;font-size:11px;font-weight:600;
+}
+body.forge-full-height-workspace .fd-mcp-presentation label input{
+  width:14px;height:14px;margin:0;
+}
+body.forge-full-height-workspace #fdPresentationStatus{
+  flex:0 1 210px;min-width:65px;max-width:210px;overflow:hidden;
+  text-overflow:ellipsis;white-space:nowrap;font-size:10px;
+}
+body.forge-full-height-workspace .fd-workbench{
+  grid-column:1/-1;grid-row:2;min-height:0;height:100%;overflow:hidden;
+}
+body.forge-full-height-workspace .fd-workbench-columns{
+  flex:1;height:100%;min-height:0;gap:12px;
+}
+body.forge-full-height-workspace .fd-workbench-conversation,
+body.forge-full-height-workspace .fd-workbench-inspector{
+  min-height:0;height:100%;
+}
+body.forge-full-height-workspace .fd-workbench-messages{
+  min-height:0;max-height:none;overflow-y:auto;overscroll-behavior:contain;
+}
+body.forge-full-height-workspace .fd-workbench #forgeLiveDocumentText{
+  min-height:0;max-height:none;flex:1;height:100%;
+}
+@media(max-width:1230px){
+  body.forge-full-height-workspace .fd-dashboard{
+    grid-template-columns:minmax(0,1fr);
+    grid-template-rows:auto auto minmax(0,1fr);
+  }
+  body.forge-full-height-workspace .fd-header{grid-column:1;grid-row:1}
+  body.forge-full-height-workspace .fd-mcp-presentation{
+    grid-column:1;grid-row:2;justify-content:flex-start;
+  }
+  body.forge-full-height-workspace .fd-workbench{
+    grid-column:1;grid-row:3;overflow:auto;
+  }
+  body.forge-full-height-workspace .fd-workbench-columns{
+    height:auto;min-height:100%;grid-template-columns:minmax(0,1fr);
+  }
+  body.forge-full-height-workspace .fd-workbench-conversation,
+  body.forge-full-height-workspace .fd-workbench-inspector{height:auto}
+  body.forge-full-height-workspace .fd-workbench-messages{
+    min-height:180px;max-height:55vh;
+  }
+  body.forge-full-height-workspace .fd-workbench #forgeLiveDocumentText{
+    min-height:260px;max-height:55vh;
+  }
+}
+@media(max-width:650px){
+  body.forge-full-height-workspace .fd-dashboard{padding:9px;gap:9px}
+  body.forge-full-height-workspace .fd-mcp-presentation{flex-wrap:wrap;gap:9px}
+  body.forge-full-height-workspace #fdPresentationStatus{
+    max-width:none;flex:1 0 100%;text-align:left;
+  }
+}

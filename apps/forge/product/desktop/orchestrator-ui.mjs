@@ -377,6 +377,7 @@ export function mountOrchestratorUi({api,onScopeChange,onOpenWork,onShowCoordina
     const nav=fd('forgeDashboardNav');
     if(!root||!nav)return;
     document.body.classList.toggle('forge-dedicated-dashboard',dedicatedProject);
+    document.body.classList.remove('forge-full-height-workspace');
     document.body.dataset.forgeEdition=dedicatedScope?.editionId||'';
     nav.setAttribute('aria-label','Áreas do projeto '+(dedicatedScope?.name||''));
     fd('forgeDedicatedDashboard').setAttribute('aria-label',
@@ -403,6 +404,8 @@ export function mountOrchestratorUi({api,onScopeChange,onOpenWork,onShowCoordina
     }
     const overview=fdView==='overview';
     const live=fdView==='workbench'&&achegueseLive;
+    document.body.classList.toggle('forge-full-height-workspace',live);
+    fd('fdLiveFollowWrap').hidden=!live;
     fd('forgeLiveWorkbench').hidden=!live;
     fd('fdKpis').hidden=!overview;
     fd('fdOverview').hidden=!overview;
