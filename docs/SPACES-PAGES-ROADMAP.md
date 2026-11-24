@@ -106,3 +106,15 @@ As operações usam `forge_project_pages` e `forge_project_page_revisions` **den
 - **Integração direcionada:** Pages, rascunhos compartilhados, MCP multi-projeto e dashboard: **15/15 PASS, exit 0** no Windows autorizado antes do incremento visual.
 - **S1 iniciado (código não instalado):** navegação `Pages` no dashboard dedicado, leitura pelo mesmo `orchestratorInvoke`, resultado restrito ao projeto corrente, prevenção de resposta assíncrona obsoleta, pré-visualização Markdown por `textContent` (sem HTML interpretado) e botão de atualização manual, sem segundo renderer/serviço/Store ou editor de produto alternativo. Ainda faltam E2E físico da UI e integração com a versão publicada.
 - **Não aprovado ainda:** suíte integral, CI, merge, instalação, UI visual validada, edição de Pages pelo App, múltiplos Spaces em edição dedicada e E2E GPT→Forge→app. Nenhuma modificação do produto Achegue-se foi realizada por OrdaX MCP.
+
+## Continuação S1 — editor visual e reconciliação com o MCP (23/11/2026)
+
+**Base integrada:** PR #15, commit `9c20597f104fa918e7bce10693eba6efbe356b48` na `main`; três checks oficiais verdes. Uma Page Forge nativa de integração foi criada pelo Forge MCP no projeto Achegue-se com revisão 1 e atualizada via CAS para revisão 2. A releitura do mesmo MCP comprovou o histórico de hashes e revisões. Instância com **um Host e uma janela** após abertura pelo launcher canônico.
+
+**Próximo incremento em branch:** `desktop/forge-pages-ui.mjs` substitui o código local anterior de leitura de Pages e atende ao mesmo `api.orchestratorInvoke`. Suporta listagem, criação, edição de título/Markdown, salvamento por uma única chamada com requestId, revisão CAS, readback de identidade/hash/conteúdo, mensagem de conflito, preservação do texto em resposta incerta e bloqueio de reenvio automático. Markdown é renderizado como texto, nunca HTML executável. A leitura de mudança externa ocorre **somente enquanto a área Pages está aberta** a cada 12 segundos, sem novo daemon/scheduler ou SQL de Hyperdrive.
+
+**Defeito real descoberto em smoke do Chromium:** o Host autorizava apenas um mapa explícito de módulos; a nova importação retornava 401, deixando o dashboard em branco. Acrescentada a única rota `/forge-pages-ui.mjs` à allowlist existente, com teste de 200 no módulo e 401 para caminhos não listados. Não ampliar o acesso genérico ao filesystem.
+
+**Provas da candidata:** teste focal de Pages, Host e tela **11/11 PASS** no Windows autorizado. Ainda faltam CI completo, integração à `main`, reinício gracioso do Host único para recarregar sua allowlist e E2E da edição visual: modificar a Page pelo navegador e confirmar nova revisão pelo Forge MCP, sem escrever no checkout Achegue-se.
+
+**Não afirmar:** editor Electron instalado, Pages em múltiplas instâncias, rastreabilidade Page↔Task, busca/paginação ou produto Achegue-se publicado, até passar os gates próprios.

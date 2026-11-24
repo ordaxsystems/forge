@@ -1,0 +1,265 @@
+// Canonical Forge Pages UI. A renderer of the existing Project/Space Store,
+// never a second writer, local replica, provider loop, or repository editor.
+const PAGE_SCHEMA='forge.project-page/1';
+const LIST_SCHEMA='forge.project-page-list/1';
+const BYTE_LIMIT=65536;
+const utf8Bytes=value=>new TextEncoder().encode(value).length;
+
+export function forgePageInput(title,content){
+  const normalized=typeof title==='string'?title.trim():'';
+  if(!normalized||normalized.length>180||
+     /[\r\n\u0000-\u001f\u007f]/u.test(normalized)||
+     typeof content!=='string'||utf8Bytes(content)>BYTE_LIMIT)
+    throw Error('forge_page_editor_invalid_input');
+  return {title:normalized,content};
+}
+export function forgePageReadback(receipt,readback,{projectId,title,content}){
+  const proof=receipt?.result;
+  return receipt?.status==='succeeded'&&
+    proof?.schema===PAGE_SCHEMA&&readback?.schema===PAGE_SCHEMA&&
+    proof.projectId===projectId&&readback.projectId===projectId&&
+    readback.pageId===proof.pageId&&readback.revision===proof.revision&&
+    /^[a-f0-9]{64}$/.test(proof.sha256)&&
+    readback.sha256===proof.sha256&&readback.title===title&&
+    readback.content===content;
+}
+
+export function mountForgePagesUi({invoke,getProjectId,onRefresh}={}){
+  if(typeof invoke!=='function'||typeof getProjectId!=='function'||
+     typeof onRefresh!=='function')throw Error('forge_page_ui_ports_required');
+  let active=false,scope=null,pages=null,selected=null,draft=null,
+      message='',error='',truncated=false,busy=false,outcomeUncertain=false,
+      generation=0,pollBusy=false,pollTimer=null;
+  const alive=(projectId,token)=>active&&scope===projectId&&
+    getProjectId()===projectId&&generation===token;
+
+  const element=(tag,className,text)=>{
+    const node=document.createElement(tag);
+    if(className)node.className=className;
+    if(text!==undefined)node.textContent=text;
+    return node;
+  };
+  const button=(label,fn)=>{
+    const node=element('button','fd-page-action',label);
+    node.type='button';node.addEventListener('click',fn);return node;
+  };
+  const note=(host,text)=>host.append(element('p','fd-page-provenance',text));
+  const redraw=()=>{if(active)onRefresh();};
+  const listSignature=rows=>JSON.stringify(rows.map(page=>
+    [page.pageId,page.revision,page.sha256]));
+
+  function render(host){
+    host.replaceChildren();
+    if(!active||scope!==getProjectId()){
+      note(host,'Escolha um projeto Forge para consultar suas Pages.');return;
+    }
+    if(draft){
+      const title=element('h4','fd-page-title',
+        draft.pageId?'Editar Page · revisão '+draft.expectedRevision:'Nova Page');
+      const form=element('form','fd-page-editor');
+      const nameLabel=element('label','', 'Título');
+      const name=element('input');
+      name.type='text';name.id='forgePageTitleInput';nameLabel.htmlFor=name.id;
+      name.required=true;name.maxLength=180;
+      name.value=draft.title;name.disabled=busy;
+      name.addEventListener('input',()=>{draft.title=name.value;draft.dirty=true;});
+      const bodyLabel=element('label','', 'Conteúdo Markdown');
+      const body=element('textarea');
+      body.id='forgePageMarkdownInput';bodyLabel.htmlFor=body.id;
+      body.rows=18;body.spellcheck=false;body.value=draft.content;
+      body.disabled=busy;
+      body.addEventListener('input',()=>{draft.content=body.value;draft.dirty=true;});
+      const actions=element('div','fd-page-actions');
+      const save=element('button','fd-page-action fd-page-primary',
+        busy?'Salvando...':'Salvar Page');
+      save.type='submit';save.disabled=busy||outcomeUncertain;
+      const cancel=button('Cancelar',()=>{
+        if(draft.dirty&&!window.confirm('Descartar alterações não salvas?'))return;
+        draft=null;message='';outcomeUncertain=false;redraw();
+      });
+      cancel.disabled=busy;
+      form.addEventListener('submit',event=>{event.preventDefault();void savePage();});
+      actions.append(save,cancel);
+      form.append(nameLabel,name,bodyLabel,body,
+        element('small','fd-page-provenance',
+          'Markdown puro · até 64 KiB UTF-8 · salva no Forge, não no Git.'),
+        actions);
+      host.append(title,form);
+      if(message){
+        const status=element('p','fd-page-notice',message);
+        status.setAttribute('role','status');host.append(status);
+      }
+      if(outcomeUncertain){
+        host.append(button('Conferir sem repetir a gravação',()=>{
+          draft=null;message='';outcomeUncertain=false;
+          void refreshList();
+        }));
+      }
+      return;
+    }
+    if(selected){
+      host.append(button('Voltar às Pages',()=>{
+        selected=null;message='';void refreshList();
+      }));
+      host.append(element('h4','fd-page-title',selected.title));
+      note(host,'Revisão '+selected.revision+' · SHA-256 '+
+        selected.sha256.slice(0,12)+' · estado Forge, não publicação Git');
+      const actions=element('div','fd-page-actions');
+      actions.append(button('Editar Page',()=>{
+        draft={projectId:scope,pageId:selected.pageId,
+          expectedRevision:selected.revision,title:selected.title,
+          content:selected.content,dirty:false};
+        message='';redraw();
+      }),button('Reler revisão',()=>void openPage(selected.pageId)));
+      host.append(actions,element('pre','fd-page-markdown',selected.content));
+      if(message){
+        const status=element('p','fd-page-notice',message);
+        status.setAttribute('role','status');host.append(status);
+      }
+      return;
+    }
+    const actions=element('div','fd-page-actions');
+    actions.append(button('Nova Page',()=>{
+      draft={projectId:scope,pageId:null,expectedRevision:null,
+        title:'',content:'',dirty:false};
+      error='';message='';redraw();
+    }),button('Atualizar Pages',()=>void refreshList()));
+    host.append(actions);
+    if(error){note(host,error);return;}
+    if(!pages){note(host,'Consultando Pages do projeto...');return;}
+    if(truncated)note(host,'Primeiras 100 Pages; paginação ainda pendente.');
+    if(!pages.length){note(host,'Nenhuma Page registrada neste projeto.');return;}
+    for(const page of pages){
+      const row=element('div','fd-item');
+      const marker=element('span','fd-item-marker');
+      marker.setAttribute('aria-hidden','true');
+      const copy=element('div');
+      copy.append(element('strong','',page.title),
+        element('small','', 'Revisão '+page.revision+' · SHA-256 '+page.sha256.slice(0,12)));
+      row.append(marker,copy,button('Abrir Page',()=>void openPage(page.pageId)));
+      host.append(row);
+    }
+  }
+  async function refreshList(){
+    const projectId=scope,token=++generation;
+    if(!active||!projectId)return;
+    pages=null;selected=null;error='';truncated=false;
+    redraw();
+    try{
+      const result=await invoke('project_pages_list',{projectId});
+      if(!alive(projectId,token)||draft)return;
+      if(result?.schema!==LIST_SCHEMA||result.projectId!==projectId||
+         !Array.isArray(result.pages))throw Error('forge_page_list_unverified');
+      pages=result.pages;truncated=result.hasMore===true;
+    }catch{
+      if(!alive(projectId,token)||draft)return;
+      error='Não foi possível consultar as Pages neste projeto.';
+    }
+    if(alive(projectId,token))redraw();
+  }
+  async function openPage(pageId){
+    const projectId=scope,token=++generation;
+    if(!active||!projectId||draft)return;
+    try{
+      const next=await invoke('project_page_read',{projectId,pageId});
+      if(!alive(projectId,token)||draft)return;
+      if(next?.schema!==PAGE_SCHEMA||next.projectId!==projectId||
+         next.pageId!==pageId||typeof next.content!=='string')
+        throw Error('forge_page_unverified');
+      selected=next;message='';
+    }catch{
+      if(!alive(projectId,token))return;
+      message='Não foi possível reler a Page com identidade confirmada.';
+    }
+    if(alive(projectId,token))redraw();
+  }
+  async function savePage(){
+    const current=draft,projectId=scope,token=++generation;
+    if(!active||!current||busy||outcomeUncertain||current.projectId!==projectId)return;
+    let input;
+    try{input=forgePageInput(current.title,current.content);}
+    catch{message='Título inválido ou conteúdo acima de 64 KiB UTF-8.';redraw();return;}
+    const update=Boolean(current.pageId);
+    const method=update?'project_page_update':'project_page_create';
+    const payload={requestId:crypto.randomUUID(),projectId,...input,
+      ...(update?{pageId:current.pageId,expectedRevision:current.expectedRevision}:{})};
+    busy=true;message='';redraw();
+    try{
+      // Exactly ONE mutation. On timeout/uncertain reply, do not retry.
+      const receipt=await invoke(method,payload);
+      if(receipt?.status!=='succeeded'||!receipt.result?.pageId)
+        throw Error('forge_page_effect_unconfirmed');
+      const proof=await invoke('project_page_read',
+        {projectId,pageId:receipt.result.pageId});
+      if(!forgePageReadback(receipt,proof,{projectId,...input}))
+        throw Error('forge_page_readback_unconfirmed');
+      if(!alive(projectId,token)||draft!==current)return;
+      draft=null;selected=proof;error='';outcomeUncertain=false;
+      message='Page salva e relida · revisão '+proof.revision+'.';
+    }catch{
+      if(!alive(projectId,token)||draft!==current)return;
+      let conflict=false;
+      if(update){
+        const remote=await invoke('project_page_read',
+          {projectId,pageId:current.pageId}).catch(()=>null);
+        conflict=remote?.schema===PAGE_SCHEMA&&remote.projectId===projectId&&
+          remote.revision!==current.expectedRevision;
+      }
+      outcomeUncertain=true;
+      message=conflict
+        ?'Conflito: outra conversa alterou esta revisão. Seu rascunho foi preservado; confira a versão atual.'
+        :'Gravação não confirmada. Seu rascunho foi preservado. Consulte o Forge antes de tentar outra vez.';
+    }finally{
+      busy=false;
+      if(alive(projectId,token))redraw();
+    }
+  }
+  async function poll(){
+    if(!active||document.hidden||draft||busy||pollBusy||!scope)return;
+    const projectId=scope,token=generation;
+    pollBusy=true;
+    try{
+      if(selected){
+        const pageId=selected.pageId;
+        const next=await invoke('project_page_read',{projectId,pageId});
+        if(!alive(projectId,token)||draft||selected?.pageId!==pageId)return;
+        if(next?.schema===PAGE_SCHEMA&&next.projectId===projectId&&
+           next.pageId===pageId&&(next.revision!==selected.revision||
+             next.sha256!==selected.sha256)){
+          selected=next;message='Atualizada por outra conversa';redraw();
+        }
+      }else{
+        const result=await invoke('project_pages_list',{projectId});
+        if(!alive(projectId,token)||draft||selected)return;
+        if(result?.schema!==LIST_SCHEMA||result.projectId!==projectId||
+           !Array.isArray(result.pages))return;
+        if(!pages||listSignature(pages)!==listSignature(result.pages)||
+           truncated!==(result.hasMore===true)){
+          pages=result.pages;truncated=result.hasMore===true;redraw();
+        }
+      }
+    }catch{/* Preserve last verified data on transient disconnection. */}
+    finally{pollBusy=false;}
+  }
+  function enter(){
+    const projectId=getProjectId();
+    if(!projectId)return;
+    active=true;
+    if(scope!==projectId){
+      scope=projectId;pages=null;selected=null;draft=null;
+      error='';message='';truncated=false;outcomeUncertain=false;
+    }
+    if(pollTimer===null)pollTimer=setInterval(()=>{void poll();},12000);
+    void refreshList();
+  }
+  function leave(){
+    if(busy)return false;
+    if(draft?.dirty&&!window.confirm('Descartar alterações não salvas desta Page?'))
+      return false;
+    active=false;++generation;
+    draft=null;message='';outcomeUncertain=false;
+    if(pollTimer!==null){clearInterval(pollTimer);pollTimer=null;}
+    return true;
+  }
+  return Object.freeze({render,enter,leave});
+}

@@ -72,20 +72,25 @@ test('Achegue-se guide maps real owners without duplicating lifecycle or exposin
 
 
 
-test('Pages navigation is bound to the current dedicated project and renders Markdown as text',()=>{
+test('Pages navigation reuses the canonical Forge project service with CAS editor and safe Markdown',()=>{
   const html=fs.readFileSync(path.join(root,'apps/forge/product/desktop/ui.html'),'utf8');
   const ui=fs.readFileSync(path.join(root,'apps/forge/product/desktop/orchestrator-ui.mjs'),'utf8');
+  const editor=fs.readFileSync(path.join(root,'apps/forge/product/desktop/forge-pages-ui.mjs'),'utf8');
   const css=fs.readFileSync(path.join(root,'apps/forge/product/desktop/ui.css'),'utf8');
   assert.match(html,/data-fd-view="pages"/);
-  assert.match(ui,/call\('project_pages_list',\{projectId:scoped\}\)/);
-  assert.match(ui,/call\('project_page_read',\{projectId:scoped,pageId\}\)/);
-  assert.match(ui,/page\.projectId!==scoped/);
-  assert.match(ui,/generation!==fdPageLoadGeneration\|\|scoped!==projectId/);
-  assert.match(ui,/content\.textContent=fdSelectedPage\.content/);
-  assert.match(ui,/if\(fdView==='pages'\)void refreshFDPages\(\)/);
-  assert.match(ui,/fdPageLoadGeneration/);
-  assert.match(css,/\.fd-page-markdown/);
-  assert.doesNotMatch(ui,/fdSelectedPage\.content\s*\}/);
+  assert.match(ui,/mountForgePagesUi/);
+  assert.match(ui,/forgePages\.render\(list\)/);
+  assert.match(ui,/forgePages\.leave\(\)/);
+  assert.match(editor,/invoke\('project_pages_list',\{projectId\}\)/);
+  assert.match(editor,/invoke\('project_page_read',\{projectId,pageId\}\)/);
+  assert.match(editor,/invoke\(method,payload\)/);
+  assert.match(editor,/expectedRevision:current\.expectedRevision/);
+  assert.match(editor,/readback|forgePageReadback/);
+  assert.match(editor,/node\.textContent=text/);
+  assert.doesNotMatch(editor,/innerHTML\s*=/);
+  assert.match(editor,/if\(!active\|\|document\.hidden\|\|draft\|\|busy/);
+  assert.match(css,/\.fd-page-editor/);
+  assert.doesNotMatch(ui,/fdPagesScope|refreshFDPages|fdPageLoadGeneration/);
 });
 
 test('Achegue-se App never treats gateway presence as this ChatGPT client binding',()=>{
