@@ -104,6 +104,8 @@ test('Forge workbench is one three-column renderer with safe progress and verifi
   }
   assert.ok(html.includes('sandbox=""'));
   assert.match(module,/buildStaticPreviewSource\(file\.content\)/);
+  assert.match(module,/else if\(nearEnd\)list\.scrollTop=list\.scrollHeight/);
+  assert.match(module,/show\(\{historyPage:true\}\)/);
   assert.match(module,/file\.verified!=='local_readback'/);
   assert.match(module,/file\.path!=='index\.html'/);
   assert.match(module,/preview\.getAttribute\('sandbox'\)!==''/);
