@@ -376,10 +376,15 @@ test('Windows Owner status verifies real child loopback listener and rejects unr
   const claim={projectId,taskId:f.taskId,repository:REPO,
     claimToken:f.claim.claimToken,claimGeneration:f.claim.claim.generation};
   const head=git(f.root,'rev-parse','HEAD');
+  const net=await import('node:net');
+  const probe=net.createServer();
+  await new Promise((resolve,reject)=>{probe.once('error',reject);probe.listen(0,'127.0.0.1',resolve);});
+  const selectedPort=probe.address().port;
+  await new Promise(resolve=>probe.close(resolve));
   const first=await f.kernel.service.invoke(f.kernel.context,'repository_process_start',{
-    ...claim,requestId:'preview_listener_physical_start',expectedHeadSha:head,
-    argv:[process.execPath,'-e','const s=require("node:http").createServer((q,r)=>r.end("ok"));s.listen(0,"127.0.0.1",()=>console.log(s.address().port));setTimeout(()=>s.close(),40000)'],
-    timeoutMs:45000});
+    ...claim,requestId:'preview_listener_physical_start',expectedHeadSha:head,previewPort:selectedPort,
+    argv:[process.execPath,'-e','const s=require("node:http").createServer((q,r)=>r.end("ok"));s.listen('+selectedPort+',"127.0.0.1",()=>console.log(s.address().port));setTimeout(()=>s.close(),55000)'],
+    timeoutMs:60000});
   const processId=first.result.processId;
   try{
     let selected;
@@ -396,10 +401,24 @@ test('Windows Owner status verifies real child loopback listener and rejects unr
     assert.equal(proof.previewListener.origin,'http://127.0.0.1:'+selected);
     assert.equal(proof.previewListener.gitHeadSha,head);
     assert.equal(proof.previewListener.browserNavigationAuthorized,false);
+    assert.equal(first.result.previewPort,selectedPort);
+    const live=await port.livePreview(projectId);
+    assert.equal(live.verified,true);
+    assert.equal(live.processId,processId);
+    assert.equal(live.port,selectedPort);
+    assert.equal((await port.livePreview('project_other')).verified,false);
     const other=await port.status({...claim,processId,previewPort:selected===65535?65534:selected+1});
     assert.equal(other.previewListener.verified,false);
     assert.equal(Object.hasOwn(other.previewListener,'origin'),false);
   }finally{
     await port.stop({...claim,processId});
+    assert.equal((await port.livePreview(projectId)).verified,false);
+    // Stop is an accepted request, not proof of process exit; wait for the
+    // supervised child to release its Windows working-directory handle.
+    for(let n=0;n<100;n++){
+      if(!port.live.has(processId))break;
+      await new Promise(resolve=>setTimeout(resolve,100));
+    }
+    assert.equal(port.live.has(processId),false);
   }
 });

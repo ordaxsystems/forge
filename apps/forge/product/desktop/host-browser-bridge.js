@@ -206,6 +206,12 @@
     providerDiagnostic:[],getObserverMode:[],setObserverMode:['mode'],login:[],home:[],reload:[],setChatVisible:['visible']
   };
   for(const [name,parameters] of Object.entries(methods))api[name]=(...args)=>invoke(name,...parameters.map((_,index)=>args[index]));
+  api.forgeLivePreviewStatus=async projectId=>{
+    if(!await ready||transportState!=='ready')throw Error('host_session_required');
+    const response=await fetch('/api/live-preview?projectId='+encodeURIComponent(projectId),{credentials:'same-origin',cache:'no-store'});
+    if(!response.ok)throw Error('forge_preview_status_unavailable');
+    return response.json();
+  };
   api.chatgptPlanLogin=async()=>{
     const result=await invoke('chatgptPlanLogin');
     let authorization;

@@ -355,6 +355,12 @@ export function createHostApplication({productRoot,dataRoot,environment=process.
     const server=createHostBrowserServer({productRoot:resolvedProductRoot,assetsRoot,invoke,
       presentationName:selectedEdition?.label??null,
       readAsset:id=>store.getAsset(String(id)),
+      readLivePreview:async projectId=>{
+        const scope=readDedicatedForgeProject(store);
+        if(!scope||scope.projectId!==projectId||!service.repositoryProcessPort?.livePreview)
+          return {schema:'forge.live-preview/1',projectId,verified:false};
+        return service.repositoryProcessPort.livePreview(projectId);
+      },
       onShutdown});
     hostServer=server;
     return server;

@@ -168,9 +168,9 @@ test('host maps only declared UI methods to existing handlers and sanitizes resu
     assert.equal((await invoke({method:'arbitraryEval',args:[]})).status,404);
     const preload=await fs.readFile(path.join(productRoot,'desktop','preload.cjs'),'utf8');
     const bridge=await fs.readFile(path.join(productRoot,'desktop','host-browser-bridge.js'),'utf8');
-    const hostOnlyMethods=new Set(['chatgptPlanStatus','chatgptPlanLogin','chatgptPlanDisconnect']);
+    const hostOnlyMethods=new Set(['chatgptPlanStatus','chatgptPlanLogin','chatgptPlanDisconnect','forgeUserNoteCreate']);
     for(const method of Object.keys(HOST_BROWSER_METHODS)) {
-      if(hostOnlyMethods.has(method))assert.doesNotMatch(preload,new RegExp(`^\\s{2}${method}:`,'m'),`${method} is a Host-only OAuth flow`);
+      if(hostOnlyMethods.has(method))assert.doesNotMatch(preload,new RegExp(`^\\s{2}${method}:`,'m'),`${method} is a Host-only method`);
       else assert.match(preload,new RegExp(`^\\s{2}${method}:`,'m'),`missing native UI method ${method}`);
       assert.match(bridge,method==='chatgptPlanLogin'?/api\.chatgptPlanLogin\s*=/:new RegExp(`\\b${method}:`),`missing host UI method ${method}`);
     }
@@ -260,4 +260,36 @@ test('edition Host derives branding from manifest without a second UI or source 
     productRoot,assetsRoot:path.join(productRoot,'data','assets'),
     invoke:async()=>null,presentationName:''
   }),/forge_host_presentation_name_invalid/);
+});
+
+
+test('live Preview is authenticated, scoped to the current verified process and exact origin',async()=>{
+  const projectId='project_preview-fixture',processId='process_12345678-1234-1234-1234-123456789abc';
+  let proof={schema:'forge.live-preview/1',projectId,processId,port:5175,origin:'http://127.0.0.1:5175',verified:true};
+  let calls=0;
+  const server=createHostBrowserServer({productRoot,assetsRoot:path.join(productRoot,'data','assets'),invoke:async()=>null,
+    readLivePreview:async id=>{calls++;return id===projectId?proof:null;}});
+  const {origin}=await server.listen();
+  const url=origin+'/preview/live?projectId='+projectId+'&processId='+processId;
+  try{
+    assert.equal((await fetch(url)).status,401);
+    assert.equal(calls,0);
+    const session=await fetch(origin+'/api/session',{method:'POST',headers:{Origin:origin,'Content-Type':'application/json'},body:'{}'});
+    const cookie=session.headers.get('set-cookie').split(';',1)[0],headers={Cookie:cookie};
+    assert.equal((await fetch(url,{headers:{...headers,'Sec-Fetch-Site':'same-site'}})).status,403);
+    const status=await fetch(origin+'/api/live-preview?projectId='+projectId,{headers});
+    assert.deepEqual(await status.json(),{schema:proof.schema,projectId,verified:true,processId,port:5175});
+    const frame=await fetch(url,{headers});
+    assert.equal(frame.status,200);
+    assert.match(frame.headers.get('content-security-policy'),/frame-src http:\/\/127\.0\.0\.1:5175;/);
+    assert.equal(frame.headers.get('x-frame-options'),'SAMEORIGIN');
+    assert.match(await frame.text(),/f\.credentialless=true/);
+    assert.equal((await fetch(url.replace(processId,'process_aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'),{headers})).status,404);
+    assert.equal((await fetch(url.replace(projectId,'project_other'),{headers})).status,404);
+    proof={...proof,origin:'http://127.0.0.1:8000'};
+    assert.equal((await fetch(url,{headers})).status,404);
+    proof={...proof,origin:'http://127.0.0.1:5175',verified:false};
+    assert.equal((await fetch(url,{headers})).status,404);
+    assert.equal((await (await fetch(origin+'/api/live-preview?projectId='+projectId,{headers})).json()).verified,false);
+  }finally{await server.close();}
 });
