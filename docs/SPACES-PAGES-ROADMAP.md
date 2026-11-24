@@ -176,7 +176,7 @@ As operações usam `forge_project_pages` e `forge_project_page_revisions` **den
 
 **Ainda pendente:** uma segunda conversa GPT humana realizar a retomada completa e aceitar trabalho real após reconciliação autorizada; documentação/referências externas verificáveis; paginação de revisões e vínculos; novo instalador Electron (a etiqueta continua `0.2.0-alpha.48`).
 
-## S3 — Forge MCP conduz a apresentação no aplicativo (incremento candidato — 24/11/2026)
+## S3 — Forge MCP conduz a apresentação no aplicativo (navegação e texto verificados — 24/11/2026)
 
 **Regra de produto:** o GPT opera pelas ferramentas do **Forge MCP**. O mesmo Forge App, aberto pelo usuário, é o braço **visual, observável e persistente** das ações reais. Abrir, aplicar lotes de texto, salvar, inspecionar, testar, navegar entre áreas, mostrar Pages e selecionar Task devem refletir na interface enquanto o MCP avança. Não basta uma tela estática de processos antigos. Nunca simular digitação, inventar progresso ou concluir uma Task só porque houve movimento de tela.
 
@@ -191,3 +191,18 @@ As operações usam `forge_project_pages` e `forge_project_page_revisions` **den
 - O layout e a paleta existentes foram preservados. Não há segundo Host, processo, renderer, armazenamento ou escritor do produto Achegue-se.
 
 **Critérios físicos obrigatórios antes de marcar concluído:** CI e testes regressivos verdes; confirmação MCP→Host→janela real mostrando a troca de tela e a Page correta; observação do texto/Task correta sem edição fictícia; manter 1 Host/1 janela; comprovar que a UI não se tornou escritor de arquivos de produto; registrar o recibo e seu resultado. O código candidato e testes unitários **não equivalem** a instalação/aceitação física.
+
+### Aceitação física S3 — Forge Achegue-se (24/11/2026)
+
+**Entrega integrada:** PR [#24](https://github.com/ordaxsystems/forge/pull/24), commit `57b202c15384449402fecf79fa7d8f938e53d96e`; correção de identidade da Task na PR [#25](https://github.com/ordaxsystems/forge/pull/25), commit `4337388ef095acffa7e72599952902656cb3eb01`. Os três gates oficiais (`edition-contract`, `forge-app`, `forge-git`) passaram nas duas PRs. Testes focados para o bug Work.id: 8/8 aprovados no Windows.
+
+**Provas pelo Forge MCP e UI real, preservadas no SQLite:**
+- `project_presentation_set` abriu a seção **Pages** e a Page `page_527250ce-b197-4921-8033-c3497523d03e` no painel Forge Achegue-se (revisão de apresentação 1).
+- A própria Page foi editada **pelo Forge MCP**, com recibo `command_e951cd25-b483-4aa3-a724-da644a1abad0`, revisão **4** e SHA-256 `c2e1f1100d59ba0bb7fd7b81eade79ce68decdbf66647d016ae6b019b71df8a8`. O navegador verificou a seção nova “Aceitação visual MCP → Forge App”, o título, a revisão e o prefixo do hash no painel.
+- O MCP abriu **Trabalho ao vivo** com `task_03d8978f-848d-4b70-8f37-c02b2a4c205d`; o painel mostrou “Task selecionada” e o rascunho real `tests/e2e/business-photo-gallery.spec.ts` na revisão salva 4, pertencente a essa Task no `repository_document_list`.
+- A área **Tarefas** mudou de tela, mas inicialmente não destacou o Work porque `work_list` retorna `works[].id`, não `works[].taskId`. A PR #25 corrigiu esse mapeamento, e o navegador confirmou a linha “Evolução contínua do Achegue-se pelo GPT e Forge MCP · Aguardando · selecionada pelo MCP”.
+- Após integração à `main` e nova abertura **pelo launcher canônico** (sem processo temporário de diagnóstico), o navegador confirmou **Trabalho ao vivo — Achegue-se**, apresentação revisão **6**, a Task correta e o documento salvo correto. Estado final observado no Windows: **1 Host Node da edição, 1 janela Forge Achegue-se, Forge MCP online, checkout local da main limpo**.
+
+**Cuidados operacionais:** uma chamada repetida do executor remoto devolveu um resultado anterior do launcher com URL/porta já inativa. A recuperação foi obtida por uma nova invocação, validação do processo e da porta real, e uso transitório do processo supervisionado apenas para diagnóstico; **esse processo temporário foi encerrado antes da prova final do launcher normal**. Não confiar apenas na mensagem “UI aberta” sem verificar processo, HTTP e janela.
+
+**Limites sem falsos sucessos:** o recibo histórico `repository_process_start` continua **uncertain** e não foi reconciliado, repetido nem marcado como sucesso; nenhuma Task foi reclamada para executar código do Achegue-se. A suíte local ampla `npm test` não foi aprovada integralmente (registrou falhas de testes antigos e chegou ao timeout); os gates oficiais e os testes direcionados citados passaram. Não houve novo instalador Electron nem alteração de versão de distribuição `0.2.0-alpha.48`. A homologação deste recorte comprova **apresentação, navegação e texto persistido**, não execução autônoma GPT, testes de produção ou deploy do Achegue-se.
