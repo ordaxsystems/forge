@@ -42,6 +42,15 @@ export function forgeContinuationDecision({handoff,plan,taskId=null}={}) {
     blockers.push('unresolved_command_receipts');
   if(plan.workCount===0)blockers.push('plan_needs_reconciliation');
   if(taskId!==null&&selected){
+    // The handoff is read-only: even if a chat label resembles the caller,
+    // a live claim belongs to the holder of its secret token, never a label.
+    // Another conversation must not infer dispatch rights from an idle plan.
+    const claim=handoff.selectedTask?.claim;
+    if(claim!==null&&claim!==undefined){
+      if(claim.state==='occupied')blockers.push('selected_task_claim_occupied');
+      else if(!['released','expired'].includes(claim.state))
+        blockers.push('selected_task_claim_state_unverified');
+    }
     if(selected.state==='running')blockers.push('selected_task_occupied');
     if(selected.state==='uncertain')blockers.push('selected_task_uncertain');
     if(selected.state==='failed')blockers.push('selected_task_failed_needs_review');
@@ -74,6 +83,10 @@ export function forgeContinuationDecision({handoff,plan,taskId=null}={}) {
     // the existing Forge receipts and live provider/session admission.
     automaticDispatchAllowed:false,
     taskLeaseGranted:false,
+    // No identity proof or claim token is carried by a handoff. Acquisition
+    // or renewal must still happen through the existing atomic work_claim.
+    taskClaimRequired:taskId!==null,
+    claimOwnershipVerified:false,
     githubLiveVerified:false,
     providerMessagesSent:0,
     nextStep:blockers.length?'reconcile_blockers':

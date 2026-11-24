@@ -116,6 +116,24 @@ export function forgeProjectHandoffView(store,projectId,{taskId=null}={}) {
       taskLeaseGranted:false,providerMessagesSent:0};
   })();
   const recentFileWrites=forgeProjectFileReceiptView(store,projectId,{limit:8});
+  // A new GPT conversation can discover knowledge linked to this exact Work
+  // without copying Page content into a second store or granting a claim.
+  // Legacy databases without the S2 link table remain readable.
+  const linkedPages=task?.kind==='work'?(()=>{
+    const exists=db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='forge_project_page_task_links'").get();
+    const rows=exists?db.prepare(`SELECT p.id AS pageId,p.title,p.revision,
+      p.sha256 AS sha256,l.created_at AS linkedAt
+      FROM forge_project_page_task_links l
+      JOIN forge_project_pages p ON p.id=l.page_id AND p.project_id=l.project_id
+      WHERE l.project_id=? AND l.task_id=?
+      ORDER BY l.created_at DESC,l.page_id ASC LIMIT 25`)
+      .all(projectId,task.id):[];
+    return {schema:'ordax.forge.handoff-linked-pages/1',projectId,
+      taskId:task.id,pages:rows.slice(0,24),hasMore:rows.length>24,
+      source:'canonical_forge_sqlite_page_task_links',
+      fullPageReadRequired:true,physicalFilesVerified:false,
+      taskExecutionVerified:false};
+  })():null;
   const selectedTask=task?{
     taskId:task.id,title:task.title,kind:task.kind,localStatus:task.status,
     orchestratorId:task.orchestratorId,claim:claims.get(task.id)||null,
@@ -125,6 +143,7 @@ export function forgeProjectHandoffView(store,projectId,{taskId=null}={}) {
     schema:'ordax.forge.project-handoff/1',project,
     projectMissions:forgeProjectMissionsView(store,projectId),
     selectedTask,
+    linkedPages,
     provenance:{source:'canonical_app_sqlite',createdFor:'read_only_continuity',
       providerMessagesAreNotArtifactProof:true,physicalFilesInspected:false,
       acceptanceCriteriaVerified:false,semanticReviewPerformed:false},
@@ -144,8 +163,11 @@ export function forgeProjectHandoffView(store,projectId,{taskId=null}={}) {
       messagesTruncated:counts.messages>messageRows.length,
       acceptedMemoryTruncated:counts.acceptedMemories>memories.length,
       unresolvedCommandsTruncated:counts.unresolvedCommands>unresolved.length,
-      fileWriteReceiptsTruncated:recentFileWrites.truncated},
+      fileWriteReceiptsTruncated:recentFileWrites.truncated,
+      linkedPagesTruncated:linkedPages?.hasMore===true},
     nextSession:{automaticSendAllowed:false,automaticRotationPerformed:false,
+      taskClaimRequired:task?.kind==='work',
+      linkedPagesRequireRead:Boolean(linkedPages?.pages.length),
       requiresExplicitAuthorizedChatSession:true,
       checkUncertainReceiptsBeforeRetry:taskId===null
         ?counts.unresolvedCommands>0:receiptAdmission.blockingUnresolvedCommands>0,

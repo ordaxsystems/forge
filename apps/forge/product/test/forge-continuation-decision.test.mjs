@@ -124,6 +124,29 @@ test('coordinator handoff is readable but cannot masquerade as a Work',()=>{
   assert.equal(result.taskLeaseGranted,false);
 });
 
+test('a live claim blocks a second chat even when Work appears dispatchable',()=>{
+  const selected={taskId:'task_alpha',kind:'work',
+    claim:{state:'occupied',chatLabel:'first conversation',generation:4}};
+  const occupied=forgeContinuationDecision({
+    handoff:handoff({selectedTask:selected}),plan:plan(),taskId:'task_alpha'});
+  assert.ok(occupied.blockedReasons.includes('selected_task_claim_occupied'));
+  assert.equal(occupied.taskClaimRequired,true);
+  assert.equal(occupied.claimOwnershipVerified,false);
+  assert.equal(occupied.taskLeaseGranted,false);
+  assert.equal(occupied.automaticDispatchAllowed,false);
+  assert.equal(occupied.nextStep,'reconcile_blockers');
+  const expired=forgeContinuationDecision({
+    handoff:handoff({selectedTask:{...selected,claim:{state:'expired'}}}),
+    plan:plan(),taskId:'task_alpha'});
+  assert.ok(!expired.blockedReasons.includes('selected_task_claim_occupied'));
+  assert.equal(expired.taskClaimRequired,true,
+    'expired claims still require an explicit, atomic acquisition');
+  const malformed=forgeContinuationDecision({
+    handoff:handoff({selectedTask:{...selected,claim:{state:'unknown'}}}),
+    plan:plan(),taskId:'task_alpha'});
+  assert.ok(malformed.blockedReasons.includes('selected_task_claim_state_unverified'));
+});
+
 test('no registered work requires canonical plan reconciliation',()=>{
   const result=forgeContinuationDecision({
     handoff:handoff({selectedTask:null}),plan:plan({workCount:0,workers:[],candidates:[]})
