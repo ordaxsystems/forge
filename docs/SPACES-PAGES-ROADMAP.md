@@ -115,6 +115,14 @@ As operações usam `forge_project_pages` e `forge_project_page_revisions` **den
 
 **Defeito real descoberto em smoke do Chromium:** o Host autorizava apenas um mapa explícito de módulos; a nova importação retornava 401, deixando o dashboard em branco. Acrescentada a única rota `/forge-pages-ui.mjs` à allowlist existente, com teste de 200 no módulo e 401 para caminhos não listados. Não ampliar o acesso genérico ao filesystem.
 
-**Provas da candidata:** teste focal de Pages, Host e tela **11/11 PASS** no Windows autorizado. Ainda faltam CI completo, integração à `main`, reinício gracioso do Host único para recarregar sua allowlist e E2E da edição visual: modificar a Page pelo navegador e confirmar nova revisão pelo Forge MCP, sem escrever no checkout Achegue-se.
+**Provas da PR #16 (integrada à main):** testes focais **11/11 PASS** e os três checks oficiais aprovados. Commit `6874ee3abfb242a4700e3129ac2fe5e1f8a7cca0`. O Host anterior foi encerrado via `/api/shutdown` e reaberto pelo launcher canônico com **uma janela e um Host**. O smoke Chromium confirmou a Page nativa, a revisão 2 e a navegação visível. A primeira tentativa de salvar pela UI foi corretamente bloqueada, sem alteração de revisão e sem replay.
+
+### Gate de política — autoria humana de Pages, sem executor paralelo
+
+**Causa raiz comprovada:** `assertPassiveUiOperation` bloqueava toda mutação em uma edição dedicada, inclusive `project_page_create` e `project_page_update`. O Host retornava erro ao salvar uma Page; o editor preservou o rascunho sem reexecutar. O Forge MCP continuou apto a atualizar o mesmo documento; nenhuma edição do checkout Achegue-se ocorreu.
+
+**Correção estritamente escopada em revisão:** permitir **somente** essas duas operações de conhecimento Forge na interface humana dedicada. Usar o **mesmo** `OrchestratorService`, a mesma autorização de projeto, receipts idempotentes, CAS e leitura SHA-256 da entidade Page. Manter `repository_document_apply/save`, Git, processos, tarefas, claims, permissões e efeitos externos *exclusivos do Forge MCP*. A ponte `tools/call` do renderer permanece incapaz de executar uma mutação MCP, inclusive as duas operações de Pages; isso não é um túnel para efeitos externos.
+
+**Gate seguinte:** teste unitário de política, CI, merge e novo E2E real Chromium UI→Host→SQLite→Forge MCP com revisão/hash confirmado. Só então considerar a edição visual homologada.
 
 **Não afirmar:** editor Electron instalado, Pages em múltiplas instâncias, rastreabilidade Page↔Task, busca/paginação ou produto Achegue-se publicado, até passar os gates próprios.

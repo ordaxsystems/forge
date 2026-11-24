@@ -35,9 +35,17 @@ test('App native renderer can read canonical data, but not execute GPT, agents o
       operation+' remains Forge MCP capability');
   assert.throws(()=>assertPassiveUiOperation('unknown'),/forge_passive_ui_operation_unknown/);
   for(const operation of PASSIVE_UI_STORAGE_OPERATIONS){
-    assert.throws(()=>assertPassiveUiOperation(operation,{dedicatedProject:true}),
+    if(['project_page_create','project_page_update'].includes(operation))
+      assert.doesNotThrow(()=>assertPassiveUiOperation(operation,{dedicatedProject:true}),
+        'Forge-owned Pages are human-authored knowledge, not external effects');
+    else assert.throws(()=>assertPassiveUiOperation(operation,{dedicatedProject:true}),
       /forge_dedicated_app_mcp_only/,operation);
   }
+  for(const operation of ['repository_document_apply','repository_document_save',
+    'repository_file_write','project_file_write','project_command_run','work_progress',
+    'work_claim','project_repository_set','work_draft_set'])
+    assert.throws(()=>assertPassiveUiOperation(operation,{dedicatedProject:true}),
+      /forge_dedicated_app_mcp_only/,operation);
   assert.doesNotThrow(()=>assertPassiveUiOperation('projects_list',{dedicatedProject:true}));
   assert.doesNotThrow(()=>assertPassiveUiOperation('work_repositories',{dedicatedProject:true}));
 });
@@ -47,7 +55,8 @@ test('MCP protocol bridge from renderer cannot bypass the passive UI boundary',(
   assert.doesNotThrow(()=>assertPassiveUiMcpMessage({method:'tools/call',
     params:{name:'forge_work_list'}}));
   for(const name of ['forge_project_command_run','forge_work_claim','forge_project_file_write',
-    'forge_repository_file_read','forge_repository_files_list','forge_repository_inspect']){
+    'forge_repository_file_read','forge_repository_files_list','forge_repository_inspect',
+    'forge_project_page_create','forge_project_page_update']){
     assert.throws(()=>assertPassiveUiMcpMessage({method:'tools/call',params:{name}}),
       /forge_passive_app_mcp_only/,name);
   }
