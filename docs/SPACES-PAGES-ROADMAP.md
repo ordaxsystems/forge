@@ -159,3 +159,15 @@ As operações usam `forge_project_pages` e `forge_project_page_revisions` **den
 **Distinção de aceitação:** a **busca real** está homologada MCP→Host→UI; a **paginação de mais de 100 Pages** foi comprovada em SQLite/teste de integração, não em um acervo real de mais de 100 Pages na janela atual (o projeto possui apenas uma). Não afirmar que o teste físico de lotes múltiplos foi realizado. A distribuição Electron segue identificada como `0.2.0-alpha.48`; novo instalador não foi publicado.
 
 **Próxima frente S2:** referencias documentais verificáveis, paginação de revisões/vínculos e retomada entre conversas de Tasks sob claims/recibos reais. Nenhum vínculo Page↔Task equivale a execução concluída, e nenhum recibo histórico incerto deve ser repetido automaticamente.
+
+## S2 — incremento 3: retomada entre conversas com Pages e claims (candidato — 24/11/2026)
+
+**Lacuna encontrada:** o Forge já possuía `project_handoff`, Work claims com token/generation e recibos de comandos incertos, porém o handoff não trazia as Pages vinculadas à Task e a decisão somente de leitura não sinalizava um claim ainda ocupado por outra conversa. Isso poderia sugerir continuação a partir do plano mesmo sem haver lease concedida. **Não criar outro orquestrador nem nova ferramenta MCP**.
+
+- O `project_handoff(projectId,taskId)` inclui `linkedPages` para uma **Task de trabalho** selecionada: IDs, título, revisão e hash das Pages vinculadas, limitados a 24 itens e com `hasMore`. O conteúdo não é duplicado; outra conversa usa `project_page_read` com o mesmo projeto. O handoff sem Task e o chat coordenador não recebem relações executáveis.
+- A decisão `forgeContinuationDecision` trata claim `occupied` como **bloqueio**, mesmo quando o work plan sugere Task livre. Chat label não atesta identidade; nenhum handoff carrega token, concede lease, envia GPT ou confirma Git. Estado de claim desconhecido é bloqueado de forma fail-closed.
+- Uma conversa substituta só pode avançar depois de reconciliar recibos relevantes e **adquirir claim explicitamente** pela ferramenta canônica `work_claim`; a generation bloqueia mutações do proprietário anterior.
+- Teste candidato em Store SQLite com duas identidades de cliente: A obtém claim, B consulta Page e handoff mas não toma o lease; após liberação explícita B obtém uma generation maior; escrita de A é recusada; o histórico sobrevive ao restart; recibo externo incerto bloqueia nova aquisição sem replay.
+- Sem alteração de arquivos do Achegue-se, grants, transportes, catálogo de ferramentas, host ou distribuição Electron neste incremento. Não afirmar continuidade automática ou duas conversas GPT humanas reais antes de comprovação física e aprovação da CI.
+
+**Gates:** CI integral e testes locais de handoff/claims/contas/grants; E2E de consulta do handoff na instância Forge real; validar convivência com Task já ocupada, histórico e Page vinculada, sem apropriação de claims e sem repetir recibos históricos incertos.
