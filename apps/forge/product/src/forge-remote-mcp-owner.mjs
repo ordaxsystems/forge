@@ -97,6 +97,7 @@ export function createForgeRemoteMcpOwner({
 const NODE_SQLITE_OPERATIONS=new Set([
   'status','projects_list','forge_discover','project_context','project_repositories','ordax_devices','ordax_native_session_open','ordax_repository_probe','ordax_execution_preflight',
   'project_pages_list','project_page_read','project_page_revisions',
+  'project_page_task_links','project_page_task_link_set',
   'project_page_create','project_page_update',
   'project_memory','project_memory_propose','project_administrator_snapshot',
   'repository_document_list','repository_document_snapshot','repository_document_events',

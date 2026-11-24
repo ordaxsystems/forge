@@ -9,6 +9,18 @@ test('Page save and conflict notices precede long Markdown and editor fields',()
   assert.match(code,/host\.append\(actions\);\s*if\(message\)\{[\s\S]{0,180}host\.append\(status\);[\s\S]{0,80}host\.append\(element\('pre','fd-page-markdown'/);
 });
 
+test('Page detail renders only verified Task references and keeps writes MCP-only',()=>{
+  const code=readFileSync(new URL('../desktop/forge-pages-ui.mjs',import.meta.url),'utf8');
+  const policy=readFileSync(new URL('../src/forge-passive-ui-policy.mjs',import.meta.url),'utf8');
+  assert.match(code,/invoke\('project_page_task_links',\{projectId,pageId\}\)/);
+  assert.match(code,/result\.projectId!==projectId\|\|result\.pageId!==pageId/);
+  assert.match(code,/x\.pageId!==pageId\|\|typeof x\.taskId!=='string'/);
+  assert.match(code,/element\('strong','',link\.taskTitle\)/);
+  assert.match(code,/referência, não prova de execução/);
+  assert.doesNotMatch(code,/invoke\('project_page_task_link_set'/);
+  assert.doesNotMatch(policy,/DEDICATED_UI_PAGE_STORAGE=new Set\(\[[^\]]*project_page_task_link_set/);
+});
+
 test('Forge Pages editor preserves Markdown bytes and validates strict input limits',()=>{
   const markdown='  # Introdução\n\n- **Primeiro**\n<iframe>não executar</iframe>\n';
   assert.deepEqual(forgePageInput('  Plano da galeria  ',markdown),

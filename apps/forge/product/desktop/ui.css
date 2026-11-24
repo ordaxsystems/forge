@@ -2272,6 +2272,10 @@ body.forge-dedicated-dashboard .chat-column > :not(#forgeDedicatedDashboard){dis
 .fd-page-editor textarea{font:13px/1.55 ui-monospace,SFMono-Regular,Consolas,monospace;resize:vertical;min-height:280px;max-height:65vh}
 .fd-page-editor input:focus,.fd-page-editor textarea:focus{border-color:#67ae99;box-shadow:0 0 0 2px #245146}
 .fd-page-notice{color:#efc97d;font-size:12px;line-height:1.5;overflow-wrap:anywhere}
+.fd-page-linked-tasks{border-top:1px solid #34454d;margin-top:18px;padding-top:12px}
+.fd-page-task-reference{display:flex;flex-direction:column;gap:4px;margin:8px 0;padding:10px 12px;border:1px solid #34454d;border-radius:8px;overflow-wrap:anywhere}
+.fd-page-task-reference strong{font-size:13px;color:#e6eeee}
+.fd-page-task-reference small{font-size:11px;color:#a3b7ba}
 
 .fd-item>.fd-page-action{margin-left:auto;flex:none}
 @media (max-width:650px){.fd-item>.fd-page-action{margin-left:0}.fd-page-markdown{padding:12px}}

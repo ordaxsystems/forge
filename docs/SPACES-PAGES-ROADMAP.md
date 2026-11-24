@@ -128,3 +128,18 @@ As operações usam `forge_project_pages` e `forge_project_page_revisions` **den
 **Ajuste UX após o E2E:** o teste de apresentação inicialmente procurou a mensagem `Page salva e relida` em texto truncado a 500 caracteres; a gravação havia funcionado e o Forge MCP confirmou o hash. O aviso estava renderizado **depois** do Markdown longo e podia ficar fora da primeira dobra. A correção coloca avisos de sucesso/conflito **antes** do corpo da Page e antes dos campos do editor, com teste de regressão específico. Este ajuste é visual, não cria segundo caminho de escrita nem altera o contrato MCP.
 
 **Não afirmar:** editor Electron instalado, Pages em múltiplas instâncias, rastreabilidade Page↔Task, busca/paginação ou produto Achegue-se publicado, até passar os gates próprios.
+
+## S2 — incremento 1: vínculos canônicos Page↔Task (23/11/2026)
+
+**Objetivo:** permitir que uma Page de conhecimento do Forge aponte para uma Task real e que outra conversa possa consultar o vínculo pelo mesmo MCP, sem copiar o texto da Task, sem criar claim, sem inferir execução ou acesso ao checkout.
+
+**Implementação candidata nesta branch:**
+- Tabela forge_project_page_task_links no **SQLite canônico existente**, com project_id, FK para Page/Task e índice por Task. Sem serviço, processo, Worker, banco ou armazenamento externo adicional.
+- Duas operações: forge_project_page_task_links (leitura por **Page ou Task**, com escopo obrigatório de projeto) e forge_project_page_task_link_set (ligar/desligar, recibo idempotente), reusando OrchestratorService, acesso do contexto e lab_command_receipts. Só aceita Tasks de trabalho; o chat do coordenador e Tasks de outros projetos são rejeitados.
+- O catálogo Node Owner dedicado passa de **61 para 63 ferramentas**, abaixo do teto 64. Não elevar o limite nem publicar mutações de Git ou processos através da UI.
+- A área Pages exibe **Tasks relacionadas** com título e ID retornados pelo contrato autenticado; o renderer não possui botão nem permissão de adicionar/remover vínculo. Edição das relações é feita pelo Forge MCP. O conteúdo não é executado nem tratado como HTML.
+- Consulta limitada às primeiras 100 relações com hasMore explícito. **Paginação real, busca, indexação, referência documental e retomada cross-chat ainda pendentes**; a relação não aprova automaticamente uma Task ou recupera um Run.
+
+**Provas locais:** 18/18 testes direcionados PASS, incluindo ida/volta Page↔Task, idempotência, persistência depois de fechar/reabrir SQLite, Task do coordenador rejeitada, isolamento entre projetos, limite MCP e integração de UI. **Não homologar esta funcionalidade na instância instalada antes da CI, merge e E2E Forge MCP→Host→UI.**
+
+**Próximo gate:** promover pela PR somente após os checks oficiais; ativar o Host único e vincular uma Task existente à Page já persistida pela ferramenta real; conferir leitura inversa e renderização no aplicativo sem alterar arquivos do Achegue-se. Separadamente, implementar busca/paginação cursorizada e continuar a recuperação de trabalho com claims atuais — sem replay de comando histórico incerto.

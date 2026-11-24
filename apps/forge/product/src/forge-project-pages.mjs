@@ -61,6 +61,15 @@ export class ForgeProjectPages {
         updated_at TEXT NOT NULL,
         PRIMARY KEY(page_id,revision)
       );
+      CREATE TABLE IF NOT EXISTS forge_project_page_task_links (
+        project_id TEXT NOT NULL REFERENCES lab_projects(id) ON DELETE CASCADE,
+        page_id TEXT NOT NULL REFERENCES forge_project_pages(id) ON DELETE CASCADE,
+        task_id TEXT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+        created_at TEXT NOT NULL,
+        PRIMARY KEY(page_id,task_id)
+      );
+      CREATE INDEX IF NOT EXISTS forge_project_page_task_links_task
+        ON forge_project_page_task_links(project_id,task_id,created_at DESC);
     `);
   }
   project(projectId){
@@ -128,5 +137,60 @@ export class ForgeProjectPages {
       (page_id,revision,title,content_sha256,updated_at) VALUES(?,?,?,?,?)`)
       .run(pageId,revision,nextTitle,hash,now);
     return this.read({projectId,pageId});
+  }
+  // Links are references to an existing Forge Work, not a copy of its
+  // conversation, its claim lease, or evidence of repository changes.
+  task(projectId,taskId){
+    requireProjectId(projectId);
+    if(typeof taskId!=='string'||!projectPattern.test(taskId))
+      throw Error('forge_page_task_id_invalid');
+    const found=this.db.prepare(`SELECT t.id,t.title FROM tasks t
+      JOIN lab_task_bindings b ON b.task_id=t.id
+      JOIN lab_projects p ON p.id=b.project_id
+      WHERE t.id=? AND b.project_id=? AND b.kind='work'
+        AND t.workspace_session_id=p.workspace_session_id`).get(taskId,projectId);
+    if(!found)throw Error('forge_page_task_unavailable');
+    return found;
+  }
+  taskLinks({projectId,pageId,taskId}){
+    this.project(projectId);
+    if(Boolean(pageId)===Boolean(taskId))
+      throw Error('forge_page_link_selector_required');
+    if(pageId&&!this.row(projectId,pageId))throw Error('forge_page_unavailable');
+    if(taskId)this.task(projectId,taskId);
+    const where=pageId?'l.page_id=?':'l.task_id=?';
+    const sql=`SELECT l.page_id AS pageId,l.task_id AS taskId,
+        t.title AS taskTitle,l.created_at AS linkedAt
+      FROM forge_project_page_task_links l
+      JOIN tasks t ON t.id=l.task_id
+      JOIN lab_task_bindings b ON b.task_id=t.id
+      WHERE l.project_id=? AND b.project_id=l.project_id
+        AND b.kind='work' AND ${where}
+      ORDER BY l.created_at DESC,l.page_id,l.task_id LIMIT 101`;
+    const rows=this.db.prepare(sql).all(projectId,pageId||taskId);
+    return {schema:'forge.project-page-task-links/1',projectId,
+      ...(pageId?{pageId}:{taskId}),
+      links:rows.slice(0,100),hasMore:rows.length>100,
+      source:'canonical_forge_sqlite',taskExecutionVerified:false};
+  }
+  setTaskLink({projectId,pageId,taskId,linked}){
+    this.project(projectId);
+    if(!this.row(projectId,pageId))throw Error('forge_page_unavailable');
+    this.task(projectId,taskId);
+    if(typeof linked!=='boolean')throw Error('forge_page_link_state_invalid');
+    const now=this.store.now();
+    const changes=linked
+      ?this.db.prepare(`INSERT OR IGNORE INTO forge_project_page_task_links
+        (project_id,page_id,task_id,created_at) VALUES(?,?,?,?)`)
+        .run(projectId,pageId,taskId,now).changes
+      :this.db.prepare(`DELETE FROM forge_project_page_task_links
+        WHERE project_id=? AND page_id=? AND task_id=?`)
+        .run(projectId,pageId,taskId).changes;
+    const row=this.db.prepare(`SELECT created_at AS linkedAt FROM forge_project_page_task_links
+      WHERE project_id=? AND page_id=? AND task_id=?`).get(projectId,pageId,taskId);
+    if(Boolean(row)!==linked)throw Error('forge_page_link_state_unverified');
+    return {schema:'forge.project-page-task-link/1',projectId,pageId,taskId,
+      linked,unchanged:changes===0,linkedAt:row?.linkedAt??null,
+      source:'canonical_forge_sqlite',taskExecutionVerified:false};
   }
 }
