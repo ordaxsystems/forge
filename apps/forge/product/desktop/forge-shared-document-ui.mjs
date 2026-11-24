@@ -19,7 +19,8 @@ export function mountSharedDocumentViewer({api,getProjectId}={}){
 
   const key=row=>JSON.stringify([row.taskId,row.repository,row.path]);
   let activeKey=null,latestProject=null,seen=new Map();
-  let busy=false,again=false,epoch=0,initialized=false,admin=null,adminReadAt=0;
+  let busy=false,again=false,epoch=0,initialized=false,admin=null,adminReadAt=0,
+      activityFeed=null,presentedTaskId=null;
   const now=()=>Date.now();
   const describeTime=stamp=>{
     const date=new Date(stamp||0);
@@ -27,6 +28,7 @@ export function mountSharedDocumentViewer({api,getProjectId}={}){
   };
   const clear=()=>{
     activeKey=null;seen=new Map();initialized=false;admin=null;adminReadAt=0;
+    activityFeed=null;presentedTaskId=null;
     viewer.value='';selection.replaceChildren();activity.replaceChildren();
     status.textContent='Nenhum arquivo aberto';
     evidence.textContent='O GPT abre e edita documentos pelo Forge MCP; as revisões aparecem aqui antes do salvamento.';
@@ -82,7 +84,42 @@ export function mountSharedDocumentViewer({api,getProjectId}={}){
           (Number.isInteger(proc.exitCode)?' · saída '+proc.exitCode:'')+reason,
         excerpt:'',kind:running?'running':succeeded?'saved':'attention'});
     }
-    entries.sort((a,b)=>Date.parse(b.stamp||'')-Date.parse(a.stamp||'')||b.key.localeCompare(a.key));
+    // Claims, checkpoints and receipt blockers are real SQLite observations.
+    // Caller-authored summaries are marked declarations, never file proofs.
+    const recent=Array.isArray(activityFeed?.recentActivity)
+      ?activityFeed.recentActivity.slice(-18):[];
+    const kinds=new Map([
+      ['forge.work_claim.acquired','Claim da Task adquirido'],
+      ['forge.work_claim.released','Claim da Task liberado'],
+      ['forge.work_claim.heartbeat','Claim da Task renovado'],
+      ['forge.work_progress.recorded','Checkpoint de trabalho registrado'],
+      ['forge.mcp.work_tool_observed','Operação MCP observada']
+    ]);
+    for(const event of recent){
+      if(!kinds.has(event.kind)||typeof event.taskId!=='string')continue;
+      entries.push({stamp:event.createdAt,key:'work:'+event.seq,
+        title:kinds.get(event.kind),
+        detail:'Task '+event.taskId.slice(-12)+
+          (event.outcome?' · '+event.outcome:'')+
+          ' · registro do Forge, não prova de arquivo',
+        excerpt:'',kind:'open'});
+    }
+    for(const task of activityFeed?.tasks||[]){
+      if(typeof task.claim?.lastProgress!=='string'||!task.claim.lastProgress)continue;
+      entries.push({stamp:task.claim.heartbeatAt,key:'checkpoint:'+task.taskId,
+        title:'Último relato da Task · não verificado',
+        detail:task.title||task.taskId,
+        excerpt:task.claim.lastProgress.slice(0,150),kind:'open'});
+    }
+    for(const item of admin?.unresolvedCommands||[]){
+      entries.push({stamp:item.updatedAt||null,key:'unresolved:'+item.commandId,
+        title:'Recibo sem resultado confirmado',
+        detail:(item.operation||'Operação')+' · '+String(item.commandId||'').slice(-12)+
+          ' · não repetir antes de reconciliar',
+        excerpt:'',kind:'attention'});
+    }
+    const stamp=value=>{const ms=Date.parse(value||'');return Number.isFinite(ms)?ms:0;};
+    entries.sort((a,b)=>stamp(b.stamp)-stamp(a.stamp)||b.key.localeCompare(a.key));
     const limit=entries.slice(0,25);
     for(const entry of limit){
       const row=document.createElement('li');
@@ -119,12 +156,23 @@ export function mountSharedDocumentViewer({api,getProjectId}={}){
     const changed=docs.filter(d=>seen.has(key(d))&&seen.get(key(d))<d.revision);
     const opened=initialized?docs.filter(d=>!seen.has(key(d))):[];
     const isNewActivity=changed.length>0||opened.length>0;
-    if(follow.checked&&(isNewActivity||!activeKey||!docs.some(d=>key(d)===activeKey)))
+    if(follow.checked&&presentedTaskId){
+      // Task presentation always scopes the editor to that real Task.
+      // Never substitute a stale draft from another Task.
+      const owned=docs.find(d=>d.taskId===presentedTaskId);
+      activeKey=owned?key(owned):null;
+    }else if(follow.checked&&(isNewActivity||!activeKey||!docs.some(d=>key(d)===activeKey)))
       activeKey=docs[0]?key(docs[0]):null;
     if(!follow.checked&&!docs.some(d=>key(d)===activeKey))
       activeKey=docs[0]?key(docs[0]):null;
     const previousValue=selection.value;
     selection.replaceChildren();
+    if(activeKey===null){
+      const placeholder=document.createElement('option');
+      placeholder.value='';placeholder.textContent=presentedTaskId
+        ?'Nenhum arquivo desta Task':'Nenhum arquivo selecionado';
+      selection.append(placeholder);
+    }
     for(const doc of docs){
       const option=document.createElement('option');
       option.value=key(doc);
@@ -135,8 +183,11 @@ export function mountSharedDocumentViewer({api,getProjectId}={}){
     if(activeKey)selection.value=activeKey;
     const selected=docs.find(d=>key(d)===activeKey);
     if(!selected){
-      viewer.value='';status.textContent='Nenhum arquivo aberto';
-      evidence.textContent='Abra um arquivo pelo Forge MCP para visualizar os lotes de edição.';
+      viewer.value='';status.textContent=presentedTaskId
+        ?'Task selecionada · sem rascunho compartilhado':'Nenhum arquivo aberto';
+      evidence.textContent=presentedTaskId
+        ?'Nenhum documento dessa Task foi aberto pelo Forge MCP. Não exibiremos o arquivo de outra Task.'
+        :'Abra um arquivo pelo Forge MCP para visualizar os lotes de edição.';
     }else{
       const snapshot=await api.orchestratorInvoke('repository_document_snapshot',{
         projectId,taskId:selected.taskId,repository:selected.repository,path:selected.path});
@@ -176,6 +227,14 @@ export function mountSharedDocumentViewer({api,getProjectId}={}){
           result.project?.id===projectId?result:null;
       }catch{admin=null;}
       adminReadAt=now();
+    }
+    if(!workbench.hidden){
+      try{
+        const feed=await api.orchestratorInvoke('project_activity',{projectId});
+        if(epoch!==request||getProjectId()!==projectId)return;
+        activityFeed=feed?.schema==='ordax.forge.project-activity/1'&&
+          feed.project?.id===projectId?feed:null;
+      }catch{activityFeed=null;}
     }
     renderTimeline(eventResults,docs);
     const knownProcesses=Array.isArray(admin?.recentRepositoryProcesses)
@@ -224,13 +283,20 @@ export function mountSharedDocumentViewer({api,getProjectId}={}){
       }while(again);
     }finally{busy=false;}
   }
+  document.addEventListener('forge:presentation:task',event=>{
+    if(event.detail?.projectId!==getProjectId()||
+       typeof event.detail.taskId!=='string'||!follow.checked)return;
+    presentedTaskId=event.detail.taskId;
+    activeKey=null;void refresh();
+  });
   selection.addEventListener('change',()=>{
+    presentedTaskId=null;
     activeKey=selection.value;
     // Manual choice pins the document until the user re-enables live follow.
     follow.checked=false;void refresh();
   });
   follow.addEventListener('change',()=>{
-    if(follow.checked)activeKey=null;
+    if(follow.checked){activeKey=null;presentedTaskId=null;}
     void refresh();
   });
   api.onOrchestratorChanged?.(()=>{void refresh();});

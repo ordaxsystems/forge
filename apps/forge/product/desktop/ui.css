@@ -2267,6 +2267,11 @@ body.forge-dedicated-dashboard .chat-column > :not(#forgeDedicatedDashboard){dis
 .fd-page-search label{width:100%;font-size:12px;color:#d4e3e4;font-weight:650}
 .fd-page-search input{flex:1;min-width:180px;max-width:100%;box-sizing:border-box;background:#14252b;color:#e2ecec;border:1px solid #465963;border-radius:8px;padding:10px 12px}
 .fd-page-search input:focus{outline:2px solid #67ae99;outline-offset:1px}
+.fd-mcp-presentation{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;padding:10px 14px;margin:0 0 14px;background:rgba(30,68,61,.34);border:1px solid rgba(85,156,132,.42);border-radius:10px;font-size:12px;color:#a9c7c2}
+.fd-mcp-presentation label{display:flex;align-items:center;gap:7px;color:#e0f0e5;font-weight:600;cursor:pointer}
+.fd-mcp-presentation input{accent-color:#d7b04e}
+#fdPresentationStatus{min-width:160px;flex:1;text-align:right;overflow-wrap:anywhere}
+.fd-presented-work{outline:1px solid #d7b04e;outline-offset:2px;border-radius:7px}
 .fd-page-primary{background:#31554b;border-color:#528876;color:#fff;font-weight:650}
 .fd-page-primary:hover,.fd-page-primary:focus-visible{background:#396858}
 .fd-page-action:disabled{opacity:.55;cursor:not-allowed}

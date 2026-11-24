@@ -357,5 +357,12 @@ export function mountForgePagesUi({invoke,getProjectId,onRefresh}={}){
     if(pollTimer!==null){clearInterval(pollTimer);pollTimer=null;}
     return true;
   }
-  return Object.freeze({render,enter,leave});
+  // A verified MCP presentation may open an existing Page, but never
+  // override an unsaved human draft or create/edit content by itself.
+  async function presentPage(pageId){
+    if(!active||!scope||draft||busy||outcomeUncertain)return false;
+    await openPage(pageId);
+    return selected?.pageId===pageId;
+  }
+  return Object.freeze({render,enter,leave,presentPage});
 }

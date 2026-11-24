@@ -24,6 +24,7 @@ import {forgeMcpWorkObservation} from './forge-mcp-observation.mjs';
 import {ForgeWorkClaims} from './forge-work-claims.mjs';
 import {ForgeSharedDocuments} from './forge-shared-documents.mjs';
 import {ForgeProjectPages} from './forge-project-pages.mjs';
+import {ForgeProjectPresentation} from './forge-project-presentation.mjs';
 import {normalizeGitHubRepositoryUrl} from './remote-repository-context.mjs';
 import {readDedicatedForgeProject,enforceDedicatedForgeProject,dedicatedForgeMcpOperations} from './forge-dedicated-project.mjs';
 import {runForgeOrdaxRepositoryProbe} from './forge-ordax-repository-service.mjs';
@@ -114,6 +115,7 @@ export class OrchestratorService {
     this.workClaims=new ForgeWorkClaims(store);
     this.sharedDocuments=new ForgeSharedDocuments(store);
     this.projectPages=new ForgeProjectPages(store);
+    this.projectPresentation=new ForgeProjectPresentation(store);
     const receiptSchema=this.db.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='lab_command_receipts'").get()?.sql||'';
     // Legacy table migration renames the referenced table. Drop only its
     // derived VIEW before that migration so SQLite cannot retain a dangling
@@ -789,6 +791,11 @@ export class OrchestratorService {
     });
     // A Forge Space is the existing scoped project, not a second project or
     // authorization store. Pages persist in the same SQLite and receipt ledger.
+    if(operation==='project_presentation_set')return this.transaction(()=>{
+      const reserved=this.reserve(context,operation,input);
+      if(reserved.existing)return reserved.existing;
+      return this.finish(reserved.commandId,this.projectPresentation.set(input));
+    });
     if(operation==='project_pages_list')return this.projectPages.list(input);
     if(operation==='project_page_read')return this.projectPages.read(input);
     if(operation==='project_page_revisions')return this.projectPages.revisions(input);

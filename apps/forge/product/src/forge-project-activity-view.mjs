@@ -103,6 +103,19 @@ export function forgeProjectActivityView(store,projectId,{maxEvents=40}={}) {
     // Caller labels aid humans but do not attest a ChatGPT conversation.
     chatIdentityVerified:false
   }));
+  // Presentation is one small SQLite projection on an existing read tool.
+  // Do NOT add another remote catalog slot just to poll the same cursor.
+  const hasPresentation=Boolean(db.prepare(
+    "SELECT 1 FROM sqlite_master WHERE type='table' AND name='forge_project_presentation'").get());
+  const shown=hasPresentation?db.prepare(`SELECT revision,view,
+    page_id AS pageId,task_id AS taskId,updated_at AS updatedAt
+    FROM forge_project_presentation WHERE project_id=?`).get(projectId):null;
+  const presentation={schema:'forge.project-presentation/1',projectId,
+    revision:shown?.revision??0,view:shown?.view??null,
+    pageId:shown?.pageId??null,taskId:shown?.taskId??null,
+    updatedAt:shown?.updatedAt??null,source:'canonical_forge_sqlite',
+    presentationOnly:true,taskLeaseGranted:false,
+    executionVerified:false,foregroundFocusChanged:false};
   const counts={
     tasks:tasks.length,
     active:tasks.filter(x=>x.state==='active').length,
@@ -118,6 +131,7 @@ export function forgeProjectActivityView(store,projectId,{maxEvents=40}={}) {
     tasks,
     coordinationSessions,
     recentActivity:events,
+    presentation,
     limits:{tasksTruncated:rows.length>=256,eventsTruncated:Number(totalEvents)>events.length},
     notificationPreparation:{
       storageReady:true,

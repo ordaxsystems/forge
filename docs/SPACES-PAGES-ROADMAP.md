@@ -175,3 +175,19 @@ As operações usam `forge_project_pages` e `forge_project_page_revisions` **den
 **E2E Forge MCP real (somente leitura):** `forge_project_handoff` para a Task existente `task_03d8978f-848d-4b70-8f37-c02b2a4c205d` devolveu a Page nativa `page_527250ce-b197-4921-8033-c3497523d03e` na revisão 3, com hash verificado e orientação de leitura exata. O claim antigo estava expirado, mas um recibo histórico `repository_process_start` permanece **uncertain**; o handoff retornou `unresolved_command_receipts`, `requiresReceiptReconciliation=true`, `taskClaimRequired=true`, `taskLeaseGranted=false` e `automaticDispatchAllowed=false`. Não houve aquisição de claim, replay, envio GPT, alteração de arquivos nem aprovação indevida de execução. O recibo histórico permanece intacto.
 
 **Ainda pendente:** uma segunda conversa GPT humana realizar a retomada completa e aceitar trabalho real após reconciliação autorizada; documentação/referências externas verificáveis; paginação de revisões e vínculos; novo instalador Electron (a etiqueta continua `0.2.0-alpha.48`).
+
+## S3 — Forge MCP conduz a apresentação no aplicativo (incremento candidato — 24/11/2026)
+
+**Regra de produto:** o GPT opera pelas ferramentas do **Forge MCP**. O mesmo Forge App, aberto pelo usuário, é o braço **visual, observável e persistente** das ações reais. Abrir, aplicar lotes de texto, salvar, inspecionar, testar, navegar entre áreas, mostrar Pages e selecionar Task devem refletir na interface enquanto o MCP avança. Não basta uma tela estática de processos antigos. Nunca simular digitação, inventar progresso ou concluir uma Task só porque houve movimento de tela.
+
+**Diagnóstico pela interface real:** a edição Achegue-se mostrava apenas o último documento selecionado e o histórico persistido de processos. O workbench seguia novos rascunhos, mas não existia contrato que permitisse ao GPT solicitar explicitamente uma área do aplicativo, uma Page ou uma Task.
+
+**Mudança de arquitetura (sem serviço novo):**
+- Um único contrato MCP novo: `project_presentation_set(projectId,view,pageId?,taskId?,requestId)`. Restringe views autorizadas e valida página e Task **do mesmo projeto**. Registra recibo idempotente no ledger atual e revisão incremental na tabela `forge_project_presentation` do **mesmo SQLite**.
+- A leitura reutiliza `project_activity(projectId).presentation`, sem acrescentar ferramenta de consulta. O catálogo dedicado permanece **≤64**; nenhum acesso ao computador, Git, arquivo ou claim decorre da apresentação.
+- O Host **já notifica mutações remotas pelo SSE existente**. O dashboard acompanha o cursor, com releitura de recuperação limitada; o usuário pode desativar **Seguir navegação do GPT**. Navegação não chama `window.focus`, não muda o foco do Windows e não envia mensagens ao provedor.
+- Uma Page específica é aberta pela leitura canônica do seu ID. Um pedido com Task seleciona exclusivamente o rascunho compartilhado da mesma Task; se ainda não houver documento, o editor não substitui pelo arquivo de outra Task. Edições humanas não salvas têm prioridade.
+- O quadro **Atividade verificável** incorpora eventos de claim/checkpoint lidos do SQLite e recibos incertos; relatos do GPT são identificados como declarações, jamais prova de arquivo salvo.
+- O layout e a paleta existentes foram preservados. Não há segundo Host, processo, renderer, armazenamento ou escritor do produto Achegue-se.
+
+**Critérios físicos obrigatórios antes de marcar concluído:** CI e testes regressivos verdes; confirmação MCP→Host→janela real mostrando a troca de tela e a Page correta; observação do texto/Task correta sem edição fictícia; manter 1 Host/1 janela; comprovar que a UI não se tornou escritor de arquivos de produto; registrar o recibo e seu resultado. O código candidato e testes unitários **não equivalem** a instalação/aceitação física.
