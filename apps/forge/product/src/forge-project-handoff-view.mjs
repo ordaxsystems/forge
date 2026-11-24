@@ -122,7 +122,7 @@ export function forgeProjectHandoffView(store,projectId,{taskId=null}={}) {
   const linkedPages=task?.kind==='work'?(()=>{
     const exists=db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='forge_project_page_task_links'").get();
     const rows=exists?db.prepare(`SELECT p.id AS pageId,p.title,p.revision,
-      p.content_sha256 AS sha256,l.created_at AS linkedAt
+      p.sha256 AS sha256,l.created_at AS linkedAt
       FROM forge_project_page_task_links l
       JOIN forge_project_pages p ON p.id=l.page_id AND p.project_id=l.project_id
       WHERE l.project_id=? AND l.task_id=?
