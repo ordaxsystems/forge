@@ -3,12 +3,16 @@
 // bindSelected may be called ONLY from a trusted native Owner folder picker.
 import fs from 'node:fs';
 import path from 'node:path';
-import {execFileSync} from 'node:child_process';
+import {execFile,execFileSync} from 'node:child_process';
+import {promisify} from 'node:util';
 import {forgeExternalProcessEnvironment} from './forge-external-process-environment.mjs';
 import {FORGE_NATIVE_OAUTH_CLIENT_ID} from './forge-product-session.mjs';
 import {canonicalForgeGitHubRepository,canonicalForgeGitHubRemote} from './forge-github-repository-identity.mjs';
 import {readDedicatedForgeProject} from './forge-dedicated-project.mjs';
 
+const execFileAsync=promisify(execFile);
+const GIT_IDENTITY_COMMANDS=[['rev-parse','--show-toplevel'],['remote','get-url','origin'],['rev-parse','--verify','HEAD']];
+const gitOptions=()=>({encoding:'utf8',timeout:12000,maxBuffer:4096,windowsHide:true,env:{...forgeExternalProcessEnvironment(),GIT_OPTIONAL_LOCKS:'0',GIT_TERMINAL_PROMPT:'0'}});
 const PROJECT=/^project_[A-Za-z0-9-]{1,100}$/;
 const SHA=/^[a-f0-9]{40}$/;
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -39,6 +43,7 @@ export class ForgeLocalRepositoryOwnerBindings {
     this.catalog=repositoryCatalog;
     this.session=session;
     this.git=git;
+    this.gitAsync=git===execFileSync?async (...args)=>(await execFileAsync(...args)).stdout:git;
     this.clock=clock;
     this.forbidden=forbiddenRoots.filter(p=>typeof p==='string'&&path.isAbsolute(p))
       .map(p=>path.resolve(p));
@@ -70,7 +75,7 @@ export class ForgeLocalRepositoryOwnerBindings {
       throw Error('forge_local_repository_owner_identity_required');
     return {sessionId:ws.id,ownerSubjectId:owner.subjectId.toLowerCase()};
   }
-  verifiedRoot(repository,selectedRoot,access='read'){
+  checkedPhysicalRoot(selectedRoot,access='read'){
     if(!['read','write','process'].includes(access))
       throw Error('forge_local_repository_access_denied');
     if(typeof selectedRoot!=='string'||!path.isAbsolute(selectedRoot)||
@@ -81,19 +86,31 @@ export class ForgeLocalRepositoryOwnerBindings {
        same(root,path.parse(root).root)||
        this.forbidden.some(blocked=>within(blocked,root)||within(root,blocked)))
       throw Error('forge_local_repository_root_denied');
-    const git=args=>String(this.git('git',['-C',root,...args],{
-      encoding:'utf8',timeout:12000,maxBuffer:4096,windowsHide:true,
-       env:{...forgeExternalProcessEnvironment(),GIT_OPTIONAL_LOCKS:'0',
-        GIT_TERMINAL_PROMPT:'0'}
-    })).trim();
-    const top=git(['rev-parse','--show-toplevel']);
+    return {root,identity:identityOf(root)};
+  }
+  verifiedGitRoot(repository,physical,outputs){
+    const {root,identity}=physical;
+    const [top,origin,head]=outputs.map(value=>String(value).trim());
     if(!path.isAbsolute(top)||!same(path.resolve(top),root))
       throw Error('forge_local_repository_root_not_checkout');
-    if(canonicalForgeGitHubRemote(git(['remote','get-url','origin']))!==repository)
+    if(canonicalForgeGitHubRemote(origin)!==repository)
       throw Error('forge_local_repository_origin_mismatch');
-    const head=git(['rev-parse','--verify','HEAD']);
     if(!SHA.test(head))throw Error('forge_local_repository_head_invalid');
-    return {root,identity:identityOf(root),head};
+    if(this.checkedPhysicalRoot(root).identity!==identity)
+      throw Error('forge_local_repository_physical_identity_changed');
+    return {root,identity,head};
+  }
+  verifiedRoot(repository,selectedRoot,access='read'){
+    const physical=this.checkedPhysicalRoot(selectedRoot,access);
+    const outputs=GIT_IDENTITY_COMMANDS.map(args=>this.git('git',['-C',physical.root,...args],gitOptions()));
+    return this.verifiedGitRoot(repository,physical,outputs);
+  }
+  async verifiedRootForRequest(repository,selectedRoot,access){
+    const physical=this.checkedPhysicalRoot(selectedRoot,access);
+    const outputs=[];
+    for(const args of GIT_IDENTITY_COMMANDS)
+      outputs.push(await this.gitAsync('git',['-C',physical.root,...args],gitOptions()));
+    return this.verifiedGitRoot(repository,physical,outputs);
   }
   status({projectId,repository}={}){
     try{
@@ -227,8 +244,14 @@ export class ForgeLocalRepositoryOwnerBindings {
     if(access==='process'&&(!Number.isFinite(Date.parse(row.processApprovedAt||''))||
        Date.parse(row.processApprovedAt)>this.clock()))
       throw Error('forge_local_repository_process_approval_required');
-    const current=this.verifiedRoot(repository,row.root,access);
+    const current=await this.verifiedRootForRequest(repository,row.root,access);
     if(current.identity!==row.identity)throw Error('forge_local_repository_physical_identity_changed');
+    // Async Git must not mint a grant if Owner consent changed while waiting.
+    const freshOwner=this.owner(projectId,repository);
+    const fresh=this.db.prepare('SELECT canonical_root AS root,physical_identity AS identity,write_approved_at AS writeApprovedAt,process_approved_at AS processApprovedAt FROM forge_local_repository_roots WHERE project_id=? AND workspace_session_id=? AND repository=? AND owner_subject_id=?')
+      .get(projectId,freshOwner.sessionId,repository,freshOwner.ownerSubjectId);
+    if(freshOwner.sessionId!==owner.sessionId||freshOwner.ownerSubjectId!==owner.ownerSubjectId||!fresh||!same(fresh.root,row.root)||fresh.identity!==row.identity||fresh.writeApprovedAt!==row.writeApprovedAt||fresh.processApprovedAt!==row.processApprovedAt)
+      throw Error('forge_local_repository_owner_binding_changed');
     const now=this.clock();
     return {projectId,taskId,repository,authority:'forge_native_owner',
       ownerApproved:true,readAuthorized:access==='read',
