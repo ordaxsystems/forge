@@ -65,7 +65,12 @@ export function mountForgeWorkbenchPanels({api,getProjectId}={}){
     older.hidden=true;preview.removeAttribute('srcdoc');preview.hidden=true;
     previewStatus.textContent='Nenhuma prévia foi verificada.';
   }
-  function show(){
+  function show({historyPage=false}={}){
+    // Follow fresh GPT/MCP updates only while the reader was at the end.
+    // Older-page insertion preserves the current reading position instead.
+    const previousHeight=list.scrollHeight,previousTop=list.scrollTop;
+    const nearEnd=list.children.length===0||
+      previousHeight-previousTop-list.clientHeight<68;
     list.replaceChildren();
     const ordered=[...new Map([...previous,...recent].map(x=>[x.seq,x])).values()]
       .filter(x=>!selectedTask||x.taskId===selectedTask)
@@ -97,6 +102,8 @@ export function mountForgeWorkbenchPanels({api,getProjectId}={}){
     status.textContent=(list.querySelectorAll('.fd-workbench-message').length)+
       ' relato(s) persistidos · consulta somente leitura';
     older.hidden=cursor===null;
+    if(historyPage)list.scrollTop=previousTop+Math.max(0,list.scrollHeight-previousHeight);
+    else if(nearEnd)list.scrollTop=list.scrollHeight;
   }
   function update(feed,{projectId,taskId=null}={}){
     if(!projectId||feed?.schema!=='ordax.forge.project-activity/1'||
@@ -127,7 +134,7 @@ export function mountForgeWorkbenchPanels({api,getProjectId}={}){
         throw Error('forge_work_updates_page_invalid');
       previous.push(...page.entries);
       cursor=page.hasEarlier?page.nextBeforeSeq:null;
-      show();
+      show({historyPage:true});
     }catch{status.textContent='Não foi possível consultar relatos anteriores';}
     finally{loading=false;older.disabled=false;}
   });
