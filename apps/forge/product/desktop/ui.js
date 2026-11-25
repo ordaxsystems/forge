@@ -280,7 +280,7 @@ function clearWorkSurfacePreview(){
   $('#workSurfaceRefresh').hidden=true;
   queueWorkSurfaceBounds();
   $('#workSurfaceStatus').textContent='Nenhum HTML verificado disponível neste projeto.';
-  const placeholder=$('#previewPanel .preview-state-card');
+  const placeholder=$('#previewStateCard');
   if(placeholder)placeholder.hidden=false;
 }
 // Local MCP-created project files are not GPT assistant attachments. Show one
@@ -288,6 +288,10 @@ function clearWorkSurfacePreview(){
 // to an AI-delivered artifact. Reuse the same sandboxed, no-network iframe.
 async function refreshForgeProjectHtmlPreview({force=false}={}){
   if(activeRightPane!=='preview')return;
+  const dedicatedPane=$('#forgeLivePreviewPane');
+  if($('#workSurfacePreview').parentElement===dedicatedPane&&(dedicatedPane.hidden||$('#forgeLiveWorkbench').hidden)){
+    clearWorkSurfacePreview();return;
+  }
   const projectId=orchestrationUi?.getProjectId?.()||null;
   if(!projectId)return;
   if(typeof window.ordax.forgeLivePreviewStatus==='function'){
@@ -313,7 +317,7 @@ async function refreshForgeProjectHtmlPreview({force=false}={}){
       $('#workSurfaceRefresh').hidden=false;
       $('#workSurfaceStatus').textContent='Servidor local supervisionado pelo Forge. Sessão do projeto isolada; não publicado.';
       $('#workSurfacePreview').hidden=false;
-      const placeholder=$('#previewPanel .preview-state-card');if(placeholder)placeholder.hidden=true;
+      const placeholder=$('#previewStateCard');if(placeholder)placeholder.hidden=true;
       document.body.classList.add('work-surface-active');queueWorkSurfaceBounds();return;
     }
     if(workSurfacePreviewKey?.startsWith('live:'))clearWorkSurfacePreview();
@@ -356,7 +360,7 @@ async function refreshForgeProjectHtmlPreview({force=false}={}){
     $('#workSurfaceStatus').textContent=
       'index.html da pasta autorizada do projeto. Prévia visual isolada: scripts, rede e formulários bloqueados. Não é uma resposta GPT nem um site publicado.';
     $('#workSurfacePreview').hidden=false;
-    const placeholder=$('#previewPanel .preview-state-card');
+    const placeholder=$('#previewStateCard');
     if(placeholder)placeholder.hidden=true;
     document.body.classList.add('work-surface-active');
     queueWorkSurfaceBounds();
@@ -438,7 +442,7 @@ async function refreshVerifiedWorkSurface(taskId){
         ?'Versão atual verificada. Prévia visual segura; JavaScript e rede desativados. Não publicado.'
         :'Última versão verificada. A alteração mais recente ainda não possui novo arquivo comprovado.';
     $('#workSurfacePreview').hidden=false;
-    const placeholder=$('#previewPanel .preview-state-card');
+    const placeholder=$('#previewStateCard');
     if(placeholder)placeholder.hidden=true;
     document.body.classList.add('work-surface-active');
     workSurfacePreviewTaskId=taskId;
@@ -1938,7 +1942,9 @@ window.ordax.onTaskReconciled(async payload=>{
 await selectRightPane('execution');
 syncComposerAvailability(); // no send until session observed
 workspace = await window.ordax.workspace();
-orchestrationUi=mountOrchestratorUi({api:window.ordax,onSelectRightPane:selectRightPane,onOpenAppSettings:openAppSettings,
+orchestrationUi=mountOrchestratorUi({api:window.ordax,onSelectRightPane:name=>
+  name==='preview'&&document.body.classList.contains('forge-full-height-workspace')
+    ?forgeSharedDocumentUi?.presentPreview?.():selectRightPane(name),onOpenAppSettings:openAppSettings,
   onNavigationChange:async navigation=>{
     try {return await persistWorkspaceNavigation(navigation);}
     catch {$('#orchestrationNotice').textContent='A navegação atual não foi salva para o próximo início.';return false;}
@@ -1994,9 +2000,17 @@ orchestrationUi=mountOrchestratorUi({api:window.ordax,onSelectRightPane:selectRi
   }
 });
 const savedNavigation=workspace?.metadata?.navigation;
-await orchestrationUi.start({restoreNavigation:savedNavigation});
 forgeSharedDocumentUi=mountSharedDocumentViewer({api:window.ordax,
-  getProjectId:()=>orchestrationUi?.getProjectId?.()||null});
+  getProjectId:()=>orchestrationUi?.getProjectId?.()||null,
+  onPreviewChange:async active=>{
+    const target=active?$('#forgeLivePreviewPane'):$('#previewPanel');
+    if($('#workSurfacePreview').parentElement!==target){
+      clearWorkSurfacePreview();
+      target.prepend($('#workSurfacePreview'),$('#previewStateCard'));
+    }
+    await selectRightPane(active?'preview':'execution');
+  }});
+await orchestrationUi.start({restoreNavigation:savedNavigation});
 void forgeSharedDocumentUi.refresh();
 void refreshForgeDevelopmentAccess();
 void refreshForgeUncertainCommands();

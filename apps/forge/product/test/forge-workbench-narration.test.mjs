@@ -99,16 +99,22 @@ test('Forge workbench is one three-column renderer with safe progress and verifi
   const css=read('../desktop/ui.css');
   for(const id of ['forgeLiveNarrationList','forgeLiveNarrationOlder',
     'fdInspectorEditorTab','fdInspectorPreviewTab','fdInspectorEvidenceTab',
-    'forgeLivePreviewFrame','forgeLiveEditorPane','forgeLiveEvidencePane']){
+    'workSurfaceFrame','forgeLivePreviewPane','forgeLiveEditorPane','forgeLiveEvidencePane']){
     assert.ok(html.includes('id="'+id+'"'),id);
   }
   assert.ok(html.includes('sandbox=""'));
-  assert.match(module,/buildStaticPreviewSource\(file\.content\)/);
+  const previewUi=read('../desktop/ui.js');
+  assert.match(previewUi,/buildStaticPreviewSource\(file\.content\)/);
+  assert.equal((html.match(/id="workSurfaceFrame"/g)||[]).length,1);
+  assert.doesNotMatch(html,/id="forgeLivePreviewFrame"/);
+  assert.match(module,/presentPreview:\(\)=>selectPane\('preview'\)/);
+  assert.match(previewUi,/target\.prepend\(\$\('#workSurfacePreview'\),\$\('#previewStateCard'\)\)/);
+  assert.match(previewUi,/forgeSharedDocumentUi\?\.presentPreview\?\.\(\)/);
   assert.match(module,/else if\(nearEnd\)list\.scrollTop=list\.scrollHeight/);
   assert.match(module,/show\(\{historyPage:true\}\)/);
-  assert.match(module,/file\.verified!=='local_readback'/);
-  assert.match(module,/file\.path!=='index\.html'/);
-  assert.match(module,/preview\.getAttribute\('sandbox'\)!==''/);
+  assert.match(previewUi,/file\?\.projectId!==projectId/);
+  assert.match(previewUi,/file\?\.path!=='index\.html'/);
+  assert.match(previewUi,/frame\.setAttribute\('sandbox',''\)/);
   assert.match(module,/\.textContent=part\.slice\(2,-2\)/);
   assert.doesNotMatch(module,/innerHTML\s*=/);
   assert.doesNotMatch(module,/document\.write\(/);

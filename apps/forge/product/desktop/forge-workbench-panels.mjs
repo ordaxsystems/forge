@@ -1,12 +1,9 @@
-import {buildStaticPreviewSource} from '../src/static-html-preview.mjs';
-
 // One project event feed over the canonical Forge SQLite Store. The only
 // local input is an authenticated UI note; it never sends GPT or edits files.
-export function mountForgeWorkbenchPanels({api,getProjectId}={}){
+export function mountForgeWorkbenchPanels({api,getProjectId,onPreviewChange}={}){
   const el=id=>document.getElementById(id);
   const list=el('forgeLiveNarrationList'),status=el('forgeLiveNarrationStatus');
-  const older=el('forgeLiveNarrationOlder'),preview=el('forgeLivePreviewFrame');
-  const previewStatus=el('forgeLivePreviewStatus'),previewCheck=el('forgeLivePreviewCheck');
+  const older=el('forgeLiveNarrationOlder');
   const noteForm=el('forgeLiveUserNoteForm'),noteText=el('forgeLiveUserNoteText');
   const noteStatus=el('forgeLiveUserNoteStatus'),noteSend=el('forgeLiveUserNoteSend');
   const tabs=[
@@ -14,14 +11,14 @@ export function mountForgeWorkbenchPanels({api,getProjectId}={}){
     ['preview',el('fdInspectorPreviewTab'),el('forgeLivePreviewPane')],
     ['evidence',el('fdInspectorEvidenceTab'),el('forgeLiveEvidencePane')]
   ];
-  if(!list||!status||!older||!preview||!previewStatus||!previewCheck||
+  if(!list||!status||!older||typeof onPreviewChange!=='function'||
     !noteForm||!noteText||!noteStatus||!noteSend||
     tabs.some(([,button,panel])=>!button||!panel)||
     typeof api?.orchestratorInvoke!=='function'||typeof getProjectId!=='function')
-    return {update:()=>{},reset:()=>{}};
+    return {update:()=>{},reset:()=>{},presentPreview:()=>{}};
 
   let project=null,previous=[],cursor=null,selectedTask=null;
-  let recent=[],loading=false,previewBusy=false,selectedPane='editor';
+  let recent=[],loading=false,selectedPane='editor';
   let pendingCount=0;
   let noteBusy=false,noteUncertain=false;
   const time=value=>{
@@ -67,8 +64,7 @@ export function mountForgeWorkbenchPanels({api,getProjectId}={}){
   function reset(){
     project=null;previous=[];recent=[];cursor=null;selectedTask=null;pendingCount=0;
     list.replaceChildren();status.textContent='Aguardando registros da Task';
-    older.hidden=true;preview.removeAttribute('srcdoc');preview.hidden=true;
-    previewStatus.textContent='Nenhuma prévia foi verificada.';
+    older.hidden=true;
     noteText.value='';noteBusy=false;noteUncertain=false;
     noteStatus.textContent='Selecione uma Task para registrar uma solicitação.';
     noteSend.disabled=true;
@@ -216,6 +212,7 @@ export function mountForgeWorkbenchPanels({api,getProjectId}={}){
     finally{loading=false;older.disabled=false;}
   });
   function selectPane(pane){
+    const previous=selectedPane;
     selectedPane=pane;
     for(const [id,button,panel] of tabs){
       const active=id===pane;
@@ -223,45 +220,11 @@ export function mountForgeWorkbenchPanels({api,getProjectId}={}){
       button.setAttribute('aria-selected',String(active));
       panel.hidden=!active;
     }
+    if(pane==='preview'||previous==='preview')return onPreviewChange(pane==='preview');
   }
   for(const [id,button] of tabs){
-    button.addEventListener('click',()=>{
-      selectPane(id);
-      if(id==='preview')void verifyPreview();
-    });
+    button.addEventListener('click',()=>void selectPane(id));
   }
-  async function verifyPreview(){
-    if(previewBusy||selectedPane!=='preview'||!project)return;
-    previewBusy=true;previewCheck.disabled=true;
-    preview.hidden=true;preview.removeAttribute('srcdoc');
-    previewStatus.textContent='Conferindo ambiente e origem da prévia...';
-    const scope=project;
-    try{
-      if(typeof api.forgeWorkspaceStatus!=='function')
-        throw Error('forge_workspace_port_unavailable');
-      const space=await api.forgeWorkspaceStatus(scope);
-      if(project!==scope||getProjectId()!==scope)return;
-      if(space?.projectId!==scope||space.configured!==true||space.verified!==true)
-        throw Error('forge_preview_workspace_not_verified');
-      const file=await api.orchestratorInvoke('project_file_read',{
-        projectId:scope,path:'index.html'
-      });
-      if(project!==scope||getProjectId()!==scope)return;
-      if(file?.projectId!==scope||file.path!=='index.html'||
-        file.verified!=='local_readback'||!/^[a-f0-9]{64}$/.test(file.sha256)||
-        !Number.isSafeInteger(file.bytes)||file.bytes<40||file.bytes>65536)
-        throw Error('forge_preview_source_not_verified');
-      const source=buildStaticPreviewSource(file.content);
-      if(preview.getAttribute('sandbox')!=='')
-        throw Error('forge_preview_sandbox_required');
-      preview.srcdoc=source;preview.hidden=false;
-      previewStatus.textContent='index.html verificado · SHA-256 '+file.sha256.slice(0,12)+
-        ' · prévia isolada (não é host do produto)';
-    }catch{
-      previewStatus.textContent='Prévia indisponível: o Forge ainda não verificou um index.html autorizado. O host do Achegue-se não será aberto por suposição.';
-    }finally{previewBusy=false;previewCheck.disabled=false;}
-  }
-  previewCheck.addEventListener('click',()=>void verifyPreview());
   selectPane('editor');
-  return {update,reset};
+  return {update,reset,presentPreview:()=>selectPane('preview')};
 }
