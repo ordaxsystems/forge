@@ -5,7 +5,7 @@ import {mountForgeWorkbenchPanels} from './forge-workbench-panels.mjs';
 // sends provider messages, grants Owner rights or simulates a typing stream.
 // Derive the summary from the same scoped read models as the editor and
 // timeline. A reservation or GPT checkpoint is never a live Run or proof.
-export function describeForgeLiveWork({projectId,taskId=null,feed,admin,documents=[]}={}){
+export function describeForgeLiveWork({projectId,taskId=null,feed,admin,plan,documents=[]}={}){
   if(!projectId||feed?.schema!=='ordax.forge.project-activity/1'||feed.project?.id!==projectId)
     return {scope:'Estado não confirmado',status:'Leitura indisponível',checkpoint:'Aguardando leitura do Core.',documents:'Não verificado',evidence:'Não verificado'};
   const tasks=Array.isArray(feed.tasks)?feed.tasks:[];
@@ -19,11 +19,27 @@ export function describeForgeLiveWork({projectId,taskId=null,feed,admin,document
   const proven=(snapshot?.recentFileWriteReceipts||[]).filter(r=>r.historicalReadbackVerified===true&&r.artifact?.path);
   const processes=(snapshot?.recentRepositoryProcesses||[]).filter(r=>!selected||r.taskId===selected.taskId);
   const pending=snapshot?.totals?.unresolvedCommands;
+  const workPlan=plan?.projectId===projectId&&Array.isArray(plan.workers)?plan:null;
+  const titles=new Map(tasks.map(t=>[t.taskId,t.title||t.taskId]));
+  const labels={pending:'Pendente',running:'Run registrado',succeeded:'Aceitação comprovada',failed:'Falha registrada',uncertain:'Resultado incerto',blocked:'Bloqueada'};
+  const planned=invalid?[]:(workPlan?.workers||[]).filter(w=>titles.has(w.taskId));
+  const ordered=selected?[...planned.filter(w=>w.taskId===selected.taskId),...planned.filter(w=>w.taskId!==selected.taskId)]:planned;
+  const planRows=ordered.slice(0,8).map(w=>({
+    title:titles.get(w.taskId),selected:w.taskId===selected?.taskId,
+    state:labels[w.state]||'Estado não identificado',
+    dependencies:(Array.isArray(w.dependsOn)?w.dependsOn:[]).map(id=>titles.get(id)||'Dependência fora desta leitura'),
+    next:w.verificationRequired?'Verificação necessária':workPlan.blocked?.includes(w.taskId)?'Dependência bloqueada':workPlan.waiting?.includes(w.taskId)?'Aguardando dependências':workPlan.candidates?.includes(w.taskId)?'Candidata a claim; sem disparo automático':null
+  }));
+  const acceptance=selected?snapshot?.works?.find(w=>w.taskId===selected.taskId):null;
+  const result=invalid?'Task não confirmada':!selected?'Selecione uma Task para ver sua aceitação':acceptance?.completionVerified===true?'Aceitação comprovada pelo registro canônico':acceptance?'Sem aceitação comprovada':'Aceitação não consultada';
   return {
     scope:invalid?'Task não confirmada':selected?selected.title||selected.taskId:'Projeto · nenhuma Task única selecionada',
     status:invalid?'Identidade indisponível':selected?selected.claim?.state==='occupied'?'Task reservada · execução GPT não atestada':selected.claim?.state==='expired'?'Reserva expirada':selected.claim?.state==='released'?'Reserva liberada':'Sem reserva ativa':active.length+' Task(s) reservada(s) no projeto',
     checkpoint:invalid?'Nenhum relato atribuído.':latest?(latest.kind==='blocked'?'Impedimento informado: ':'Último relato ('+latest.kind+'): ')+latest.content:selected?.claim?.lastProgress||'Nenhum checkpoint nesta leitura.',
     checkpointAt:latest?.createdAt||selected?.claim?.heartbeatAt||null,
+    objective:snapshot?.project?.objective||'Objetivo do projeto não disponível',
+    planStatus:invalid?'Task não confirmada':!workPlan?'Planejamento não consultado':planned.length+' de '+workPlan.workCount+' Task(s) do projeto nesta leitura; '+Math.max(0,workPlan.workCount-planRows.length)+' não exibida(s)',
+    planRows,result,
     documents:invalid?'Não atribuído':scoped.length+' documento(s) nesta leitura · '+scoped.filter(d=>d.dirty).length+' não salvo(s)',
     evidence:snapshot?(Number.isInteger(pending)?pending+' recibo(s) pendente(s) no projeto': 'Total de recibos pendentes não confirmado')+' · '+proven.length+' escrita(s) históricas com readback no projeto · '+processes.length+' processo(s) nesta leitura'+(snapshot.limits?.fileWriteReceiptsTruncated?' · escritas parciais':''):'Evidências ainda não consultadas.',
     recentWrites:proven.slice(0,3).map(r=>r.artifact.path+' · SHA '+r.artifact.sha256.slice(0,12)),
@@ -31,7 +47,7 @@ export function describeForgeLiveWork({projectId,taskId=null,feed,admin,document
   };
 }
 
-export function mountSharedDocumentViewer({api,getProjectId,onPreviewChange}={}){
+export function mountSharedDocumentViewer({api,getProjectId,getWorkPlan=()=>null,onPreviewChange}={}){
   const el=id=>document.getElementById(id);
   const root=el('forgeLiveDocuments');
   const workbench=el('forgeLiveWorkbench');
@@ -46,11 +62,17 @@ export function mountSharedDocumentViewer({api,getProjectId,onPreviewChange}={})
   function renderSummary(data){
     if(!summary)return;
     summary.replaceChildren();
-    for(const [label,value] of [['Escopo',data.scope],['Estado',data.status],['Último relato',data.checkpoint],
-      ['Documentos',data.documents],['Evidências',data.evidence]]){
+    for(const [label,value] of [['Escopo',data.scope],['Objetivo',data.objective||'Não consultado'],['Estado',data.status],['Último relato',data.checkpoint],
+      ['Resultado',data.result||'Não consultado'],['Documentos',data.documents],['Evidências',data.evidence],['Planejamento',data.planStatus||'Não consultado']]){
       const row=document.createElement('div');row.className='fd-live-summary-row';
       const heading=document.createElement('strong');heading.textContent=label;
       const body=document.createElement('span');body.textContent=value;
+      row.append(heading,body);summary.append(row);
+    }
+    for(const step of data.planRows||[]){
+      const row=document.createElement('div');row.className='fd-live-summary-row';
+      const heading=document.createElement('strong');heading.textContent=step.selected?'Task atual':'Task';
+      const body=document.createElement('span');body.textContent=[step.title,step.state,step.dependencies.length?'Depende de: '+step.dependencies.join(', '):'Sem dependências',step.next].filter(Boolean).join(' · ');
       row.append(heading,body);summary.append(row);
     }
     if(data.checkpointAt){const time=document.createElement('small');time.textContent='Registro: '+data.checkpointAt;summary.append(time);}
@@ -285,7 +307,7 @@ export function mountSharedDocumentViewer({api,getProjectId,onPreviewChange}={})
       }catch{activityFeed=null;}
     }
     panels.update(activityFeed,{projectId,taskId:presentedTaskId});
-    renderSummary(describeForgeLiveWork({projectId,taskId:presentedTaskId,feed:activityFeed,admin,documents:docs}));
+    renderSummary(describeForgeLiveWork({projectId,taskId:presentedTaskId,feed:activityFeed,admin,plan:getWorkPlan(),documents:docs}));
     renderTimeline(eventResults,docs);
     const knownProcesses=Array.isArray(admin?.recentRepositoryProcesses)
       ?admin.recentRepositoryProcesses:[];

@@ -2006,6 +2006,7 @@ orchestrationUi=mountOrchestratorUi({api:window.ordax,onSelectRightPane:name=>
 const savedNavigation=workspace?.metadata?.navigation;
 forgeSharedDocumentUi=mountSharedDocumentViewer({api:window.ordax,
   getProjectId:()=>orchestrationUi?.getProjectId?.()||null,
+  getWorkPlan:()=>orchestrationUi?.getWorkPlan?.()||null,
   onPreviewChange:async active=>{
     const target=active?$('#forgeLivePreviewPane'):$('#previewPanel');
     if($('#workSurfacePreview').parentElement!==target){

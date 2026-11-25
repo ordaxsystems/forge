@@ -153,3 +153,18 @@ test('live work summary scopes Task records and distinguishes claims, historical
   assert.match(describeForgeLiveWork({projectId,taskId:'unknown',feed,admin,documents}).scope,/não confirmada/);
   assert.match(describeForgeLiveWork({projectId:'foreign',feed,admin,documents}).status,/indisponível/);
 });
+
+
+test('live work uses the existing scoped DAG and never infers completion from a checkpoint',()=>{
+ const feed={schema:'ordax.forge.project-activity/1',project:{id:projectId},tasks:[{kind:'work',taskId,title:'Current'},{kind:'work',taskId:'dependency',title:'Prerequisite'}],workUpdates:{entries:[{taskId,kind:'result',content:'Done per GPT'}]}};
+ const admin={schema:'ordax.forge.project-administrator/1',project:{id:projectId,objective:'Canonical objective'},works:[{taskId,completionVerified:false}]};
+ const plan={projectId,workCount:2,workers:[{taskId,state:'pending',dependsOn:['dependency']},{taskId:'dependency',state:'succeeded',dependsOn:[]}],waiting:[taskId],candidates:[],blocked:[]};
+ const a=describeForgeLiveWork({projectId,taskId,feed,admin,plan});
+ assert.equal(a.objective,'Canonical objective');assert.equal(a.result,'Sem aceitação comprovada');
+ assert.equal(a.planRows[0].title,'Current');assert.deepEqual(a.planRows[0].dependencies,['Prerequisite']);
+ assert.equal(a.planRows[0].next,'Aguardando dependências');assert.equal(a.planRows[1].state,'Aceitação comprovada');
+ assert.equal(describeForgeLiveWork({projectId,taskId,feed,admin,plan:{...plan,projectId:'foreign'}}).planRows.length,0);
+ assert.match(describeForgeLiveWork({projectId,taskId,feed,admin,plan:{...plan,projectId:'foreign'}}).planStatus,/não consultado/);
+ assert.match(read('desktop/ui.js'),/getWorkPlan:.*orchestrationUi/);
+ assert.match(read('desktop/orchestrator-ui.mjs'),/getWorkPlan:.*observedWorkPlan/);
+});

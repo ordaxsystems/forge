@@ -1753,9 +1753,10 @@ export function mountOrchestratorUi({api,onScopeChange,onOpenWork,onShowCoordina
       }
     })();
   });
+  let observedWorkPlan=null;
   async function refreshWorks() {
     const generation=++epoch,p=projectId,o=orchestratorId;
-    if(!p) {workCount=0;executionWorkScope='';executionMemoryScope='';executionMemory=null;executionActivityScope='';executionActivity=null;renderDependencyEditor([],null);renderWorks([]);renderExecutionMonitor();await onScopeChange(null);syncCoordinatorActions();return;}
+    if(!p) {observedWorkPlan=null;workCount=0;executionWorkScope='';executionMemoryScope='';executionMemory=null;executionActivityScope='';executionActivity=null;renderDependencyEditor([],null);renderWorks([]);renderExecutionMonitor();await onScopeChange(null);syncCoordinatorActions();return;}
     const [result,planning,allResult,memory,activity]=await Promise.all([
       call('work_list',{projectId:p,...(o?{orchestratorId:o}:{})}),
       call('work_plan',{projectId:p,maxParallel:4}).catch(()=>null),
@@ -1765,6 +1766,7 @@ export function mountOrchestratorUi({api,onScopeChange,onOpenWork,onShowCoordina
     ]);
     if(generation!==epoch||p!==projectId||o!==orchestratorId)return;
     const works=result.works;
+    observedWorkPlan=planning?.plan?.projectId===p?planning.plan:null;
     executionActivity=activity?.schema==='ordax.forge.project-activity/1'&&activity.project?.id===p?activity:null;
     const observedTasks=new Map((executionActivity?.tasks||[]).map(item=>[item.taskId,item]));
     fdWorks=works.map(work=>({taskId:work.id,title:work.title,state:workClassForPlan(work),
@@ -2411,6 +2413,7 @@ export function mountOrchestratorUi({api,onScopeChange,onOpenWork,onShowCoordina
     },
     createWork,hasProject:()=>Boolean(projectId),hasOrchestrator:()=>Boolean(chatTaskId),
     getProjectId:()=>projectId,
+    getWorkPlan:()=>observedWorkPlan?.projectId===projectId?observedWorkPlan:null,
     getOrchestratorId:()=>orchestratorId,
     showCoordinator,
     refreshStatus:()=>refreshApiStatus(),
