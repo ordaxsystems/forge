@@ -56,12 +56,16 @@ export class ForgeLocalRepositoryOwnerBindings {
       .some(column=>column.name==='process_approved_at'))
       this.db.exec('ALTER TABLE forge_local_repository_roots ADD COLUMN process_approved_at TEXT');
   }
-  owner(projectId,repository){
+  owner(projectId,repository){return this.ownerFromCatalog(projectId,repository,this.catalog.read());}
+  async ownerForRequest(projectId,repository){
+    const catalog=await (this.catalog.readAsync?.()??this.catalog.read());
+    return this.ownerFromCatalog(projectId,repository,catalog);
+  }
+  ownerFromCatalog(projectId,repository,catalog){
     const ws=this.store.getWorkspaceSession();
     if(ws?.status!=='active'||!PROJECT.test(projectId)||canonicalForgeGitHubRepository(repository)!==repository||
        readDedicatedForgeProject(this.store)?.projectId!==projectId)
       throw Error('forge_local_repository_project_scope_denied');
-    const catalog=this.catalog.read();
     if(catalog?.available!==true||catalog.checkedOrigin!==true||
        !catalog.repositories?.some(x=>x.repo===repository))
       throw Error('forge_local_repository_catalog_unverified');
@@ -234,7 +238,7 @@ export class ForgeLocalRepositoryOwnerBindings {
   }
   async resolve({projectId,taskId,repository,access}={}){
     if(!['read','write','process'].includes(access))throw Error('forge_local_repository_access_denied');
-    const owner=this.owner(projectId,repository);
+    const owner=await this.ownerForRequest(projectId,repository);
     const row=this.db.prepare('SELECT canonical_root AS root,physical_identity AS identity,write_approved_at AS writeApprovedAt,process_approved_at AS processApprovedAt FROM forge_local_repository_roots WHERE project_id=? AND workspace_session_id=? AND repository=? AND owner_subject_id=?')
       .get(projectId,owner.sessionId,repository,owner.ownerSubjectId);
     if(!row)throw Error('forge_local_repository_owner_binding_required');
@@ -247,7 +251,7 @@ export class ForgeLocalRepositoryOwnerBindings {
     const current=await this.verifiedRootForRequest(repository,row.root,access);
     if(current.identity!==row.identity)throw Error('forge_local_repository_physical_identity_changed');
     // Async Git must not mint a grant if Owner consent changed while waiting.
-    const freshOwner=this.owner(projectId,repository);
+    const freshOwner=await this.ownerForRequest(projectId,repository);
     const fresh=this.db.prepare('SELECT canonical_root AS root,physical_identity AS identity,write_approved_at AS writeApprovedAt,process_approved_at AS processApprovedAt FROM forge_local_repository_roots WHERE project_id=? AND workspace_session_id=? AND repository=? AND owner_subject_id=?')
       .get(projectId,freshOwner.sessionId,repository,freshOwner.ownerSubjectId);
     if(freshOwner.sessionId!==owner.sessionId||freshOwner.ownerSubjectId!==owner.ownerSubjectId||!fresh||!same(fresh.root,row.root)||fresh.identity!==row.identity||fresh.writeApprovedAt!==row.writeApprovedAt||fresh.processApprovedAt!==row.processApprovedAt)

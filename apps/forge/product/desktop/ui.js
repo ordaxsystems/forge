@@ -586,6 +586,8 @@ labRoleSelect.addEventListener('change',async()=>{
   }
 });
 function queueProviderBounds() {
+  // Native embedded browser geometry is not a Host web capability.
+  if(typeof window.ordax?.setProviderBounds!=='function')return;
   if(providerBoundsRaf)cancelAnimationFrame(providerBoundsRaf);
   providerBoundsRaf=requestAnimationFrame(()=>{
     providerBoundsRaf=0;
