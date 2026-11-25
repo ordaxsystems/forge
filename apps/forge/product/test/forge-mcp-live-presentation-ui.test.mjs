@@ -14,7 +14,8 @@ test('same Forge dashboard has opt-in GPT navigation and no second presentation 
   assert.match(ui,/intent\.projectId!==requestedProject/);
   assert.match(ui,/intent\.revision<=lastPresentationRevision/);
   assert.match(ui,/fd\('fdPresentationFollow'\)/);
-  assert.match(ui,/api\.onOrchestratorChanged\?\.\(\(\)=>void refreshMcpPresentation\(\)\)/);
+  assert.match(ui,/api\.onOrchestratorChanged\?\.\(\(\)=>\{void refreshMcpPresentation\(\);void refreshFDMemory\(\);\}\)/);
+  assert.match(ui,/else if\(fdView==='memory'\)void refreshFDMemory\(\)/);
   assert.match(ui,/forgePages\.presentPage\(intent\.pageId\)/);
   assert.match(ui,/forgePages\.leave\(\)/);
   assert.match(ui,/forge:presentation:task/);
