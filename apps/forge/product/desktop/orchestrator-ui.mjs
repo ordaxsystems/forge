@@ -628,7 +628,7 @@ export function mountOrchestratorUi({api,onScopeChange,onOpenWork,onShowCoordina
   // No DOM input from an MCP caller, OS focus, provider execution, or files.
   let lastPresentationProject=null,lastPresentationRevision=0,
       presentationBusy=false,presentedTaskId=null;
-  const presentationViews=new Set(['overview','workbench','pages','tasks','evidence','history','preview']);
+  const presentationViews=new Set(['overview','workbench','pages','tasks','memory','evidence','history','preview']);
   async function refreshMcpPresentation(){
     const requestedProject=projectId;
     if(!dedicatedProject||!requestedProject||document.hidden||presentationBusy)return;
@@ -680,6 +680,7 @@ export function mountOrchestratorUi({api,onScopeChange,onOpenWork,onShowCoordina
           }
         }
       }else if(fdView==='evidence')void refreshFDEvidence();
+      else if(fdView==='memory')void refreshFDMemory();
       else if(fdView==='workbench'&&intent.taskId){
         document.dispatchEvent(new CustomEvent('forge:presentation:task',{
           detail:{projectId:requestedProject,taskId:intent.taskId}

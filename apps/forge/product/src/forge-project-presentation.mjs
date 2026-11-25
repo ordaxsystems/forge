@@ -1,7 +1,7 @@
 // One project-scoped presentation cursor, stored in the canonical Forge SQLite.
 // This is a request to show existing knowledge/work; it is never a provider,
 // Task, repository, OS-window or physical file operation.
-const VIEWS=new Set(['overview','workbench','pages','tasks','evidence','history','preview']);
+const VIEWS=new Set(['overview','workbench','pages','tasks','memory','evidence','history','preview']);
 const SCHEMA='forge.project-presentation/1';
 export class ForgeProjectPresentation {
   constructor(store){

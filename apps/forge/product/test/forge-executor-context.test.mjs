@@ -111,3 +111,11 @@ test('GPT maintains shared memory on meaningful changes before handoff without r
   assert.match(ui,/canonical\.filter\(item=>item\.category!==['"]directive['"]\)/);
   assert.match(ui,/onOrchestratorChanged\?\.\(\(\)=>\{void refreshMcpPresentation\(\);void refreshFDMemory\(\)/);
 });
+
+
+test('GPT owns routine maintenance of the entire Forge project, not memory alone',()=>{
+  const rule=FORGE_EXECUTION_DISCIPLINE.find(x=>x.startsWith('Own the complete operational maintenance'));
+  assert.ok(rule);for(const item of ['Tasks','dependencies','work plans','progress','Pages','documentation','decisions','memory','evidence','handoff'])assert.ok(rule.includes(item),item);
+  assert.match(rule,/do not make the user manually/);assert.match(rule,/Never invent receipts/);
+  assert.match(rule,/before every handoff/i);assert.match(rule,/authorized MCP tools/);
+});
