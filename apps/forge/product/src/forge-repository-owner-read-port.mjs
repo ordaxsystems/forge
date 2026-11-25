@@ -3,6 +3,7 @@
 // The trusted Owner/Runtime adapter must supply a fresh approved binding.
 import fs from 'node:fs';
 import {createHash} from 'node:crypto';
+import {FORGE_INTEGRATION_MAX_PATHS} from './forge-contract.mjs';
 import path from 'node:path';
 import {execFile} from 'node:child_process';
 import {promisify} from 'node:util';
@@ -246,19 +247,28 @@ export class ForgeRepositoryOwnerReadPort {
       readAvailable:true,writeAuthorized:false,rootPathExposed:false,
       source:'forge_native_owner_read_port'};
   }
-  async read({...args}){
+  // Shared bounded file read, used by the single-file tool and integration.
+  // One approved scope and a final recheck, not one Git roundtrip per file.
+  async readFiles(args,paths){
+    if(!Array.isArray(paths)||paths.length<1||paths.length>FORGE_INTEGRATION_MAX_PATHS||
+      new Set(paths).size!==paths.length)throw Error('forge_repository_read_scope_invalid');
     const scope=await this.authorize(args);
+    const rootIdentitySha256=forgeRepositoryRootDigest(scope.root);
     const broker=new ForgeProjectFiles({root:scope.root,
       workspaceLookup:()=>scope.root,requireOwnerBinding:true});
-    const result=broker.read(scope.projectId,args.path,scope.taskId);
-    // Verify the original binding and Git identity again after file I/O.
+    const files=paths.map(relative=>broker.read(scope.projectId,relative,scope.taskId));
     const after=await this.authorize(args);
-    if(!same(after.root,scope.root)||after.head!==scope.head)
+    if(!same(after.root,scope.root)||after.head!==scope.head||
+       forgeRepositoryRootDigest(after.root)!==rootIdentitySha256)
       throw Error('forge_repository_read_scope_changed');
+    return {files,rootIdentitySha256,gitHeadSha:scope.head,taskId:scope.taskId,repository:scope.repository};
+  }
+  async read(args){
+    const proof=await this.readFiles(args,[args.path]),result=proof.files[0];
     return {schema:'ordax.forge.repository-file-read/1',
-      repository:scope.repository,taskId:scope.taskId,
+      repository:proof.repository,taskId:proof.taskId,
       path:result.path,content:result.content,bytes:result.bytes,
-      sha256:result.sha256,gitHeadSha:scope.head,
+      sha256:result.sha256,gitHeadSha:proof.gitHeadSha,
       source:'forge_native_owner_read_port',ownerGrantVerified:true,
       externalEffectVerified:false,rootPathExposed:false};
   }

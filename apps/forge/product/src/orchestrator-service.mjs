@@ -19,7 +19,7 @@ import {deleteProjectRecords} from './project-deletion.mjs';
 import {ProjectRepository} from './project-repository.mjs';
 import {workExecutionSummary} from './work-execution-summary.mjs';
 import {projectWorkPlan} from './work-plan-read-model.mjs';
-import {forgeVerifiedWorkAcceptances,forgeValidationContract,forgeNativeValidationProof,forgeValidationCommandDigest,NATIVE_VALIDATION_SCOPE,NATIVE_INTEGRATION_SCOPE,isNativeAcceptanceScope,forgeNativeIntegrationWrites} from './forge-work-acceptance-evidence.mjs';
+import {forgeVerifiedWorkAcceptances,forgeValidationContract,forgeNativeValidationProof,forgeValidationCommandDigest,NATIVE_VALIDATION_SCOPE,NATIVE_INTEGRATION_SCOPE,isNativeAcceptanceScope,forgeNativeIntegrationWrites,forgeRemoteMainObservationMatches} from './forge-work-acceptance-evidence.mjs';
 import {forgeMcpWorkObservation} from './forge-mcp-observation.mjs';
 import {ForgeWorkClaims,forgeTaskClaimAdmission,forgeTaskReceiptExclusion} from './forge-work-claims.mjs';
 import {ForgeSharedDocuments} from './forge-shared-documents.mjs';
@@ -1066,6 +1066,10 @@ export class OrchestratorService {
     const process=await this.repositoryProcessPort.status(args);
     if(process.processId!==proof.processId||process.state!=='exited'||process.exitCode!==0)
       throw Error('forge_validation_process_not_completed');
+    const remoteMainObservation=proof.remoteMainRequired===true
+      ?await this.repositoryProcessPort.observeRemoteMain(args,proof):null;
+    if(proof.remoteMainRequired===true&&!forgeRemoteMainObservationMatches(remoteMainObservation,proof))
+      throw Error('forge_remote_main_unavailable');
     const status=await this.repositoryProcessPort.validationCheckout(args,proof.rootIdentitySha256,
       proof.scope===NATIVE_INTEGRATION_SCOPE?proof:null);
     if(status.clean!==true||status.gitHeadSha!==proof.headSha||
@@ -1083,6 +1087,7 @@ export class OrchestratorService {
         .run(this.store.now(),input.taskId).changes;
       if(changed!==1)throw Error('forge_work_accept_state_changed');
       return this.finish(reserved.commandId,{...proof,accepted:true,verified:true,
+        ...(remoteMainObservation?{remotePublicationVerified:true,remoteMainObservation}:{}),
         acceptanceScope:proof.scope,cleanAtAcceptance:true,
         productCriteriaCertified:false,websitePublished:false,providerMessagesSent:0});
     });
@@ -2008,6 +2013,8 @@ export class OrchestratorService {
         projectId:projectId,maxParallel:maxParallel,edges,
         works:works.map(w=>({...w,acceptanceVerified:acceptances.has(w.id),
           acceptanceScope:acceptances.get(w.id)?.scope,
+          acceptanceRepository:acceptances.get(w.id)?.repository,
+          remotePublicationVerified:acceptances.get(w.id)?.remotePublicationVerified===true,
           monitor:this.monitor(w,[{
           status:w.latest_run_status,started_at:w.latest_started_at,
           heartbeat_at:w.latest_heartbeat_at
@@ -2435,7 +2442,7 @@ export class OrchestratorService {
       if(input.validationRepository){
         if(!readDedicatedForgeProject(this.store))throw Error('forge_validation_dedicated_project_required');
         return {taskId:task.id,validationContract:{scope:input.integrationBaseSha?NATIVE_INTEGRATION_SCOPE:NATIVE_VALIDATION_SCOPE,
-          repository:input.validationRepository,...(input.integrationBaseSha?{baseSha:input.integrationBaseSha,paths:[...input.integrationPaths].sort()}:{headSha:input.validationHeadSha}),
+          repository:input.validationRepository,...(input.integrationBaseSha?{baseSha:input.integrationBaseSha,paths:[...input.integrationPaths].sort(),...(input.integrationRequireRemoteMain===true?{requireRemoteMain:true}:{})}:{headSha:input.validationHeadSha}),
           commandSha256:forgeValidationCommandDigest(input.validationArgv,input.validationDirectory??''),
           productCriteriaCertified:false}};
       }

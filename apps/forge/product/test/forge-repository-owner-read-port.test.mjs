@@ -17,7 +17,7 @@ import {forgeExternalProcessEnvironment} from '../src/forge-external-process-env
 
 const REPO='ordaxsystems/ordax-apps';
 const run=(cwd,...argv)=>execFileSync('git',argv,{cwd,encoding:'utf8',timeout:10000,windowsHide:true}).trim();
-async function fixture(t,{validation=false,integration=false}={}){
+async function fixture(t,{validation=false,integration=false,remote=false,paths=['README.md']}={}){
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),'forge-repository-read-'));
   const root=path.join(dir,'repository');fs.mkdirSync(root);
   run(root,'init','-q');run(root,'config','user.email','forge-test@example.invalid');
@@ -43,7 +43,7 @@ async function fixture(t,{validation=false,integration=false}={}){
     orchestratorId:orchestrators.orchestrators[0].id,
     title:'Review repository',requestId:'read_port_create',
     ...(validation?{validationRepository:REPO,validationHeadSha:run(root,'rev-parse','HEAD'),validationArgv:[process.execPath,'--version']}: {}),
-    ...(integration?{validationRepository:REPO,integrationBaseSha:run(root,'rev-parse','HEAD'),integrationPaths:['README.md'],validationArgv:[process.execPath,'--version']}: {})});
+    ...(integration?{validationRepository:REPO,integrationBaseSha:run(root,'rev-parse','HEAD'),integrationPaths:paths,...(remote?{integrationRequireRemoteMain:true}:{}),validationArgv:[process.execPath,'--version']}: {})});
   const taskId=work.result.taskId;
   const claim=await svc.invoke(ctx,'work_claim',{projectId:scope.projectId,taskId,
     action:'acquire',chatLabel:'fixture',requestId:'read_port_claim'});
@@ -663,4 +663,90 @@ test('native integrated milestone proves exact Task writes in local main and tes
     assert.equal(proof.receiptId,receipt.commandId);assert.equal(proof.remotePublicationVerified,false);
     assert.equal(proof.currentGitHeadVerified,false);
   }finally{reopened.close();}
+});
+
+
+test('remote-main acceptance handles a 17-file integration, observes live origin and rejects stale tracking refs',async t=>{
+  const paths=['README.md',...Array.from({length:16},(_,i)=>'module-'+String(i).padStart(2,'0')+'.txt')];
+  const f=await fixture(t,{integration:true,remote:true,paths});
+  const projectId=f.scope.projectId,taskId=f.taskId,repository=REPO;
+  const base=run(f.root,'rev-parse','HEAD');
+  const args={projectId,taskId,repository,claimToken:f.claim.claimToken,claimGeneration:f.claim.claim.generation};
+  const grant=({access})=>({...f.binding,validUntil:new Date(Date.now()+120000).toISOString(),
+    processAuthorized:true,writeAuthorized:true,
+    attestation:{...f.binding.attestation,verifiedAt:new Date().toISOString(),
+      ...(access==='process'?{schema:'ordax.forge.owner-repository-process-attestation/1',repositoryProcessGranted:true}: {}),
+      ...(access==='write'?{schema:'ordax.forge.owner-repository-write-attestation/1',repositoryWriteGranted:true}: {})}});
+  let remoteReply=null,observations=0;
+  // Real checkout/Owner I/O, with only the external GitHub ref response
+  // simulated so the fixture never publishes or touches an actual remote.
+  const git=async(binary,argv,options)=>{
+    if(argv.includes('ls-remote')){
+      observations++;
+      assert.deepEqual(argv.slice(-5),['ls-remote','--exit-code','--refs','origin','refs/heads/main']);
+      assert.ok(argv.includes('protocol.allow=never'));assert.ok(argv.includes('http.sslVerify=true'));
+      if(remoteReply===null)throw Error('fixture offline');
+      return remoteReply;
+    }
+    return execFileSync(binary,argv,options);
+  };
+  const owner={store:f.store,repositoryCatalog:f.catalog,resolveOwnerBinding:grant,git};
+  const port=new ForgeRepositoryOwnerProcessPort(owner);
+  f.service.repositoryReadPort=new ForgeRepositoryOwnerReadPort(owner);
+  f.service.repositoryProcessPort=port;f.service.repositoryWritePort=new ForgeRepositoryOwnerWritePort(owner);
+  const invoke=(op,extra={})=>f.service.invoke(f.context,op,extra);
+  const contract=(await invoke('work_get',{projectId,taskId})).validationContract;
+  assert.equal(contract.requireRemoteMain,true);assert.equal(contract.paths.length,17);
+  const {validateOrchestratorInput}=await import('../src/forge-contract.mjs');
+  const create={projectId,orchestratorId:(await invoke('orchestrators_list',{projectId})).orchestrators[0].id,title:'bounded proof',requestId:'schema_64',validationRepository:REPO,integrationBaseSha:base,integrationPaths:Array.from({length:64},(_,i)=>'f'+i+'.txt'),validationArgv:[process.execPath,'--version'],integrationRequireRemoteMain:true};
+  assert.equal(validateOrchestratorInput('work_create',create).input.integrationPaths.length,64);
+  assert.throws(()=>validateOrchestratorInput('work_create',{...create,integrationPaths:[...create.integrationPaths,'extra.txt']}),/orchestrator_invalid_input/);
+  const readOnly={...create,validationHeadSha:base};delete readOnly.integrationBaseSha;delete readOnly.integrationPaths;
+  assert.throws(()=>validateOrchestratorInput('work_create',readOnly),/orchestrator_invalid_input/);
+  const first=await f.service.repositoryReadPort.read({...args,path:'README.md'}),receiptIds=[];
+  for(let i=0;i<paths.length;i++){
+    const path=paths[i];
+    const r=await invoke('repository_file_write',{...args,requestId:'remote_write_'+i,path,
+      content:'fixture implementation '+i+'\n',expectedHeadSha:base,...(i===0?{expectedSha256:first.sha256}:{})});
+    assert.equal(r.status,'succeeded');receiptIds.push(r.commandId);
+  }
+  run(f.root,'add','--',...paths);run(f.root,'commit','-qm','17 declared changes');
+  const head=run(f.root,'rev-parse','HEAD');
+  run(f.root,'update-ref','refs/remotes/origin/main',head);
+  const started=await invoke('repository_process_start',{...args,requestId:'remote_test',expectedHeadSha:head,argv:[process.execPath,'--version']});
+  const processId=started.result.processId;
+  assert.equal(started.result.validation.writes.length,17);
+  assert.deepEqual(new Set(started.result.validation.writes.map(w=>w.receiptId)),new Set(receiptIds));
+  let status;
+  for(let i=0;i<80;i++){
+    status=await port.status({...args,processId});
+    if(status.state==='exited')break;
+    await new Promise(r=>setTimeout(r,50));
+  }
+  assert.equal(status.state,'exited');assert.equal(status.exitCode,0);
+  const accept=requestId=>invoke('work_accept',{projectId,taskId,claimToken:args.claimToken,claimGeneration:args.claimGeneration,processId,requestId});
+  await assert.rejects(accept('remote_offline'),/forge_remote_main_unavailable/);
+  remoteReply=base+'\trefs/heads/main\n';
+  await assert.rejects(accept('remote_stale'),/forge_remote_main_head_mismatch/);
+  remoteReply=head+'\trefs/heads/main\n'+head+'\trefs/heads/other\n';
+  await assert.rejects(accept('remote_ambiguous'),/forge_remote_main_head_mismatch/);
+  assert.equal((await invoke('project_handoff',{projectId,taskId})).workPlan.workers.find(w=>w.taskId===taskId).effectVerified,false);
+  remoteReply=head+'\trefs/heads/main\n';
+  const receipt=await accept('remote_accept');
+  assert.equal(receipt.status,'succeeded');assert.equal(receipt.result.remotePublicationVerified,true);
+  assert.equal(receipt.result.remoteMainObservation.headSha,head);assert.equal(receipt.result.websitePublished,false);
+  assert.equal(observations,4);
+  assert.deepEqual(await accept('remote_accept'),receipt);assert.equal(observations,4);
+  const handoff=await invoke('project_handoff',{projectId,taskId});
+  const worker=handoff.workPlan.workers.find(t=>t.taskId===taskId);
+  assert.equal(worker.state,'succeeded');assert.equal(worker.remotePublicationVerified,true);assert.equal(worker.acceptanceRepository,REPO);
+  const reopened=new Store(path.join(f.dir,'app.sqlite'));
+  try{
+    const {forgeVerifiedWorkAcceptances}=await import('../src/forge-work-acceptance-evidence.mjs');
+    const proof=forgeVerifiedWorkAcceptances(reopened.db,projectId,reopened.getWorkspaceSession().id).get(taskId);
+    assert.equal(proof.remotePublicationVerified,true);assert.equal(proof.currentRemoteHeadVerified,false);
+    assert.equal(proof.remoteMainObservation.headSha,head);assert.equal(proof.productCriteriaCertified,false);
+  }finally{reopened.close();}
+  await invoke('work_claim',{projectId,taskId,action:'release',requestId:'remote_release',claimToken:args.claimToken,generation:args.claimGeneration});
+  assert.equal(f.store.db.prepare('PRAGMA quick_check').get().quick_check,'ok');
 });

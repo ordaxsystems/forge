@@ -1,4 +1,5 @@
 import {createHash} from 'node:crypto';
+import {FORGE_INTEGRATION_MAX_PATHS} from './forge-contract.mjs';
 import {forgeMcpWorkObservation} from './forge-mcp-observation.mjs';
 
 // Evidence-backed Task acceptance from the canonical Forge command ledger.
@@ -23,7 +24,8 @@ export function forgeValidationContract(db,projectId,sessionId,taskId){
   if(rows.length!==1)return null;
   const v=parse(rows[0])?.validationContract;
   if(!isNativeAcceptanceScope(v?.scope)||(v.scope===NATIVE_VALIDATION_SCOPE?!SHA.test(v.headSha||''):
-    !SHA.test(v.baseSha||'')||!Array.isArray(v.paths)||v.paths.length<1||v.paths.length>16)||
+    !SHA.test(v.baseSha||'')||!Array.isArray(v.paths)||v.paths.length<1||v.paths.length>FORGE_INTEGRATION_MAX_PATHS||
+    (Object.hasOwn(v,'requireRemoteMain')&&v.requireRemoteMain!==true))||
     !HEX.test(v.commandSha256||'')||typeof v.repository!=='string'||!v.repository||
     v.productCriteriaCertified!==false)return null;
   return {...v,creationReceiptId:rows[0].id};
@@ -80,10 +82,20 @@ export function forgeNativeValidationProof(db,{projectId,sessionId,taskId,proces
     !Number.isSafeInteger(v.claimGeneration)||v.claimGeneration<1)return null;
   return {scope:contract.scope,taskId,repository:contract.repository,
     headSha:start.gitHeadSha,commandSha256:contract.commandSha256,
-    ...(integrated?{baseSha:contract.baseSha,writes,localBranch:'main',remotePublicationVerified:false}:{}),
+    ...(integrated?{baseSha:contract.baseSha,writes,localBranch:'main',
+      ...(contract.requireRemoteMain===true?{remoteMainRequired:true}:{remotePublicationVerified:false})}:{}),
     creationReceiptId:contract.creationReceiptId,processId:p.id,
     processStartReceiptId:p.command_id,processEndedAt:p.ended_at,
     sourceClaimGeneration:v.claimGeneration,rootIdentitySha256:v.rootIdentitySha256};
+}
+// The observation is created by the Owner Git port, never passed by GPT.
+export function forgeRemoteMainObservationMatches(observation,proof){
+  return observation?.schema==='ordax.forge.remote-main-observation/1'&&
+    observation.repository===proof.repository&&observation.ref==='refs/heads/main'&&
+    observation.headSha===proof.headSha&&observation.source==='forge_native_owner_git_ls_remote'&&
+    observation.ownerReadAndProcessGrantsVerified===true&&
+    Number.isFinite(Date.parse(observation.observedAt))&&
+    Date.parse(observation.observedAt)>=Date.parse(proof.processEndedAt);
 }
 function nativeAcceptances(db,projectId,sessionId){
   const accepted=new Map(),ambiguous=new Set();
@@ -105,8 +117,12 @@ function nativeAcceptances(db,projectId,sessionId){
       db.prepare('SELECT 1 FROM runs WHERE task_id=? LIMIT 1').get(row.taskId))continue;
     const proof=forgeNativeValidationProof(db,{projectId,sessionId,taskId:row.taskId,processId:a.processId});
     if(!proof||Object.entries(proof).some(([k,v])=>JSON.stringify(a[k])!==JSON.stringify(v)))continue;
+    const remote=proof.remoteMainRequired===true;
+    if(remote?(a.remotePublicationVerified!==true||!forgeRemoteMainObservationMatches(a.remoteMainObservation,proof)):
+       (a.remotePublicationVerified===true||Object.hasOwn(a,'remoteMainObservation')))continue;
     accepted.set(row.taskId,Object.freeze({
       schema:'ordax.forge.work-acceptance-evidence/1',...proof,receiptId:row.id,
+      ...(remote?{remotePublicationVerified:true,remoteMainObservation:a.remoteMainObservation,currentRemoteHeadVerified:false}:{}),
       historical:true,currentGitHeadVerified:false,productCriteriaCertified:false,
       websitePublished:false,providerMessagesSent:0,
       ...(forgeMcpWorkObservation(db,{projectId,taskId:row.taskId,operation:'work_accept',commandId:row.id})||{})

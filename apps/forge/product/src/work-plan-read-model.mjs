@@ -40,7 +40,8 @@ export function projectWorkPlan({projectId,works,edges,maxParallel=4}={}){
     return {id:work.id,projectId,state,dependsOn:dependencies.get(work.id),
       responseObserved:latest==='succeeded',
       verificationRequired:latest==='succeeded'&&state==='blocked',
-      effectVerified:state==='succeeded',acceptanceScope:work.acceptanceScope};
+      effectVerified:state==='succeeded',acceptanceScope:work.acceptanceScope,
+      acceptanceRepository:work.acceptanceRepository,remotePublicationVerified:work.remotePublicationVerified===true};
   });
   const result=tasks.length?planParallelWork({tasks,maxParallel}):{
     dispatch:[],blocked:[],waiting:[],capacity:maxParallel,remainingReady:0,inFlight:0
@@ -57,7 +58,8 @@ export function projectWorkPlan({projectId,works,edges,maxParallel=4}={}){
       dependsOn:Object.freeze([...t.dependsOn]),
       responseObserved:t.responseObserved,effectVerified:t.effectVerified,
       verificationRequired:t.verificationRequired,
-      ...(t.effectVerified&&['verified_repository_validation_milestone','verified_local_integrated_repository_milestone'].includes(t.acceptanceScope)?{acceptanceScope:t.acceptanceScope}:{})}))),
+      ...(t.effectVerified&&['verified_repository_validation_milestone','verified_local_integrated_repository_milestone'].includes(t.acceptanceScope)?{acceptanceScope:t.acceptanceScope,...(t.acceptanceRepository?{acceptanceRepository:t.acceptanceRepository}:{}),
+        ...(t.remotePublicationVerified?{remotePublicationVerified:true}:{})}:{})}))),
     automaticDispatchAllowed:false,
     qualityCertified:false,
     basis:'canonical_run_and_monitor_states_only'

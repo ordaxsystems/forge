@@ -5,6 +5,7 @@ import path from 'node:path';
 import {randomUUID} from 'node:crypto';
 import {spawn,execFile} from 'node:child_process';
 import {promisify} from 'node:util';
+import {FORGE_INTEGRATION_MAX_PATHS} from './forge-contract.mjs';
 import {forgeValidationCommandDigest,NATIVE_VALIDATION_SCOPE,NATIVE_INTEGRATION_SCOPE,isNativeAcceptanceScope} from './forge-work-acceptance-evidence.mjs';
 import {ForgeRepositoryOwnerReadPort,forgeRepositoryRootDigest} from './forge-repository-owner-read-port.mjs';
 import {forgeExternalProcessEnvironment} from './forge-external-process-environment.mjs';
@@ -313,7 +314,7 @@ export class ForgeRepositoryOwnerProcessPort extends ForgeRepositoryOwnerReadPor
   // native executor. A local main milestone is NOT a GitHub publication.
   async verifyLocalIntegration(input,scope,contract,expectedRootDigest){
     if(!/^[a-f0-9]{40}$/.test(contract.baseSha)||scope.head===contract.baseSha||
-      !Array.isArray(contract.writes)||!contract.writes.length||contract.writes.length>16||
+      !Array.isArray(contract.writes)||!contract.writes.length||contract.writes.length>FORGE_INTEGRATION_MAX_PATHS||
       contract.writes.some(w=>w.rootIdentitySha256!==expectedRootDigest))
       throw Error('forge_integration_evidence_unavailable');
     try{await this.gitOutput(scope,['merge-base','--is-ancestor',contract.baseSha,scope.head]);}
@@ -323,19 +324,55 @@ export class ForgeRepositoryOwnerProcessPort extends ForgeRepositoryOwnerReadPor
     const actual=(await this.gitOutput(scope,['diff','--name-only','--no-renames','-z',contract.baseSha,scope.head,'--'])).split('\0').filter(Boolean).sort();
     const expected=contract.writes.map(w=>w.path).sort();
     if(JSON.stringify(actual)!==JSON.stringify(expected))throw Error('forge_integration_paths_changed');
-    for(const w of contract.writes){
-      const entry=(await this.gitOutput(scope,['ls-tree','-z',scope.head,'--',':(top,literal)'+w.path])).split('\0').filter(Boolean);
-      const match=entry.length===1&&/^100(?:644|755) blob ([a-f0-9]{40})\t(.+)$/u.exec(entry[0]);
-      if(!match||match[2]!==w.path)throw Error('forge_integration_blob_unverified');
-      const file=await this.read({...input,path:w.path});
-      const raw=(await this.gitOutput(scope,['hash-object','--no-filters','--',w.path])).trim();
-      if(file.sha256!==w.sha256||file.gitHeadSha!==scope.head||raw!==match[1])
-        throw Error('forge_integration_blob_unverified');
+    const tree=(await this.gitOutput(scope,['ls-tree','-r','-z',scope.head,'--',...expected.map(p=>':(top,literal)'+p)])).split('\0').filter(Boolean);
+    const blobs=new Map();
+    for(const entry of tree){
+      const match=/^100(?:644|755) blob ([a-f0-9]{40})\t(.+)$/u.exec(entry);
+      if(!match||blobs.has(match[2]))throw Error('forge_integration_blob_unverified');
+      blobs.set(match[2],match[1]);
     }
+    if(blobs.size!==expected.length||expected.some(p=>!blobs.has(p)))
+      throw Error('forge_integration_blob_unverified');
+    const proof=await this.readFiles(input,expected);
+    if(proof.gitHeadSha!==scope.head||proof.rootIdentitySha256!==expectedRootDigest)
+      throw Error('forge_integration_blob_unverified');
+    const raw=(await this.gitOutput(scope,['hash-object','--no-filters','--',...expected])).trim().split(/\r?\n/u);
+    const writes=new Map(contract.writes.map(w=>[w.path,w]));
+    if(raw.length!==expected.length||proof.files.some((file,i)=>
+      file.path!==expected[i]||file.sha256!==writes.get(file.path)?.sha256||raw[i]!==blobs.get(file.path)))
+      throw Error('forge_integration_blob_unverified');
     const fresh=await this.authorize(input,'process');
     if(!same(fresh.root,scope.root)||fresh.head!==scope.head||
        forgeRepositoryRootDigest(fresh.root)!==expectedRootDigest)
       throw Error('forge_validation_checkout_changed');
+  }
+  // Only a live ref read through the existing Owner Git port. No fetch,
+  // push, checkout, remote tracking ref or caller-provided output.
+  async observeRemoteMain(input,proof){
+    const before=await this.authorize(input,'process');
+    const readable=await this.authorize(input,'read');
+    if(!same(before.root,readable.root)||before.head!==proof.headSha||readable.head!==proof.headSha||
+       forgeRepositoryRootDigest(before.root)!==proof.rootIdentitySha256)
+      throw Error('forge_validation_checkout_changed');
+    let result;
+    try{
+      result=await this.gitOutput(before,[
+        '-c','protocol.allow=never','-c','protocol.https.allow=always','-c','protocol.ssh.allow=always',
+        '-c','http.followRedirects=false','-c','http.sslVerify=true',
+        'ls-remote','--exit-code','--refs','origin','refs/heads/main']);
+    }catch{throw Error('forge_remote_main_unavailable');}
+    const row=/^([a-f0-9]{40})\trefs\/heads\/main\r?\n?$/u.exec(result);
+    if(!row||row[1]!==proof.headSha)throw Error('forge_remote_main_head_mismatch');
+    const observedAt=iso();
+    const afterRead=await this.authorize(input,'read');
+    const afterProcess=await this.authorize(input,'process');
+    if(!same(before.root,afterRead.root)||!same(before.root,afterProcess.root)||
+       before.head!==afterRead.head||before.head!==afterProcess.head||
+       forgeRepositoryRootDigest(afterProcess.root)!==proof.rootIdentitySha256)
+      throw Error('forge_validation_checkout_changed');
+    return {schema:'ordax.forge.remote-main-observation/1',repository:proof.repository,
+      ref:'refs/heads/main',headSha:row[1],observedAt,source:'forge_native_owner_git_ls_remote',
+      ownerReadAndProcessGrantsVerified:true};
   }
   async validationCheckout(input,expectedRootDigest,integration=null){
     const before=await this.authorize(input,'process');
