@@ -53,7 +53,7 @@ export class ForgeRepositoryOwnerReadPort {
         AND t.workspace_session_id=? AND r.repository=?`)
       .get(projectId,taskId,session.id,repository);
     if(!binding)throw Error('forge_task_repository_scope_not_assigned');
-    const catalog=this.catalog.read();
+    const catalog=await (this.catalog.readAsync?.()??this.catalog.read());
     if(catalog?.available!==true||catalog.checkedOrigin!==true||
       !catalog.repositories?.some(row=>row.repo===repository))
       throw Error('forge_repository_ownership_contract_unavailable');

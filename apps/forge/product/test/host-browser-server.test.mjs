@@ -45,7 +45,7 @@ test('host serves only the current UI allowlist with a restrictive browser polic
     assert.match(ui,/id="forgeRemoteGatewayState"/);
     assert.match(ui,/id="forgeProductConnect"/);
     assert.doesNotMatch(ui,/forgeProductEmail|forgeProductCode|forgeProductVerifyCode/);
-    const pending=['/ui.js','/host-browser-bridge.js'];
+    const pending=[...ui.matchAll(/<script\b[^>]*\bsrc="([^"]+)"/g)].map(m=>new URL(m[1],origin+'/').pathname);
     const checked=new Set();
     for(const route of pending) {
       if(checked.has(route))continue;

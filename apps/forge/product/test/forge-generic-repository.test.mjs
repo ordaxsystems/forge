@@ -75,6 +75,22 @@ test('edition catalogue verifies the selected physical Git origin; it grants not
   assert.equal(catalog.read().reason,'forge_edition_repository_origin_mismatch');
 });
 
+test('async edition catalogue shares the fresh physical proof and does not block the event loop',async t=>{
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'forge-async-catalog-'));
+  t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+  const root=fs.realpathSync.native(dir);
+  let origin='https://github.com/washingtonmsdj/acheguese.git';
+  const proof=(_binary,args)=>args.includes('--show-toplevel')?root:args.includes('get-url')?origin:'a'.repeat(40);
+  const catalog=createForgeEditionRepositoryCatalog({edition,selectedRoot:root,git:proof,
+    gitAsync:async (...args)=>{await new Promise(resolve=>setImmediate(resolve));return proof(...args);}});
+  const pending=catalog.readAsync();
+  assert.equal(await Promise.race([pending.then(()=>false),new Promise(resolve=>setImmediate(()=>resolve(true)))]),true);
+  assert.deepEqual(await pending,catalog.read());
+  origin='https://github.com/other/project.git';
+  assert.equal((await catalog.readAsync()).reason,'forge_edition_repository_origin_mismatch');
+  assert.equal((await catalog.readAsync()).executionAuthorized,false);
+});
+
 test('same Forge MCP reads Achegue-se via real Git and existing Owner claim/grant ports',async t=>{
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),'forge-generic-mcp-'));
   const rawCheckout=path.join(dir,'checkout');fs.mkdirSync(rawCheckout);
