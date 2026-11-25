@@ -28,7 +28,7 @@ export function describeForgeLiveWork({projectId,taskId=null,feed,admin,plan,doc
     title:titles.get(w.taskId),selected:w.taskId===selected?.taskId,
     state:labels[w.state]||'Estado não identificado',
     dependencies:(Array.isArray(w.dependsOn)?w.dependsOn:[]).map(id=>titles.get(id)||'Dependência fora desta leitura'),
-    next:w.verificationRequired?'Verificação necessária':workPlan.blocked?.includes(w.taskId)?'Dependência bloqueada':workPlan.waiting?.includes(w.taskId)?'Aguardando dependências':workPlan.candidates?.includes(w.taskId)?'Candidata a claim; sem disparo automático':null
+    next:workPlan.claimOccupiedTaskIds?.includes(w.taskId)?'Reservada; não disputar claim':workPlan.claimBlockedTaskIds?.includes(w.taskId)?'Claim impedido por efeito não reconciliado':w.verificationRequired?'Verificação necessária':workPlan.blocked?.includes(w.taskId)?'Dependência bloqueada':workPlan.waiting?.includes(w.taskId)?'Aguardando dependências':workPlan.claimCandidates?.includes(w.taskId)?'Candidata a claim; sem disparo automático':null
   }));
   const acceptance=selected?snapshot?.works?.find(w=>w.taskId===selected.taskId):null;
   const result=invalid?'Task não confirmada':!selected?'Selecione uma Task para ver sua aceitação':acceptance?.completionVerified===true?'Aceitação comprovada pelo registro canônico':acceptance?'Sem aceitação comprovada':'Aceitação não consultada';

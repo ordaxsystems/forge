@@ -6,7 +6,7 @@ export function forgeContinuationDecision({handoff,plan,taskId=null}={}) {
   if(handoff?.schema!=='ordax.forge.project-handoff/1'||
      typeof handoff.project?.id!=='string'||
      !plan||plan.projectId!==handoff.project.id||
-     !Array.isArray(plan.workers)||!Array.isArray(plan.candidates))
+     !Array.isArray(plan.workers)||!Array.isArray(plan.claimCandidates))
     throw Error('forge_continuation_evidence_invalid');
   const projectId=handoff.project.id;
   const workers=plan.workers;
@@ -36,9 +36,21 @@ export function forgeContinuationDecision({handoff,plan,taskId=null}={}) {
     receiptAdmission.unrelatedTaskWorkReceipts>=0&&
     receiptAdmission.blockingUnresolvedCommands+
       receiptAdmission.unrelatedTaskWorkReceipts===globalUnresolved;
+  // A proven pre-spawn failure can be non-blocking for claim admission
+  // without resolving or replaying the immutable historical receipt.
+  const admission=handoff.taskClaimAdmission;
+  const scopedClaimEvidence=taskId!==null&&
+    admission?.schema==='ordax.forge.task-claim-admission/1'&&
+    admission.source==='canonical_sqlite_task_claim_policy'&&
+    admission.projectId===projectId&&admission.taskId===taskId&&
+    admission.taskLeaseGranted===false&&typeof admission.activeRun==='boolean'&&
+    typeof admission.blockingUnresolvedReceipt==='boolean'&&
+    admission.blocked===(admission.activeRun||admission.blockingUnresolvedReceipt);
+  const historicalReceiptReviewRequired=Boolean(scopedReceiptEvidence&&scopedClaimEvidence&&
+    receiptAdmission.blockingUnresolvedCommands>0&&!admission.blockingUnresolvedReceipt);
   if((!Number.isSafeInteger(globalUnresolved)||globalUnresolved<0)||
      (globalUnresolved>0&&(taskId===null||!scopedReceiptEvidence||
-       receiptAdmission.blockingUnresolvedCommands>0)))
+       (scopedClaimEvidence?admission.blockingUnresolvedReceipt:receiptAdmission.blockingUnresolvedCommands>0))))
     blockers.push('unresolved_command_receipts');
   if(plan.workCount===0)blockers.push('plan_needs_reconciliation');
   if(taskId!==null&&selected){
@@ -51,7 +63,8 @@ export function forgeContinuationDecision({handoff,plan,taskId=null}={}) {
       else if(!['released','expired'].includes(claim.state))
         blockers.push('selected_task_claim_state_unverified');
     }
-    if(selected.state==='running')blockers.push('selected_task_occupied');
+    if(selected.state==='running'||(scopedClaimEvidence&&admission.activeRun))blockers.push('selected_task_occupied');
+    if(selected.state==='succeeded')blockers.push('selected_task_already_accepted');
     if(selected.state==='uncertain')blockers.push('selected_task_uncertain');
     if(selected.state==='failed')blockers.push('selected_task_failed_needs_review');
     if(selected.verificationRequired)blockers.push('selected_task_acceptance_unverified');
@@ -61,11 +74,12 @@ export function forgeContinuationDecision({handoff,plan,taskId=null}={}) {
   // A candidate is only a scheduling suggestion; it is never a lease.
   // Check the chosen Task against the *whole* dependency graph, not a
   // truncated list of recent work or the last provider message.
-  const candidates=plan.candidates.filter(id=>
+  const candidates=plan.claimCandidates.filter(id=>
     typeof id==='string'&&workers.some(w=>w.taskId===id));
   if(taskId!==null&&!candidates.includes(taskId)&&!blockers.length)
     blockers.push('selected_task_not_dispatchable');
   const requiresSelection=taskId===null&&candidates.length>0;
+  if(taskId===null&&!requiresSelection&&!blockers.length)blockers.push('no_claim_candidate');
   return Object.freeze({
     schema:'ordax.forge.continuation-decision/1',
     projectId,taskId,
@@ -74,6 +88,8 @@ export function forgeContinuationDecision({handoff,plan,taskId=null}={}) {
     blockedReasons:Object.freeze(unique(blockers)),
     requiresTaskSelection:requiresSelection,
     requiresReceiptReconciliation:blocksOnReceipts(blockers),
+    historicalReceiptReviewRequired,
+    historicalReceiptReplayAllowed:false,
     unrelatedTaskWorkReceipts:scopedReceiptEvidence
       ?receiptAdmission.unrelatedTaskWorkReceipts:0,
     activeRuns:Number(plan.inFlight)||0,
@@ -89,8 +105,7 @@ export function forgeContinuationDecision({handoff,plan,taskId=null}={}) {
     claimOwnershipVerified:false,
     githubLiveVerified:false,
     providerMessagesSent:0,
-    nextStep:blockers.length?'reconcile_blockers':
-      requiresSelection?'select_canonical_task':'request_authorized_core_dispatch'
+    nextStep:requiresSelection?'select_canonical_task':blockers.length?'reconcile_blockers':'request_task_claim'
   });
 }
 const blocksOnReceipts=blockers=>blockers.includes('unresolved_command_receipts')||

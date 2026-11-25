@@ -8,6 +8,23 @@ const validToken=value=>typeof value==='string'&&/^[A-Za-z0-9_-]{43}$/.test(valu
 const safeEqual=(stored,token)=>typeof stored==='string'&&/^[a-f0-9]{64}$/.test(stored)&&
   validToken(token)&&timingSafeEqual(Buffer.from(stored,'hex'),Buffer.from(digest(token),'hex'));
 
+// The exact Owner proof for a pre-spawn failure is shared by admission and
+// scheduling observation. It never modifies or closes the original receipt.
+export function forgeTaskReceiptExclusion(db,taskId){
+    const hasProcessEvidence=Boolean(db.prepare(
+      "SELECT 1 FROM sqlite_master WHERE type='table' AND name='forge_repository_process_runs'"
+    ).get());
+    const provenNoSpawn=hasProcessEvidence?`
+      AND NOT (s.status IN ('running','uncertain') AND s.operation='repository_process_start' AND EXISTS(
+        SELECT 1 FROM forge_repository_process_runs p
+        WHERE p.command_id=s.id AND p.workspace_session_id=c.workspace_session_id
+          AND p.project_id=s.project_id AND p.task_id=?
+          AND p.state='failed' AND p.reason='forge_process_spawn_failed'
+          AND p.pid IS NULL AND p.exit_code IS NULL AND p.ended_at IS NOT NULL
+      ))`:'';
+  return {sql:provenNoSpawn,args:hasProcessEvidence?[taskId]:[]};
+}
+
 export function forgeTaskClaimAdmission(db,projectId,taskId){
     const live=db.prepare("SELECT 1 FROM runs WHERE task_id=? AND status='running' LIMIT 1").get(taskId);
     // The existing scoped receipt view is the authority for effects whose
@@ -17,24 +34,13 @@ export function forgeTaskClaimAdmission(db,projectId,taskId){
     // process row proving NO PID and a spawn failure may unblock takeover.
     // Keep the original receipt untouched for audit and never replay it.
     // Other uncertain receipts (including a child with a PID) stay blocked.
-    const hasProcessEvidence=Boolean(db.prepare(
-      "SELECT 1 FROM sqlite_master WHERE type='table' AND name='forge_repository_process_runs'"
-    ).get());
-    const provenNoSpawn=hasProcessEvidence?`
-      AND NOT (s.operation='repository_process_start' AND EXISTS(
-        SELECT 1 FROM forge_repository_process_runs p
-        WHERE p.command_id=s.id AND p.workspace_session_id=c.workspace_session_id
-          AND p.project_id=s.project_id AND p.task_id=?
-          AND p.state='failed' AND p.reason='forge_process_spawn_failed'
-          AND p.pid IS NULL AND p.exit_code IS NULL AND p.ended_at IS NOT NULL
-      ))`:'';
+    const exclusion=forgeTaskReceiptExclusion(db,taskId);
     const unresolved=db.prepare(`SELECT 1 FROM lab_command_receipt_scope s
       JOIN lab_command_receipts c ON c.id=s.id
       WHERE s.project_id=? AND s.status IN ('running','uncertain')
       AND (s.task_id=? OR s.task_id IS NULL OR s.unknown_work_target=1)
       AND s.operation NOT IN ('work_claim','work_progress','work_memory_set')
-      ${provenNoSpawn} LIMIT 1`).get(...(hasProcessEvidence?
-      [projectId,taskId,taskId]:[projectId,taskId]));
+      ${exclusion.sql} LIMIT 1`).get(projectId,taskId,...exclusion.args);
     return {schema: 'ordax.forge.task-claim-admission/1',projectId,taskId,
       source: 'canonical_sqlite_task_claim_policy',
       activeRun:Boolean(live),blockingUnresolvedReceipt:Boolean(unresolved),

@@ -21,7 +21,7 @@ import {workExecutionSummary} from './work-execution-summary.mjs';
 import {projectWorkPlan} from './work-plan-read-model.mjs';
 import {forgeVerifiedWorkAcceptances} from './forge-work-acceptance-evidence.mjs';
 import {forgeMcpWorkObservation} from './forge-mcp-observation.mjs';
-import {ForgeWorkClaims} from './forge-work-claims.mjs';
+import {ForgeWorkClaims,forgeTaskClaimAdmission,forgeTaskReceiptExclusion} from './forge-work-claims.mjs';
 import {ForgeSharedDocuments} from './forge-shared-documents.mjs';
 import {ForgeProjectPages} from './forge-project-pages.mjs';
 import {ForgeProjectPresentation} from './forge-project-presentation.mjs';
@@ -1884,10 +1884,13 @@ export class OrchestratorService {
   }
 
   monitor(task,runs,projectId) {
-    const command=this.db.prepare(`SELECT status FROM lab_command_receipt_scope
-      WHERE task_id=? OR (project_id=? AND unknown_work_target=1)
-      ORDER BY CASE WHEN status IN ('uncertain','running') THEN 0 ELSE 1 END,
-        receipt_rowid DESC LIMIT 1`).get(task.id,projectId);
+    const exclusion=forgeTaskReceiptExclusion(this.db,task.id);
+    const command=this.db.prepare(`SELECT s.status FROM lab_command_receipt_scope s
+      JOIN lab_command_receipts c ON c.id=s.id
+      WHERE (s.task_id=? OR (s.project_id=? AND s.unknown_work_target=1))
+      ${exclusion.sql}
+      ORDER BY CASE WHEN s.status IN ('uncertain','running') THEN 0 ELSE 1 END,
+        s.receipt_rowid DESC LIMIT 1`).get(task.id,projectId,...exclusion.args);
     if(command?.status==='uncertain')return {state:'reconciliation_required',mayAutomaticallySend:false};
     if(command?.status==='running')return {state:'running',mayAutomaticallySend:false};
     if(command?.status==='failed')return {state:'failed',retryAllowed:true,mayAutomaticallySend:false};
@@ -1932,9 +1935,30 @@ export class OrchestratorService {
           heartbeat_at:w.latest_heartbeat_at
         }],projectId)}))
       });
+      // The Run-based DAG is retained for dependency/acceptance truth. Claim
+      // eligibility is a separate advisory projection of the SAME admission
+      // policy used by atomic work_claim. Never interpret a lease as a Run.
+      const sessionId=this.store.getWorkspaceSession().id;
+      const occupied=planning.workers.filter(w=>
+        this.workClaims.snapshot(projectId,w.taskId,sessionId)?.state==='occupied').map(w=>w.taskId);
+      const reserved=new Set(occupied);
+      const occupiedOrRunning=new Set([...occupied,...planning.workers.filter(w=>w.state==='running').map(w=>w.taskId)]);
+      const capacity=Math.max(0,maxParallel-occupiedOrRunning.size);
+      const unavailable=new Set([...planning.waiting,...planning.blocked]);
+      const ready=planning.workers.filter(w=>w.state==='pending'&&!unavailable.has(w.taskId)&&!reserved.has(w.taskId));
+      const admissions=new Map(planning.workers.map(work=>[work.taskId,
+        forgeTaskClaimAdmission(this.db,projectId,work.taskId)]));
+      const blockedClaims=planning.workers.filter(work=>
+        admissions.get(work.taskId).blockingUnresolvedReceipt).map(work=>work.taskId);
+      const eligible=ready.filter(work=>!admissions.get(work.taskId).blocked).map(work=>work.taskId);
       return Object.freeze({...planning,
         coordinationMode:'task_claims',
-        claimCandidates:Object.freeze([...planning.candidates]),
+        claimCandidates:Object.freeze(eligible.slice(0,capacity)),
+        claimOccupiedTaskIds:Object.freeze(occupied),
+        claimBlockedTaskIds:Object.freeze(blockedClaims),
+        claimAvailableSlots:capacity,
+        claimRemainingCandidates:Math.max(0,eligible.length-capacity),
+        claimEligibilityIsAdvisory:true,
         automaticDispatchAllowed:false
       });
   }
@@ -2009,7 +2033,7 @@ export class OrchestratorService {
       plan=this.projectPlan(projectId,4);
       const owned=plan.workers.filter(worker=>ownerIds.has(worker.taskId));
       planning={state:'available',
-        candidateTaskIds:plan.candidates.filter(id=>ownerIds.has(id)).slice(0,8),
+        candidateTaskIds:plan.claimCandidates.filter(id=>ownerIds.has(id)).slice(0,8),
         waitingCount:plan.waiting.filter(id=>ownerIds.has(id)).length,
         blockedCount:plan.blocked.filter(id=>ownerIds.has(id)).length,
         verificationRequiredCount:plan.verificationRequired.filter(id=>ownerIds.has(id)).length,
@@ -2022,18 +2046,20 @@ export class OrchestratorService {
       if(error?.message!=='orchestrator_work_plan_too_large')throw error;
       planning={state:'scope_too_large',automaticDispatchAllowed:false,qualityCertified:false};
     }
-    const candidate=new Set(plan?.candidates||[]);
+    const candidate=new Set(plan?.claimCandidates||[]);
+    const reservedClaims=new Set(plan?.claimOccupiedTaskIds||[]);
+    const blockedClaims=new Set(plan?.claimBlockedTaskIds||[]);
     const waiting=new Set(plan?.waiting||[]);
     const blocked=new Set(plan?.blocked||[]);
     const states=new Map((plan?.workers||[]).map(worker=>[worker.taskId,worker.state]));
-    const readiness=id=>blocked.has(id)?'blocked':waiting.has(id)?'waiting':
+    const readiness=id=>blockedClaims.has(id)?'blocked':reservedClaims.has(id)?'reserved':blocked.has(id)?'blocked':waiting.has(id)?'waiting':
       candidate.has(id)?'candidate':states.get(id)||'unavailable';
     // Prioritize reviews and active work, then ready/waiting tasks. The rich
     // history remains capped at four works with five messages each; the wider
     // overview has no message contents and no provider authority.
     const priority=row=>{
       const state=readiness(row.id);
-      return state==='uncertain'?0:state==='failed'?1:state==='running'?2:
+      return state==='uncertain'?0:state==='failed'?1:['running','reserved'].includes(state)?2:
         state==='blocked'?3:state==='candidate'?4:state==='waiting'?5:6;
     };
     const ordered=[...overviewRows].sort((a,b)=>priority(a)-priority(b)||

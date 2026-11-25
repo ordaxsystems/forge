@@ -311,6 +311,13 @@ test('Proven Owner pre-spawn failures permit Task takeover without rewriting the
   assert.deepEqual(handoff.taskClaimAdmission,admission);
   assert.equal(handoff.receiptAdmission.blockingUnresolvedCommands,1);
   assert.equal(handoff.unresolvedCommands.some(row=>row.commandId===commandId),true);
+  const plan=(await f.call('reader','work_plan',{projectId:p.projectId})).plan;
+  assert.ok(plan.claimCandidates.includes(p.auth));
+  assert.ok(!plan.claimBlockedTaskIds.includes(p.auth));
+  const decision=(await f.call('reader','project_handoff',{projectId:p.projectId,taskId:p.auth})).continuation;
+  assert.equal(decision.nextStep,'request_task_claim');
+  assert.equal(decision.historicalReceiptReviewRequired,true);
+  assert.equal(decision.historicalReceiptReplayAllowed,false);
   const successor=await acquire(f,'new-chat',p.projectId,p.auth,'Chat sucessor');
   assert.equal(successor.result.status,'acquired');
   assert.equal(successor.result.claim.generation,2);

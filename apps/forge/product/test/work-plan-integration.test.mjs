@@ -299,3 +299,32 @@ test('planner has no App-owned provider lane admission',()=>{
   assert.doesNotMatch(main,/createProviderExecutionScheduler|providerScheduler|enqueueExecution/);
   assert.match(main,/maxConcurrentSends:0,active:0,queued:0,pendingTasks:0,availableSlots:0,closed:true/);
 });
+
+
+test('claim plan excludes occupied and unresolved work, admits independent work and preserves Run truth',async t=>{
+ const f=fixture(t,{persistent:true}),{projectId,work}=await f.makeProject();
+ const a=await work('Reserved'),b=await work('Uncertain effect'),c=await work('Independent'),d=await work('Dependency');
+ await f.call('work_dependency_set',{projectId,taskId:d,dependsOn:[a]});
+ const held=(await f.call('work_claim',{projectId,taskId:a,action:'acquire',chatLabel:'Chat A'})).result;
+ const store=f.getStore(),db=store.db,now=store.now(),session=store.getWorkspaceSession().id;
+ db.prepare("INSERT INTO lab_command_receipts (id,workspace_session_id,actor_id,client_id,request_id,project_id,operation,input_hash,status,result,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)")
+  .run('receipt_uncertain_b',session,'test-owner','test-client','uncertain_b',projectId,'repository_process_start','hash','uncertain',JSON.stringify({taskId:b}),now,now);
+ let plan=(await f.call('work_plan',{projectId,maxParallel:2})).plan;
+ assert.deepEqual(plan.candidates,[a,c],'DAG excludes uncertain effects but does not equate claims with Runs');
+ assert.equal(plan.workers.find(w=>w.taskId===b).state,'uncertain');
+ assert.deepEqual(plan.claimOccupiedTaskIds,[a]);assert.deepEqual(plan.claimBlockedTaskIds,[b]);
+ assert.deepEqual(plan.claimCandidates,[c]);assert.equal(plan.claimAvailableSlots,1);assert.equal(plan.inFlight,0);
+ assert.equal(plan.workers.find(w=>w.taskId===a).state,'pending');
+ assert.deepEqual(plan.waiting,[d]);
+ const h=await f.call('project_handoff',{projectId,taskId:b});
+ assert.equal(h.continuation.requiresReceiptReconciliation,true);
+ assert.ok(!h.continuation.candidateTaskIds.includes(b));
+ f.reopen();
+ plan=(await f.call('work_plan',{projectId,maxParallel:2})).plan;
+ assert.deepEqual(plan.claimCandidates,[c]);assert.deepEqual(plan.claimOccupiedTaskIds,[a]);
+ await f.call('work_claim',{projectId,taskId:a,action:'release',claimToken:held.claimToken,generation:held.claim.generation});
+ plan=(await f.call('work_plan',{projectId,maxParallel:2})).plan;
+ assert.deepEqual(plan.claimCandidates,[a,c]);assert.equal(plan.workers.find(w=>w.taskId===a).effectVerified,false);
+ assert.deepEqual(plan.waiting,[d]);assert.equal(plan.automaticDispatchAllowed,false);
+ assert.equal(f.getStore().db.prepare('PRAGMA quick_check').get().quick_check,'ok');
+});
