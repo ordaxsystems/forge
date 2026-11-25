@@ -109,7 +109,7 @@ test('GPT maintains shared memory on meaningful changes before handoff without r
   const ui=fs.readFileSync(new URL('../desktop/orchestrator-ui.mjs',import.meta.url),'utf8');
   assert.match(ui,/renderFDMemoryRecords\(records,memory\)/);
   assert.match(ui,/canonical\.filter\(item=>item\.category!==['"]directive['"]\)/);
-  assert.match(ui,/onOrchestratorChanged\?\.\(\(\)=>\{void refreshMcpPresentation\(\);void refreshFDMemory\(\)/);
+  assert.match(ui,/onOrchestratorChanged\?\.\(\(\)=>void refreshMcpPresentation\(\)\)/);
 });
 
 

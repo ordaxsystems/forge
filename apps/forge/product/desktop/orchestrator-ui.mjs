@@ -178,7 +178,7 @@ export function mountOrchestratorUi({api,onScopeChange,onOpenWork,onShowCoordina
     repositories:'Um repositório no catálogo não implica grant ou leitura autenticada do GitHub.',
     memory:'O GPT mantém a memória pelo Forge MCP. Diretrizes manuais são opcionais; nenhuma regra concede permissões.',
     evidence:'Recibos incertos não são reenviados automaticamente.',
-    history:'Estados de tarefas não são eventos históricos. Consulte os recibos pelo Forge MCP.'
+    history:'Eventos e checkpoints reais do projeto, sem presumir execução externa.'
   };
   function fdLine(host,title,description,state=''){
     const row=document.createElement('div');
@@ -249,7 +249,9 @@ export function mountOrchestratorUi({api,onScopeChange,onOpenWork,onShowCoordina
     if(!fdWorks.length){fdEmpty(host,'Nenhuma tarefa registrada. O GPT cria tarefas pelo Forge MCP.');return;}
     for(const work of fdWorks.slice(0,limit)){
       fdLine(host,work.title,(fdLabels[work.state]||'Estado não confirmado')+
-        (work.taskId===presentedTaskId?' · selecionada pelo MCP':''),work.state);
+        (work.taskId===presentedTaskId?' · selecionada pelo MCP':'')+
+        (work.claim?.state==='occupied'?' · reservada pelo GPT':work.claim?.state==='released'?' · reserva liberada':work.claim?.state==='expired'?' · reserva expirada':'')+
+        (work.claim?.lastProgress?' · '+work.claim.lastProgress:''),work.state);
       if(work.taskId===presentedTaskId)
         host.lastElementChild?.classList.add('fd-presented-work');
     }
@@ -507,13 +509,41 @@ export function mountOrchestratorUi({api,onScopeChange,onOpenWork,onShowCoordina
     const detailSummary=detailCount===null?''
       :' · '+detailCount+(fdView==='repositories'?' repositório(s)':fdView==='agents'?' coordenação(ões)':' tarefa(s)')+' registrada(s)';
     fd('fdDetailHint').textContent=(fdNotes[fdView]||'Consulta ao projeto')+detailSummary;
-    const list=fd('fdDetailList');list.replaceChildren();
+    const list=fd('fdDetailList');
+    // Preserve a human draft across the existing MCP event-driven refresh.
+    const existingEditor=list.querySelector('form.memory-editor');
+    if(fdView==='memory'&&existingEditor?.dataset.projectId===projectId&&
+       (existingEditor.dataset.dirty==='true'||existingEditor.dataset.busy==='true')){
+      const target=fd('fdMemoryRecords');
+      if(target)renderFDMemoryRecords(target,fdMemory?.projectId===projectId?fdMemory:null);
+      return;
+    }
+    list.replaceChildren();
     list.classList.toggle('fd-source-grid',fdView==='architecture');
     if(fdView==='architecture')renderEditionSourceMap(list);
     else if(fdView==='pages')forgePages.render(list);
     else if(fdView==='tasks')fdTaskRows(list);
-    else if(fdView==='history')
-      fdEmpty(list,'A linha do tempo de eventos não foi consultada nesta tela. Consulte os recibos canônicos no Forge MCP.');
+    else if(fdView==='history'){
+      const activity=executionActivity?.project?.id===projectId?executionActivity:null;
+      if(!activity)fdEmpty(list,'Histórico indisponível; aguardando leitura do Core.');
+      else{
+        const updates=new Map((activity.workUpdates?.entries||[]).map(item=>[item.seq,item]));
+        const tasks=new Map((activity.tasks||[]).map(item=>[item.taskId,item.title]));
+        const labels={'forge.work_progress.recorded':'Progresso registrado',
+          'project_memory.upserted':'Memória atualizada','forge.work_claim.acquired':'Task reservada',
+          'forge.work_claim.released':'Task liberada','forge.mcp.work_tool_observed':'Operação MCP observada',
+          'forge.user_note.recorded':'Solicitação registrada'};
+        const events=Array.isArray(activity.recentActivity)?activity.recentActivity:[];
+        fdLine(list,'Histórico do Core',events.length+' evento(s) recentes · '+(activity.limits?.eventsTruncated?'leitura parcial':'leitura disponível'));
+        for(const event of [...events].reverse()){
+          const update=updates.get(event.seq);
+          fdLine(list,labels[event.kind]||event.kind,
+            [event.createdAt,tasks.get(event.taskId),update?.content,event.outcome].filter(Boolean).join(' · '),
+            update?.kind==='blocked'?'attention':'');
+        }
+        if(!events.length)fdLine(list,'Nenhum evento','Nenhuma atividade registrada nesta leitura.');
+      }
+    }
     else if(fdView==='repositories')fdRepositoryRows(list);
     else if(fdView==='agents'){
       if(!fdCoordinations?.length)fdEmpty(list,'Nenhuma coordenação consultada.');
@@ -529,7 +559,8 @@ export function mountOrchestratorUi({api,onScopeChange,onOpenWork,onShowCoordina
       else{
         fdLine(list,'Diretrizes do projeto',rules.total+' ativa(s) · '+rules.revision.slice(0,27),'ready');
         const editor=document.createElement('form');
-        editor.className='memory-editor';
+        editor.className='memory-editor';editor.dataset.projectId=scope;
+        editor.addEventListener('input',()=>{editor.dataset.dirty='true';});
         const key=document.createElement('input');key.placeholder='Nome da diretriz';key.maxLength=160;key.required=true;
         key.setAttribute('aria-label','Nome da diretriz');
         const content=document.createElement('textarea');content.placeholder='Como o GPT deve trabalhar neste projeto';content.maxLength=8000;content.required=true;content.rows=4;
@@ -538,7 +569,7 @@ export function mountOrchestratorUi({api,onScopeChange,onOpenWork,onShowCoordina
         const reset=document.createElement('button');reset.type='button';reset.className='mini-secondary';reset.textContent='Nova diretriz';
         const notice=document.createElement('small');notice.setAttribute('role','status');
         let selected=null;
-        const setSelected=item=>{selected=item;key.value=item?.key||'';content.value=item?.content||'';};
+        const setSelected=item=>{selected=item;key.value=item?.key||'';content.value=item?.content||'';editor.dataset.dirty=item?'true':'false';};
         reset.addEventListener('click',()=>setSelected(null));
         for(const item of rules.items){
           const row=fdLine(list,item.key,item.content);
@@ -560,12 +591,13 @@ export function mountOrchestratorUi({api,onScopeChange,onOpenWork,onShowCoordina
           if(projectId!==scope)return;
           const taskId=selected?.taskId||orchestrators[0]?.chat_task_id;
           if(!taskId){notice.textContent='Nenhuma tarefa administradora disponível neste projeto.';return;}
-          save.disabled=true;
+          save.disabled=true;editor.dataset.busy='true';
           try{
             await api.upsertProjectMemory(taskId,{category:'directive',key:key.value.trim(),content:content.value.trim(),
               ...(selected?{id:selected.id,expected_updated_at:selected.updatedAt,expected_content:selected.content}:{})});
+            editor.dataset.dirty='false';editor.dataset.busy='false';
             await refreshWorks();
-          }catch(error){notice.textContent=String(error?.message||error);save.disabled=false;}
+          }catch(error){notice.textContent=String(error?.message||error);save.disabled=false;editor.dataset.busy='false';}
         });
       }
     }else if(fdView==='evidence'){
@@ -702,7 +734,7 @@ export function mountOrchestratorUi({api,onScopeChange,onOpenWork,onShowCoordina
     if(fd('fdPresentationFollow').checked)lastPresentationRevision=0;
     void refreshMcpPresentation();
   });
-  api.onOrchestratorChanged?.(()=>{void refreshMcpPresentation();void refreshFDMemory();});
+  api.onOrchestratorChanged?.(()=>void refreshMcpPresentation());
   document.addEventListener('visibilitychange',()=>{
     if(!document.hidden){void refreshMcpPresentation();void refreshFDMemory();}
   });
@@ -1733,7 +1765,10 @@ export function mountOrchestratorUi({api,onScopeChange,onOpenWork,onShowCoordina
     ]);
     if(generation!==epoch||p!==projectId||o!==orchestratorId)return;
     const works=result.works;
-    fdWorks=works.map(work=>({taskId:work.id,title:work.title,state:workClassForPlan(work)}));
+    executionActivity=activity?.schema==='ordax.forge.project-activity/1'&&activity.project?.id===p?activity:null;
+    const observedTasks=new Map((executionActivity?.tasks||[]).map(item=>[item.taskId,item]));
+    fdWorks=works.map(work=>({taskId:work.id,title:work.title,state:workClassForPlan(work),
+      claim:observedTasks.get(work.id)?.claim??null}));
     fdMemory=memory?.schema==='ordax.forge.project-memory/1'&&memory.projectId===p?memory:null;
     renderFDDashboard();
     workCount=works.length;
@@ -2359,6 +2394,8 @@ export function mountOrchestratorUi({api,onScopeChange,onOpenWork,onShowCoordina
             refreshRequested=false;
             await refreshApiStatus();
             await refreshProjects();await refreshDedicatedRepositories();await refreshOrchestrators();
+            if(fdView==='evidence')await refreshFDEvidence();
+            if(fdView==='pages')await forgePages.refresh();
             if(coordinatorOpen)await renderCoordinator();
           } while(refreshRequested);
         } catch {error();}

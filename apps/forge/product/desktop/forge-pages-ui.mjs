@@ -364,5 +364,5 @@ export function mountForgePagesUi({invoke,getProjectId,onRefresh}={}){
     await openPage(pageId);
     return selected?.pageId===pageId;
   }
-  return Object.freeze({render,enter,leave,presentPage});
+  return Object.freeze({render,enter,leave,presentPage,refresh:poll});
 }

@@ -14,8 +14,8 @@ test('same Forge dashboard has opt-in GPT navigation and no second presentation 
   assert.match(ui,/intent\.projectId!==requestedProject/);
   assert.match(ui,/intent\.revision<=lastPresentationRevision/);
   assert.match(ui,/fd\('fdPresentationFollow'\)/);
-  assert.match(ui,/api\.onOrchestratorChanged\?\.\(\(\)=>\{void refreshMcpPresentation\(\);void refreshFDMemory\(\);\}\)/);
-  assert.match(ui,/else if\(fdView==='memory'\)void refreshFDMemory\(\)/);
+  assert.match(ui,/api\.onOrchestratorChanged\?\.\(\(\)=>void refreshMcpPresentation\(\)\)/);
+  assert.match(ui,/\bif\(fdView==='memory'\)void refreshFDMemory\(\)/);
   assert.match(ui,/forgePages\.presentPage\(intent\.pageId\)/);
   assert.match(ui,/forgePages\.leave\(\)/);
   assert.match(ui,/forge:presentation:task/);
@@ -43,5 +43,15 @@ test('live editor follows only an exact Task and never substitutes another docum
   assert.match(live,/não verificado/);
   assert.match(pages,/async function presentPage\(pageId\)/);
   assert.match(pages,/if\(!active\|\|!scope\|\|draft\|\|busy\|\|outcomeUncertain\)return false/);
-  assert.match(pages,/return Object\.freeze\(\{render,enter,leave,presentPage\}\)/);
+  assert.match(pages,/return Object\.freeze\(\{render,enter,leave,presentPage,refresh:poll\}\)/);
+});
+
+test('canonical event refresh renders history and visible evidence without resetting a human directive draft',()=>{
+  const ui=read('../desktop/orchestrator-ui.mjs');
+  assert.match(ui,/activity\.recentActivity/);
+  assert.match(ui,/activity\.workUpdates/);
+  assert.match(ui,/existingEditor\.dataset\.dirty/);
+  assert.match(ui,/if\(fdView==='evidence'\)await refreshFDEvidence\(\)/);
+  assert.match(ui,/if\(fdView==='pages'\)await forgePages\.refresh\(\)/);
+  assert.match(ui,/observedTasks\.get\(work\.id\)\?\.claim/);
 });
