@@ -176,7 +176,7 @@ export function mountOrchestratorUi({api,onScopeChange,onOpenWork,onShowCoordina
     tasks:'Estados persistidos; ações somente pelo Forge MCP.',
     agents:'Coordenações registradas não comprovam disponibilidade de uma sessão GPT.',
     repositories:'Um repositório no catálogo não implica grant ou leitura autenticada do GitHub.',
-    memory:'Diretrizes manuais e memória no armazenamento canônico; nenhuma regra concede permissões.',
+    memory:'O GPT mantém a memória pelo Forge MCP. Diretrizes manuais são opcionais; nenhuma regra concede permissões.'
     evidence:'Recibos incertos não são reenviados automaticamente.',
     history:'Estados de tarefas não são eventos históricos. Consulte os recibos pelo Forge MCP.'
   };
@@ -192,6 +192,48 @@ export function mountOrchestratorUi({api,onScopeChange,onOpenWork,onShowCoordina
     const detail=document.createElement('small');
     detail.textContent=String(description||'');
     copy.append(name,detail);row.append(marker,copy);host.append(row);return row;
+  }
+  function renderFDMemoryRecords(host,memory){
+    host.replaceChildren();
+    const canonical=Array.isArray(memory?.canonical)?memory.canonical:[];
+    const notes=canonical.filter(item=>item.category!=='directive');
+    const suggestions=Array.isArray(memory?.suggested)?memory.suggested:[];
+    const heading=document.createElement('h3');heading.textContent='Memória compartilhada do projeto';host.append(heading);
+    if(!memory){fdLine(host,'Leitura indisponível','Não foi possível consultar a memória agora.');return;}
+    fdLine(host,'Contexto persistido pelo GPT/MCP',notes.length+' registro(s) nesta leitura · '+Number(memory.counts?.canonicalMemories??canonical.length)+' item(ns) canônicos no total');
+    for(const item of notes){
+      const row=fdLine(host,item.key,item.content);
+      const meta=document.createElement('small');
+      const source=item.sourceType==='import'&&String(item.sourceRef||'').startsWith('forge-mcp-claim:')?'Nota do GPT via MCP':item.sourceType==='manual'?'Registro manual':'Memória editorial';
+      meta.textContent=(executionMemoryCategoryLabels[item.category]||item.category)+' · '+source+' · '+(item.updatedAt||'')+' · não comprova efeito externo';
+      row.querySelector('div')?.append(meta);
+    }
+    if(!notes.length)fdLine(host,'Nenhuma nota nesta leitura','O GPT registra decisões, fatos, pendências e referências quando houver mudança relevante.');
+    if(suggestions.length){
+      const title=document.createElement('h3');title.textContent='Sugestões aguardando revisão';host.append(title);
+      for(const item of suggestions)fdLine(host,item.key,item.content,'attention');
+    }
+    if(memory.limitations?.missingItemsBeyondPage)fdLine(host,'Leitura parcial','Há outros registros no armazenamento canônico. Consulte o MCP para contexto adicional.');
+  }
+  let fdMemoryRefreshPending=false,fdMemoryRefreshAgain=false;
+  async function refreshFDMemory(){
+    if(fdView!=='memory'||!dedicatedProject||!projectId||document.hidden)return;
+    if(fdMemoryRefreshPending){fdMemoryRefreshAgain=true;return;}
+    fdMemoryRefreshPending=true;
+    const scope=projectId;
+    try{
+      const result=await call('project_memory',{projectId:scope});
+      if(projectId!==scope||fdView!=='memory')return;
+      if(result?.schema!=='ordax.forge.project-memory/1'||result.projectId!==scope)return;
+      fdMemory=result;
+      const target=fd('fdMemoryRecords');
+      if(target)renderFDMemoryRecords(target,result);
+      else renderFDDashboard();
+    }catch{/* Preserve the last observed projection; next existing event can retry. */}
+    finally{
+      fdMemoryRefreshPending=false;
+      if(fdMemoryRefreshAgain){fdMemoryRefreshAgain=false;void refreshFDMemory();}
+    }
   }
   function fdEmpty(host,description){
     host.replaceChildren();
@@ -479,8 +521,11 @@ export function mountOrchestratorUi({api,onScopeChange,onOpenWork,onShowCoordina
         fdLine(list,coordinator.name||'Coordenação registrada','Sessão GPT não comprovada');
     }else if(fdView==='memory'){
       const scope=projectId;
-      const rules=fdMemory?.projectId===scope?fdMemory.directives:null;
-      if(!rules){fdEmpty(list,'Diretrizes ainda indisponíveis. Consulte novamente o projeto.');}
+      const memory=fdMemory?.projectId===scope?fdMemory:null;
+      const records=document.createElement('section');records.id='fdMemoryRecords';
+      list.append(records);renderFDMemoryRecords(records,memory);
+      const rules=memory?.directives;
+      if(!rules){fdLine(list,'Diretrizes ainda indisponíveis','Consulte novamente o projeto.');}
       else{
         fdLine(list,'Diretrizes do projeto',rules.total+' ativa(s) · '+rules.revision.slice(0,27),'ready');
         const editor=document.createElement('form');
@@ -575,6 +620,7 @@ export function mountOrchestratorUi({api,onScopeChange,onOpenWork,onShowCoordina
       if(fdView==='pages'&&nextView!=='pages'&&!forgePages.leave())return;
       fdView=nextView;renderFDDashboard();
       if(fdView==='evidence')void refreshFDEvidence();
+      if(fdView==='memory')void refreshFDMemory();
       if(fdView==='pages')forgePages.enter();
     });
   }
@@ -655,9 +701,9 @@ export function mountOrchestratorUi({api,onScopeChange,onOpenWork,onShowCoordina
     if(fd('fdPresentationFollow').checked)lastPresentationRevision=0;
     void refreshMcpPresentation();
   });
-  api.onOrchestratorChanged?.(()=>void refreshMcpPresentation());
+  api.onOrchestratorChanged?.(()=>{void refreshMcpPresentation();void refreshFDMemory();});
   document.addEventListener('visibilitychange',()=>{
-    if(!document.hidden)void refreshMcpPresentation();
+    if(!document.hidden){void refreshMcpPresentation();void refreshFDMemory();}
   });
   // MCP mutations already publish the Host's existing SSE. Recheck at a
   // conservative interval only for reconnects or events observed elsewhere.

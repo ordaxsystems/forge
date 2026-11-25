@@ -101,3 +101,13 @@ test('all Forge context surfaces share one operational discipline without confer
   }
   assert.equal(FORGE_EXECUTOR_PROTOCOL.safety.modelCanCreateGrants,false);
 });
+
+
+test('GPT maintains shared memory on meaningful changes before handoff without requiring routine human entry',()=>{
+  const rule=FORGE_EXECUTION_DISCIPLINE.find(x=>x.startsWith('Maintain shared project memory'));
+  assert.ok(rule);assert.match(rule,/forge_work_memory_set/);assert.match(rule,/before releasing/);assert.match(rule,/update obsolete notes instead of duplicating/);assert.match(rule,/never ask the user to maintain routine notes manually/);
+  const ui=fs.readFileSync(new URL('../desktop/orchestrator-ui.mjs',import.meta.url),'utf8');
+  assert.match(ui,/renderFDMemoryRecords\(records,memory\)/);
+  assert.match(ui,/canonical\.filter\(item=>item\.category!==['"]directive['"]\)/);
+  assert.match(ui,/onOrchestratorChanged\?\.\(\(\)=>\{void refreshMcpPresentation\(\);void refreshFDMemory\(\)/);
+});
