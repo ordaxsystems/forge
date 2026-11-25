@@ -57,7 +57,7 @@ export function projectWorkPlan({projectId,works,edges,maxParallel=4}={}){
       dependsOn:Object.freeze([...t.dependsOn]),
       responseObserved:t.responseObserved,effectVerified:t.effectVerified,
       verificationRequired:t.verificationRequired,
-      ...(t.effectVerified&&t.acceptanceScope==='verified_repository_validation_milestone'?{acceptanceScope:t.acceptanceScope}:{})}))),
+      ...(t.effectVerified&&['verified_repository_validation_milestone','verified_local_integrated_repository_milestone'].includes(t.acceptanceScope)?{acceptanceScope:t.acceptanceScope}:{})}))),
     automaticDispatchAllowed:false,
     qualityCertified:false,
     basis:'canonical_run_and_monitor_states_only'

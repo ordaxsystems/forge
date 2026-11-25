@@ -5,7 +5,7 @@ import path from 'node:path';
 import {randomUUID} from 'node:crypto';
 import {spawn,execFile} from 'node:child_process';
 import {promisify} from 'node:util';
-import {forgeValidationCommandDigest,NATIVE_VALIDATION_SCOPE} from './forge-work-acceptance-evidence.mjs';
+import {forgeValidationCommandDigest,NATIVE_VALIDATION_SCOPE,NATIVE_INTEGRATION_SCOPE,isNativeAcceptanceScope} from './forge-work-acceptance-evidence.mjs';
 import {ForgeRepositoryOwnerReadPort,forgeRepositoryRootDigest} from './forge-repository-owner-read-port.mjs';
 import {forgeExternalProcessEnvironment} from './forge-external-process-environment.mjs';
 
@@ -208,15 +208,18 @@ export class ForgeRepositoryOwnerProcessPort extends ForgeRepositoryOwnerReadPor
     const cwd=safeCwd(first.root,relative);
     let validation=null;
     if(validationContract){
-      if(validationContract.scope!==NATIVE_VALIDATION_SCOPE||
+      const integrated=validationContract.scope===NATIVE_INTEGRATION_SCOPE;
+      if(!isNativeAcceptanceScope(validationContract.scope)||
         validationContract.repository!==input.repository||
-        validationContract.headSha!==first.head||previewPort!==null||
+        (!integrated&&validationContract.headSha!==first.head)||previewPort!==null||
         validationContract.commandSha256!==forgeValidationCommandDigest(argv,relative))
         throw Error('forge_validation_contract_mismatch');
       const clean=await this.gitStatus(input,{strict:true});
       if(clean.gitHeadSha!==first.head||clean.rootIdentitySha256!==forgeRepositoryRootDigest(first.root)||clean.clean!==true)
         throw Error('forge_validation_checkout_dirty');
-      validation={scope:NATIVE_VALIDATION_SCOPE,creationReceiptId:validationContract.creationReceiptId,
+      if(integrated)await this.verifyLocalIntegration(input,first,validationContract,clean.rootIdentitySha256);
+      validation={scope:validationContract.scope,creationReceiptId:validationContract.creationReceiptId,
+        ...(integrated?{baseSha:validationContract.baseSha,writes:validationContract.writes}:{}),
         commandSha256:validationContract.commandSha256,cleanBeforeStart:true,rootIdentitySha256:clean.rootIdentitySha256,
         claimGeneration:input.claimGeneration};
     }
@@ -306,9 +309,38 @@ export class ForgeRepositoryOwnerProcessPort extends ForgeRepositoryOwnerReadPor
       commandOutcomeVerified:false,rootPathExposed:false,
       externalEffectsVerified:false};
   }
-  async validationCheckout(input,expectedRootDigest){
+  // Fixed Git reads only; the existing process port is still the only
+  // native executor. A local main milestone is NOT a GitHub publication.
+  async verifyLocalIntegration(input,scope,contract,expectedRootDigest){
+    if(!/^[a-f0-9]{40}$/.test(contract.baseSha)||scope.head===contract.baseSha||
+      !Array.isArray(contract.writes)||!contract.writes.length||contract.writes.length>16||
+      contract.writes.some(w=>w.rootIdentitySha256!==expectedRootDigest))
+      throw Error('forge_integration_evidence_unavailable');
+    try{await this.gitOutput(scope,['merge-base','--is-ancestor',contract.baseSha,scope.head]);}
+    catch{throw Error('forge_integration_base_not_ancestor');}
+    const branch=(await this.gitOutput(scope,['branch','--show-current'])).trim();
+    if(branch!=='main')throw Error('forge_integration_main_required');
+    const actual=(await this.gitOutput(scope,['diff','--name-only','--no-renames','-z',contract.baseSha,scope.head,'--'])).split('\0').filter(Boolean).sort();
+    const expected=contract.writes.map(w=>w.path).sort();
+    if(JSON.stringify(actual)!==JSON.stringify(expected))throw Error('forge_integration_paths_changed');
+    for(const w of contract.writes){
+      const entry=(await this.gitOutput(scope,['ls-tree','-z',scope.head,'--',':(top,literal)'+w.path])).split('\0').filter(Boolean);
+      const match=entry.length===1&&/^100(?:644|755) blob ([a-f0-9]{40})\t(.+)$/u.exec(entry[0]);
+      if(!match||match[2]!==w.path)throw Error('forge_integration_blob_unverified');
+      const file=await this.read({...input,path:w.path});
+      const raw=(await this.gitOutput(scope,['hash-object','--no-filters','--',w.path])).trim();
+      if(file.sha256!==w.sha256||file.gitHeadSha!==scope.head||raw!==match[1])
+        throw Error('forge_integration_blob_unverified');
+    }
+    const fresh=await this.authorize(input,'process');
+    if(!same(fresh.root,scope.root)||fresh.head!==scope.head||
+       forgeRepositoryRootDigest(fresh.root)!==expectedRootDigest)
+      throw Error('forge_validation_checkout_changed');
+  }
+  async validationCheckout(input,expectedRootDigest,integration=null){
     const before=await this.authorize(input,'process');
     const status=await this.gitStatus(input,{strict:true});
+    if(integration)await this.verifyLocalIntegration(input,before,integration,expectedRootDigest);
     const after=await this.authorize(input,'process');
     if(!same(before.root,after.root)||before.head!==after.head||
        status.gitHeadSha!==after.head||status.rootIdentitySha256!==expectedRootDigest||

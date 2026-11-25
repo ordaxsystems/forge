@@ -10,6 +10,8 @@ const parse=row=>{try{return row?.result?JSON.parse(row.result):null;}catch{retu
 // One acceptance ledger. The bounded native variant is only for Tasks
 // explicitly declared as repository validation at creation, not implementation.
 export const NATIVE_VALIDATION_SCOPE='verified_repository_validation_milestone';
+export const NATIVE_INTEGRATION_SCOPE='verified_local_integrated_repository_milestone';
+export const isNativeAcceptanceScope=scope=>[NATIVE_VALIDATION_SCOPE,NATIVE_INTEGRATION_SCOPE].includes(scope);
 export function forgeValidationCommandDigest(argv,directory=''){
   return createHash('sha256').update(JSON.stringify([argv,directory])).digest('hex');
 }
@@ -20,10 +22,33 @@ export function forgeValidationContract(db,projectId,sessionId,taskId){
       AND json_extract(result,'$.taskId')=? LIMIT 2`).all(projectId,sessionId,taskId);
   if(rows.length!==1)return null;
   const v=parse(rows[0])?.validationContract;
-  if(v?.scope!==NATIVE_VALIDATION_SCOPE||!SHA.test(v.headSha||'')||
+  if(!isNativeAcceptanceScope(v?.scope)||(v.scope===NATIVE_VALIDATION_SCOPE?!SHA.test(v.headSha||''):
+    !SHA.test(v.baseSha||'')||!Array.isArray(v.paths)||v.paths.length<1||v.paths.length>16)||
     !HEX.test(v.commandSha256||'')||typeof v.repository!=='string'||!v.repository||
     v.productCriteriaCertified!==false)return null;
   return {...v,creationReceiptId:rows[0].id};
+}
+// Only exact, successful Owner file writes from this Task at the declared
+// base can attest its local integration. Read the latest receipt for every
+// path, never accept an unrelated commit or a model-supplied hash.
+export function forgeNativeIntegrationWrites(db,{projectId,sessionId,taskId,contract}){
+  if(contract?.scope!==NATIVE_INTEGRATION_SCOPE)return null;
+  const rows=db.prepare(`SELECT id,result FROM lab_command_receipts
+    WHERE project_id=? AND workspace_session_id=? AND operation='repository_file_write'
+      AND status='succeeded' AND json_valid(result)
+      AND json_extract(result,'$.taskId')=? ORDER BY rowid DESC LIMIT 257`)
+    .all(projectId,sessionId,taskId);
+  if(rows.length>256)return null;
+  const latest=new Map();
+  for(const row of rows){
+    const v=parse(row);
+    if(v?.schema!=='ordax.forge.repository-file-write/1'||v.projectId!==projectId||
+       v.taskId!==taskId||v.repository!==contract.repository||!contract.paths.includes(v.path)||
+       v.verified!==true||v.ownerGrantVerified!==true||v.verification!=='sha256_readback'||
+       v.gitHeadSha!==contract.baseSha||!HEX.test(v.sha256||'')||!HEX.test(v.rootIdentitySha256||''))return null;
+    if(!latest.has(v.path))latest.set(v.path,{path:v.path,sha256:v.sha256,rootIdentitySha256:v.rootIdentitySha256,receiptId:row.id});
+  }
+  return latest.size===contract.paths.length?contract.paths.map(p=>latest.get(p)):null;
 }
 export function forgeNativeValidationProof(db,{projectId,sessionId,taskId,processId}){
   const contract=forgeValidationContract(db,projectId,sessionId,taskId);
@@ -41,15 +66,21 @@ export function forgeNativeValidationProof(db,{projectId,sessionId,taskId,proces
     WHERE id=? AND project_id=? AND workspace_session_id=? AND operation='repository_process_start'
     AND status='succeeded'`).get(p.command_id,projectId,sessionId));
   const v=start?.validation;
+  const integrated=contract.scope===NATIVE_INTEGRATION_SCOPE;
+  const writes=integrated?forgeNativeIntegrationWrites(db,{projectId,sessionId,taskId,contract}):null;
+  if(integrated&&(!writes||!SHA.test(start?.gitHeadSha||'')||start.gitHeadSha===contract.baseSha||
+    v?.baseSha!==contract.baseSha||JSON.stringify(v?.writes)!==JSON.stringify(writes)||
+    writes.some(w=>w.rootIdentitySha256!==v?.rootIdentitySha256)))return null;
   if(start?.schema!=='ordax.forge.repository-process-start/1'||start.processId!==p.id||
     start.commandId!==p.command_id||start.taskId!==taskId||start.repository!==contract.repository||
-    start.gitHeadSha!==contract.headSha||start.ownerProcessGrantVerified!==true||
+    (!integrated&&start.gitHeadSha!==contract.headSha)||start.ownerProcessGrantVerified!==true||
     start.processExecutionAccepted!==true||start.previewRequested===true||
-    v?.scope!==NATIVE_VALIDATION_SCOPE||v.creationReceiptId!==contract.creationReceiptId||
+    v?.scope!==contract.scope||v.creationReceiptId!==contract.creationReceiptId||
     v.commandSha256!==contract.commandSha256||v.cleanBeforeStart!==true||!HEX.test(v.rootIdentitySha256||'')||
     !Number.isSafeInteger(v.claimGeneration)||v.claimGeneration<1)return null;
-  return {scope:NATIVE_VALIDATION_SCOPE,taskId,repository:contract.repository,
-    headSha:contract.headSha,commandSha256:contract.commandSha256,
+  return {scope:contract.scope,taskId,repository:contract.repository,
+    headSha:start.gitHeadSha,commandSha256:contract.commandSha256,
+    ...(integrated?{baseSha:contract.baseSha,writes,localBranch:'main',remotePublicationVerified:false}:{}),
     creationReceiptId:contract.creationReceiptId,processId:p.id,
     processStartReceiptId:p.command_id,processEndedAt:p.ended_at,
     sourceClaimGeneration:v.claimGeneration,rootIdentitySha256:v.rootIdentitySha256};
@@ -62,8 +93,8 @@ function nativeAcceptances(db,projectId,sessionId){
     WHERE c.project_id=? AND c.workspace_session_id=? AND c.operation='work_accept'
       AND c.status='succeeded' AND json_valid(c.result)
       AND json_extract(c.result,'$.taskId')=t.id
-      AND json_extract(c.result,'$.acceptanceScope')=? LIMIT 257`)
-    .all(sessionId,projectId,sessionId,NATIVE_VALIDATION_SCOPE);
+      AND json_extract(c.result,'$.acceptanceScope') IN (?,?) LIMIT 257`)
+    .all(sessionId,projectId,sessionId,NATIVE_VALIDATION_SCOPE,NATIVE_INTEGRATION_SCOPE);
   if(rows.length>256)return accepted;
   for(const row of rows){
     if(ambiguous.has(row.taskId))continue;
@@ -73,7 +104,7 @@ function nativeAcceptances(db,projectId,sessionId){
       a.cleanAtAcceptance!==true||a.productCriteriaCertified!==false||a.websitePublished!==false||
       db.prepare('SELECT 1 FROM runs WHERE task_id=? LIMIT 1').get(row.taskId))continue;
     const proof=forgeNativeValidationProof(db,{projectId,sessionId,taskId:row.taskId,processId:a.processId});
-    if(!proof||Object.entries(proof).some(([k,v])=>a[k]!==v))continue;
+    if(!proof||Object.entries(proof).some(([k,v])=>JSON.stringify(a[k])!==JSON.stringify(v)))continue;
     accepted.set(row.taskId,Object.freeze({
       schema:'ordax.forge.work-acceptance-evidence/1',...proof,receiptId:row.id,
       historical:true,currentGitHeadVerified:false,productCriteriaCertified:false,

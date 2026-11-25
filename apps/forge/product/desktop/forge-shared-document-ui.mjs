@@ -26,12 +26,12 @@ export function describeForgeLiveWork({projectId,taskId=null,feed,admin,plan,doc
   const ordered=selected?[...planned.filter(w=>w.taskId===selected.taskId),...planned.filter(w=>w.taskId!==selected.taskId)]:planned;
   const planRows=ordered.slice(0,8).map(w=>({
     title:titles.get(w.taskId),selected:w.taskId===selected?.taskId,
-    state:w.state==='succeeded'&&w.acceptanceScope==='verified_repository_validation_milestone'?'Validação de repositório comprovada':labels[w.state]||'Estado não identificado',
+    state:w.state==='succeeded'&&w.acceptanceScope==='verified_local_integrated_repository_milestone'?'Integração na main local comprovada':w.state==='succeeded'&&w.acceptanceScope==='verified_repository_validation_milestone'?'Validação de repositório comprovada':labels[w.state]||'Estado não identificado',
     dependencies:(Array.isArray(w.dependsOn)?w.dependsOn:[]).map(id=>titles.get(id)||'Dependência fora desta leitura'),
     next:workPlan.claimOccupiedTaskIds?.includes(w.taskId)?'Reservada; não disputar claim':workPlan.claimBlockedTaskIds?.includes(w.taskId)?'Claim impedido por efeito não reconciliado':w.verificationRequired?'Verificação necessária':workPlan.blocked?.includes(w.taskId)?'Dependência bloqueada':workPlan.waiting?.includes(w.taskId)?'Aguardando dependências':workPlan.claimCandidates?.includes(w.taskId)?'Candidata a claim; sem disparo automático':null
   }));
   const acceptance=selected?snapshot?.works?.find(w=>w.taskId===selected.taskId):null;
-  const result=invalid?'Task não confirmada':!selected?'Selecione uma Task para ver sua aceitação':acceptance?.completionVerified===true?(acceptance.acceptanceEvidence?.scope==='verified_repository_validation_milestone'?'Validação do repositório comprovada; não certifica o produto':'Aceitação comprovada pelo registro canônico'):acceptance?'Sem aceitação comprovada':'Aceitação não consultada';
+  const result=invalid?'Task não confirmada':!selected?'Selecione uma Task para ver sua aceitação':acceptance?.completionVerified===true?(acceptance.acceptanceEvidence?.scope==='verified_repository_validation_milestone'?'Validação do repositório comprovada; não certifica o produto':acceptance.acceptanceEvidence?.scope==='verified_local_integrated_repository_milestone'?'Integração na main local e teste comprovados; publicação não verificada':'Aceitação comprovada pelo registro canônico'):acceptance?'Sem aceitação comprovada':'Aceitação não consultada';
   return {
     scope:invalid?'Task não confirmada':selected?selected.title||selected.taskId:'Projeto · nenhuma Task única selecionada',
     status:invalid?'Identidade indisponível':selected?selected.claim?.state==='occupied'?'Task reservada · execução GPT não atestada':selected.claim?.state==='expired'?'Reserva expirada':selected.claim?.state==='released'?'Reserva liberada':'Sem reserva ativa':active.length+' Task(s) reservada(s) no projeto',

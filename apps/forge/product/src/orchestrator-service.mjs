@@ -19,7 +19,7 @@ import {deleteProjectRecords} from './project-deletion.mjs';
 import {ProjectRepository} from './project-repository.mjs';
 import {workExecutionSummary} from './work-execution-summary.mjs';
 import {projectWorkPlan} from './work-plan-read-model.mjs';
-import {forgeVerifiedWorkAcceptances,forgeValidationContract,forgeNativeValidationProof,forgeValidationCommandDigest,NATIVE_VALIDATION_SCOPE} from './forge-work-acceptance-evidence.mjs';
+import {forgeVerifiedWorkAcceptances,forgeValidationContract,forgeNativeValidationProof,forgeValidationCommandDigest,NATIVE_VALIDATION_SCOPE,NATIVE_INTEGRATION_SCOPE,isNativeAcceptanceScope,forgeNativeIntegrationWrites} from './forge-work-acceptance-evidence.mjs';
 import {forgeMcpWorkObservation} from './forge-mcp-observation.mjs';
 import {ForgeWorkClaims,forgeTaskClaimAdmission,forgeTaskReceiptExclusion} from './forge-work-claims.mjs';
 import {ForgeSharedDocuments} from './forge-shared-documents.mjs';
@@ -780,7 +780,7 @@ export class OrchestratorService {
       if(reserved.existing)return reserved.existing;
       const alreadyAccepted=operation==='work_claim'&&input.action==='acquire'&&
         forgeValidationContract(this.db,input.projectId,context.workspaceSessionId,input.taskId)&&
-        forgeVerifiedWorkAcceptances(this.db,input.projectId,context.workspaceSessionId).get(input.taskId)?.scope===NATIVE_VALIDATION_SCOPE;
+        isNativeAcceptanceScope(forgeVerifiedWorkAcceptances(this.db,input.projectId,context.workspaceSessionId).get(input.taskId)?.scope);
       const result=operation==='work_claim'?(alreadyAccepted
         ?{status:'already_accepted',acquired:false,claim:this.workClaims.snapshot(input.projectId,input.taskId,context.workspaceSessionId)}
         :this.workClaims.claim(context,input))
@@ -1066,7 +1066,8 @@ export class OrchestratorService {
     const process=await this.repositoryProcessPort.status(args);
     if(process.processId!==proof.processId||process.state!=='exited'||process.exitCode!==0)
       throw Error('forge_validation_process_not_completed');
-    const status=await this.repositoryProcessPort.validationCheckout(args,proof.rootIdentitySha256);
+    const status=await this.repositoryProcessPort.validationCheckout(args,proof.rootIdentitySha256,
+      proof.scope===NATIVE_INTEGRATION_SCOPE?proof:null);
     if(status.clean!==true||status.gitHeadSha!==proof.headSha||
        status.taskId!==input.taskId||status.repository!==proof.repository)
       throw Error('forge_validation_checkout_changed');
@@ -1082,7 +1083,7 @@ export class OrchestratorService {
         .run(this.store.now(),input.taskId).changes;
       if(changed!==1)throw Error('forge_work_accept_state_changed');
       return this.finish(reserved.commandId,{...proof,accepted:true,verified:true,
-        acceptanceScope:NATIVE_VALIDATION_SCOPE,cleanAtAcceptance:true,
+        acceptanceScope:proof.scope,cleanAtAcceptance:true,
         productCriteriaCertified:false,websitePublished:false,providerMessagesSent:0});
     });
   }
@@ -1257,8 +1258,19 @@ export class OrchestratorService {
       const contract=forgeValidationContract(this.db,input.projectId,context.workspaceSessionId,input.taskId);
       if(contract&&this.task(input.projectId,input.taskId,'work').status==='completed')
         throw Error('forge_validation_task_not_eligible');
+      let verification=contract;
+      if(contract?.scope===NATIVE_INTEGRATION_SCOPE){
+        // Other authorized Task processes may implement/commit changes;
+        // only the predeclared exact test can produce acceptance evidence.
+        verification=null;
+        if(forgeValidationCommandDigest(input.argv,input.workingDirectory??'')===contract.commandSha256){
+          const writes=forgeNativeIntegrationWrites(this.db,{...input,sessionId:context.workspaceSessionId,contract});
+          if(!writes)throw Error('forge_integration_evidence_unavailable');
+          verification={...contract,writes};
+        }
+      }
       const proof=await this.repositoryProcessPort.start(input,reserved.commandId,
-        ()=>this.workClaims.assertActiveTaskLease(context,input),contract);
+        ()=>this.workClaims.assertActiveTaskLease(context,input),verification);
       processAccepted=true;
       this.workClaims.assertActiveTaskLease(context,input);
       return this.transaction(()=>this.finish(reserved.commandId,proof));
@@ -1271,7 +1283,8 @@ export class OrchestratorService {
         'forge_repository_process_timeout_invalid','forge_repository_head_version_conflict',
         'forge_repository_process_limit_reached',
         'forge_repository_process_spawn_failed','forge_validation_task_not_eligible',
-        'forge_validation_process_active','forge_validation_contract_mismatch','forge_validation_checkout_dirty','forge_work_claim_not_owned',
+        'forge_validation_process_active','forge_validation_contract_mismatch','forge_validation_checkout_dirty',
+        'forge_integration_evidence_unavailable','forge_integration_base_not_ancestor','forge_integration_main_required','forge_integration_paths_changed','forge_integration_blob_unverified','forge_work_claim_not_owned',
         'forge_work_claim_renew_required']);
       // A lease may expire after the OS accepted the process. Never classify
       // that case as a pre-effect failure or permit an automatic replay.
@@ -2421,8 +2434,8 @@ export class OrchestratorService {
         .run(task.id,input.projectId,input.orchestratorId,'work');
       if(input.validationRepository){
         if(!readDedicatedForgeProject(this.store))throw Error('forge_validation_dedicated_project_required');
-        return {taskId:task.id,validationContract:{scope:NATIVE_VALIDATION_SCOPE,
-          repository:input.validationRepository,headSha:input.validationHeadSha,
+        return {taskId:task.id,validationContract:{scope:input.integrationBaseSha?NATIVE_INTEGRATION_SCOPE:NATIVE_VALIDATION_SCOPE,
+          repository:input.validationRepository,...(input.integrationBaseSha?{baseSha:input.integrationBaseSha,paths:[...input.integrationPaths].sort()}:{headSha:input.validationHeadSha}),
           commandSha256:forgeValidationCommandDigest(input.validationArgv,input.validationDirectory??''),
           productCriteriaCertified:false}};
       }

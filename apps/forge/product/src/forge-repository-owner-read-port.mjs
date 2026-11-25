@@ -292,8 +292,9 @@ export class ForgeRepositoryOwnerWritePort extends ForgeRepositoryOwnerReadPort 
     const broker=new ForgeProjectFiles({root:scope.root,
       workspaceLookup:()=>scope.root,requireOwnerBinding:true});
     // No filesystem mutation has been attempted before this last preflight.
+    const rootIdentitySha256=forgeRepositoryRootDigest(scope.root);
     const before=await this.authorize(input,'write');
-    if(!same(before.root,scope.root)||before.head!==scope.head)
+    if(!same(before.root,scope.root)||before.head!==scope.head||forgeRepositoryRootDigest(before.root)!==rootIdentitySha256)
       throw Error('forge_repository_write_scope_changed');
     let attempted=false;
     try {
@@ -303,13 +304,13 @@ export class ForgeRepositoryOwnerWritePort extends ForgeRepositoryOwnerReadPort 
       // A revoked grant, changed root or Git HEAD after the write produces an
       // UNCERTAIN receipt, not a false failure or permission to repeat effects.
       const after=await this.authorize(input,'write');
-      if(!same(after.root,scope.root)||after.head!==scope.head)
+      if(!same(after.root,scope.root)||after.head!==scope.head||forgeRepositoryRootDigest(after.root)!==rootIdentitySha256)
         throw Error('forge_repository_write_scope_changed');
       return {schema:'ordax.forge.repository-file-write/1',
         projectId:scope.projectId,taskId:scope.taskId,
         repository:scope.repository,path:result.path,
         bytes:result.bytes,sha256:result.sha256,created:result.created,
-        gitHeadSha:scope.head,verified:result.verified,
+        gitHeadSha:scope.head,rootIdentitySha256,verified:result.verified,
         verification:result.verification,externalEffectVerified:result.verified===true,
         ownerGrantVerified:true,rootPathExposed:false,
         source:'forge_native_owner_write_port'};
