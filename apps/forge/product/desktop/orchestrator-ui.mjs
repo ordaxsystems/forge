@@ -176,7 +176,7 @@ export function mountOrchestratorUi({api,onScopeChange,onOpenWork,onShowCoordina
     tasks:'Estados persistidos; ações somente pelo Forge MCP.',
     agents:'Coordenações registradas não comprovam disponibilidade de uma sessão GPT.',
     repositories:'Um repositório no catálogo não implica grant ou leitura autenticada do GitHub.',
-    memory:'O GPT mantém a memória pelo Forge MCP. Diretrizes manuais são opcionais; nenhuma regra concede permissões.'
+    memory:'O GPT mantém a memória pelo Forge MCP. Diretrizes manuais são opcionais; nenhuma regra concede permissões.',
     evidence:'Recibos incertos não são reenviados automaticamente.',
     history:'Estados de tarefas não são eventos históricos. Consulte os recibos pelo Forge MCP.'
   };
