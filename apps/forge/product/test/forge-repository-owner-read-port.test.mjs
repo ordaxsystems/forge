@@ -7,6 +7,7 @@ import {execFileSync} from 'node:child_process';
 import {Store} from '../src/store.mjs';
 import {createOrchestratorKernel} from '../src/orchestrator-kernel.mjs';
 import {activateDedicatedForgeProject} from '../src/forge-dedicated-project.mjs';
+import {ForgeRepositoryOwnerProcessPort} from '../src/forge-repository-owner-process-port.mjs';
 import {ForgeRepositoryOwnerReadPort,ForgeRepositoryOwnerWritePort} from '../src/forge-repository-owner-read-port.mjs';
 import {createOrchestratorMcp} from '../src/orchestrator-mcp.mjs';
 import {dedicatedForgeMcpOperations} from '../src/forge-dedicated-project.mjs';
@@ -16,7 +17,7 @@ import {forgeExternalProcessEnvironment} from '../src/forge-external-process-env
 
 const REPO='ordaxsystems/ordax-apps';
 const run=(cwd,...argv)=>execFileSync('git',argv,{cwd,encoding:'utf8',timeout:10000,windowsHide:true}).trim();
-async function fixture(t){
+async function fixture(t,{validation=false}={}){
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),'forge-repository-read-'));
   const root=path.join(dir,'repository');fs.mkdirSync(root);
   run(root,'init','-q');run(root,'config','user.email','forge-test@example.invalid');
@@ -38,7 +39,8 @@ async function fixture(t){
   const work=await svc.invoke(ctx,'work_create',{
     projectId:scope.projectId,
     orchestratorId:orchestrators.orchestrators[0].id,
-    title:'Review repository',requestId:'read_port_create'});
+    title:'Review repository',requestId:'read_port_create',
+    ...(validation?{validationRepository:REPO,validationHeadSha:run(root,'rev-parse','HEAD'),validationArgv:[process.execPath,'--version']}: {})});
   const taskId=work.result.taskId;
   const claim=await svc.invoke(ctx,'work_claim',{projectId:scope.projectId,taskId,
     action:'acquire',chatLabel:'fixture',requestId:'read_port_claim'});
@@ -521,4 +523,73 @@ test('R1 status and live MCP tools reflect native Owner ports and revoke without
     }}});
   assert.equal(noAccess.error?.message,'Unknown tool',
     'same open MCP connection must stop dispatching revoked Owner reads');
+});
+
+
+test('MCP-first validation acceptance is restricted to declared native process evidence and persists without a Run',async t=>{
+  const f=await fixture(t,{validation:true});
+  const projectId=f.scope.projectId,taskId=f.taskId,repository=REPO;
+  const head=run(f.root,'rev-parse','HEAD');
+  const args={projectId,taskId,repository,claimToken:f.claim.claimToken,claimGeneration:f.claim.claim.generation};
+  const grant=({access})=>({...f.binding,processAuthorized:true,
+    attestation:{...f.binding.attestation,verifiedAt:new Date().toISOString(),
+      ...(access==='process'?{schema:'ordax.forge.owner-repository-process-attestation/1',repositoryProcessGranted:true}: {})}});
+  const port=new ForgeRepositoryOwnerProcessPort({store:f.store,repositoryCatalog:f.catalog,resolveOwnerBinding:grant});
+  f.service.repositoryReadPort=f.port;f.service.repositoryProcessPort=port;
+  const invoke=(op,extra={})=>f.service.invoke(f.context,op,extra);
+  const task=await invoke('work_get',{projectId,taskId});
+  assert.equal(task.validationContract.scope,'verified_repository_validation_milestone');
+  assert.equal(task.validationContract.headSha,head);
+  const coordinator=(await invoke('orchestrators_list',{projectId})).orchestrators[0].id;
+  const successor=(await invoke('work_create',{projectId,orchestratorId:coordinator,title:'Dependent work',requestId:'validation_dependent'})).result.taskId;
+  await invoke('work_dependency_set',{projectId,taskId:successor,dependsOn:[taskId],requestId:'validation_depends'});
+  assert.ok((await invoke('work_plan',{projectId})).plan.waiting.includes(successor));
+  await assert.rejects(invoke('work_accept',{projectId,taskId:successor,processId:'process_00000000-0000-4000-8000-000000000000',claimToken:args.claimToken,claimGeneration:args.claimGeneration,requestId:'validation_foreign_task'}),/forge_work_claim_not_owned/);
+  const available=dedicatedForgeMcpOperations(f.store,FORGE_APP_MCP_OPERATIONS,{repositoryReadPortAvailable:true,repositoryProcessPortAvailable:true});
+  assert.ok(available.includes('work_accept'));
+  assert.ok(!dedicatedForgeMcpOperations(f.store,FORGE_APP_MCP_OPERATIONS,{repositoryReadPortAvailable:true}).includes('work_accept'));
+  const start=(requestId,argv=[process.execPath,'--version'])=>invoke('repository_process_start',{...args,requestId,expectedHeadSha:head,argv});
+  await assert.rejects(start('validation_wrong_command',[process.execPath,'-v']),/forge_validation_contract_mismatch/);
+  fs.writeFileSync(path.join(f.root,'README.md'),'dirty');
+  await assert.rejects(start('validation_dirty'),/forge_validation_checkout_dirty/);
+  run(f.root,'checkout','--','README.md');
+  const started=await start('validation_exact');
+  const processId=started.result.processId;
+  assert.equal(started.result.validation.cleanBeforeStart,true);
+  assert.match(started.result.validation.rootIdentitySha256,/^[a-f0-9]{64}$/);
+  const accept=(requestId,overrides={})=>invoke('work_accept',{projectId,taskId,claimToken:args.claimToken,claimGeneration:args.claimGeneration,processId,requestId,...overrides});
+  let state;
+  for(let i=0;i<80;i++){
+    state=await port.status({...args,processId});
+    if(state.state==='exited')break;
+    await new Promise(r=>setTimeout(r,50));
+  }
+  assert.equal(state.state,'exited');assert.equal(state.exitCode,0);
+  await assert.rejects(accept('validation_fake',{processId:'process_00000000-0000-4000-8000-000000000000'}),/forge_validation_evidence_unavailable/);
+  fs.writeFileSync(path.join(f.root,'README.md'),'changed after check');
+  await assert.rejects(accept('validation_changed'),/forge_validation_checkout_changed/);
+  run(f.root,'checkout','--','README.md');
+  const receipt=await accept('validation_accept');
+  assert.equal(receipt.status,'succeeded');assert.equal(receipt.result.accepted,true);
+  assert.equal(receipt.result.acceptanceScope,'verified_repository_validation_milestone');
+  assert.equal(receipt.result.productCriteriaCertified,false);assert.equal(receipt.result.websitePublished,false);
+  assert.deepEqual(await accept('validation_accept'),receipt);
+  const handoff=await invoke('project_handoff',{projectId,taskId});
+  assert.equal(handoff.tasks.find(t=>t.taskId===taskId).completionVerified,true);
+  assert.equal(handoff.workPlan.workers.find(t=>t.taskId===taskId).state,'succeeded');
+  assert.equal(handoff.workPlan.workers.find(t=>t.taskId===taskId).acceptanceScope,'verified_repository_validation_milestone');
+  assert.ok(handoff.workPlan.claimCandidates.includes(successor));
+  assert.equal((await invoke('work_get',{projectId,taskId})).runs.length,0);
+  await invoke('work_claim',{projectId,taskId,action:'release',requestId:'validation_release',claimToken:args.claimToken,generation:args.claimGeneration});
+  const acquire=await invoke('work_claim',{projectId,taskId,action:'acquire',chatLabel:'another',requestId:'validation_reacquire'});
+  assert.equal(acquire.result.status,'already_accepted');assert.equal(acquire.result.acquired,false);
+  const reopened=new Store(path.join(f.dir,'app.sqlite'));
+  try{
+    const {forgeVerifiedWorkAcceptances}=await import('../src/forge-work-acceptance-evidence.mjs');
+    const proof=forgeVerifiedWorkAcceptances(reopened.db,projectId,reopened.getWorkspaceSession().id).get(taskId);
+    assert.equal(proof.receiptId,receipt.commandId);
+    assert.equal(proof.currentGitHeadVerified,false);
+    assert.equal(proof.productCriteriaCertified,false);
+  }finally{reopened.close();}
+  assert.equal(f.store.db.prepare('PRAGMA quick_check').get().quick_check,'ok');
 });

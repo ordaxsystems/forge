@@ -139,7 +139,7 @@ const NODE_EDITION_OWNER_OPERATIONS=new Set([
   ...NODE_REPOSITORY_READ_OPERATIONS,'repository_file_write',
   'repository_document_open','repository_document_apply','repository_document_save',
   'repository_process_start','repository_process_status',
-  'repository_process_logs','repository_process_list','repository_process_stop'
+  'repository_process_logs','repository_process_list','repository_process_stop','work_accept'
 ]);
 export const FORGE_NODE_EDITION_OWNER_REMOTE_MCP_OPERATIONS=Object.freeze(
   FORGE_APP_MCP_OPERATIONS.filter(op=>NODE_SQLITE_OPERATIONS.has(op)||

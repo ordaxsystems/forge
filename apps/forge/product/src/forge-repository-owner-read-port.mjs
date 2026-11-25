@@ -2,6 +2,7 @@
 // choose a device/path, mint a grant, or create another Store or file broker.
 // The trusted Owner/Runtime adapter must supply a fresh approved binding.
 import fs from 'node:fs';
+import {createHash} from 'node:crypto';
 import path from 'node:path';
 import {execFile} from 'node:child_process';
 import {promisify} from 'node:util';
@@ -23,6 +24,8 @@ const MAX_ATTESTATION_AGE_MS=120_000;
 const MAX_GRANT_FUTURE_MS=5*60_000;
 const physicalIdentity=folder=>{const stat=fs.statSync(folder,{bigint:true});
   return stat.dev.toString()+':'+stat.ino.toString();};
+// Internal binding fingerprint; never expose a physical path.
+export const forgeRepositoryRootDigest=root=>createHash('sha256').update(JSON.stringify([process.platform==='win32'?path.resolve(root).toLowerCase():path.resolve(root),physicalIdentity(root)])).digest('hex');
 const same=(a,b)=>process.platform==='win32'
   ?path.resolve(a).toLowerCase()===path.resolve(b).toLowerCase()
   :path.resolve(a)===path.resolve(b);
@@ -139,16 +142,19 @@ export class ForgeRepositoryOwnerReadPort {
       throw Error('forge_repository_git_output_too_large');
     return output;
   }
-  async gitStatus(input={}){
+  async gitStatus(input={}, {strict=false}={}){
     const scope=await this.authorize(input);
+    const rootDigest=strict?forgeRepositoryRootDigest(scope.root):null;
     const porcelain=await this.gitOutput(scope,['status','--porcelain=v1',
-      '--untracked-files=normal','--ignore-submodules=all']);
+      strict?'--untracked-files=all':'--untracked-files=normal',strict?'--ignore-submodules=none':'--ignore-submodules=all']);
     const branch=(await this.gitOutput(scope,['branch','--show-current'])).trim();
     const entries=porcelain.split(/\r?\n/u).filter(Boolean);
     const after=await this.authorize(input);
-    if(!same(after.root,scope.root)||after.head!==scope.head)
+    if(!same(after.root,scope.root)||after.head!==scope.head||
+      (strict&&forgeRepositoryRootDigest(after.root)!==rootDigest))
       throw Error('forge_repository_read_scope_changed');
     return {schema:'ordax.forge.repository-git-status/1',
+      ...(strict?{rootIdentitySha256:rootDigest}:{}),
       repository:scope.repository,taskId:scope.taskId,gitHeadSha:scope.head,
       branch:branch||null,clean:entries.length===0,
       entries:entries.slice(0,80),totalEntries:entries.length,

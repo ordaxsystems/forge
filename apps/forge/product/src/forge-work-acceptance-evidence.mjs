@@ -1,3 +1,4 @@
+import {createHash} from 'node:crypto';
 import {forgeMcpWorkObservation} from './forge-mcp-observation.mjs';
 
 // Evidence-backed Task acceptance from the canonical Forge command ledger.
@@ -6,8 +7,84 @@ const SHA=/^[a-f0-9]{40}$/;
 const HEX=/^[a-f0-9]{64}$/;
 const parse=row=>{try{return row?.result?JSON.parse(row.result):null;}catch{return null;}};
 
+// One acceptance ledger. The bounded native variant is only for Tasks
+// explicitly declared as repository validation at creation, not implementation.
+export const NATIVE_VALIDATION_SCOPE='verified_repository_validation_milestone';
+export function forgeValidationCommandDigest(argv,directory=''){
+  return createHash('sha256').update(JSON.stringify([argv,directory])).digest('hex');
+}
+export function forgeValidationContract(db,projectId,sessionId,taskId){
+  const rows=db.prepare(`SELECT id,result FROM lab_command_receipts
+    WHERE project_id=? AND workspace_session_id=? AND operation='work_create'
+      AND status='succeeded' AND json_valid(result)
+      AND json_extract(result,'$.taskId')=? LIMIT 2`).all(projectId,sessionId,taskId);
+  if(rows.length!==1)return null;
+  const v=parse(rows[0])?.validationContract;
+  if(v?.scope!==NATIVE_VALIDATION_SCOPE||!SHA.test(v.headSha||'')||
+    !HEX.test(v.commandSha256||'')||typeof v.repository!=='string'||!v.repository||
+    v.productCriteriaCertified!==false)return null;
+  return {...v,creationReceiptId:rows[0].id};
+}
+export function forgeNativeValidationProof(db,{projectId,sessionId,taskId,processId}){
+  const contract=forgeValidationContract(db,projectId,sessionId,taskId);
+  if(!contract||!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='forge_repository_process_runs'").get())return null;
+  const p=db.prepare(`SELECT * FROM forge_repository_process_runs
+    WHERE workspace_session_id=? AND project_id=? AND task_id=?
+    ORDER BY rowid DESC LIMIT 1`).get(sessionId,projectId,taskId);
+  if(p?.id!==processId||p.repository!==contract.repository||
+    p.state!=='exited'||p.exit_code!==0||!Number.isInteger(p.pid)||p.pid<=0||
+    p.reason!==null||!p.ended_at)return null;
+  if(db.prepare(`SELECT 1 FROM forge_repository_process_runs WHERE workspace_session_id=?
+    AND project_id=? AND task_id=? AND state IN ('starting','running','uncertain') LIMIT 1`)
+    .get(sessionId,projectId,taskId))return null;
+  const start=parse(db.prepare(`SELECT result FROM lab_command_receipts
+    WHERE id=? AND project_id=? AND workspace_session_id=? AND operation='repository_process_start'
+    AND status='succeeded'`).get(p.command_id,projectId,sessionId));
+  const v=start?.validation;
+  if(start?.schema!=='ordax.forge.repository-process-start/1'||start.processId!==p.id||
+    start.commandId!==p.command_id||start.taskId!==taskId||start.repository!==contract.repository||
+    start.gitHeadSha!==contract.headSha||start.ownerProcessGrantVerified!==true||
+    start.processExecutionAccepted!==true||start.previewRequested===true||
+    v?.scope!==NATIVE_VALIDATION_SCOPE||v.creationReceiptId!==contract.creationReceiptId||
+    v.commandSha256!==contract.commandSha256||v.cleanBeforeStart!==true||!HEX.test(v.rootIdentitySha256||'')||
+    !Number.isSafeInteger(v.claimGeneration)||v.claimGeneration<1)return null;
+  return {scope:NATIVE_VALIDATION_SCOPE,taskId,repository:contract.repository,
+    headSha:contract.headSha,commandSha256:contract.commandSha256,
+    creationReceiptId:contract.creationReceiptId,processId:p.id,
+    processStartReceiptId:p.command_id,processEndedAt:p.ended_at,
+    sourceClaimGeneration:v.claimGeneration,rootIdentitySha256:v.rootIdentitySha256};
+}
+function nativeAcceptances(db,projectId,sessionId){
+  const accepted=new Map(),ambiguous=new Set();
+  const rows=db.prepare(`SELECT c.id,c.result,t.id AS taskId,t.status AS taskStatus
+    FROM lab_command_receipts c JOIN lab_task_bindings b ON b.project_id=c.project_id AND b.kind='work'
+    JOIN tasks t ON t.id=b.task_id AND t.workspace_session_id=?
+    WHERE c.project_id=? AND c.workspace_session_id=? AND c.operation='work_accept'
+      AND c.status='succeeded' AND json_valid(c.result)
+      AND json_extract(c.result,'$.taskId')=t.id
+      AND json_extract(c.result,'$.acceptanceScope')=? LIMIT 257`)
+    .all(sessionId,projectId,sessionId,NATIVE_VALIDATION_SCOPE);
+  if(rows.length>256)return accepted;
+  for(const row of rows){
+    if(ambiguous.has(row.taskId))continue;
+    if(accepted.has(row.taskId)){accepted.delete(row.taskId);ambiguous.add(row.taskId);continue;}
+    const a=parse(row);
+    if(row.taskStatus!=='completed'||a.accepted!==true||a.verified!==true||
+      a.cleanAtAcceptance!==true||a.productCriteriaCertified!==false||a.websitePublished!==false||
+      db.prepare('SELECT 1 FROM runs WHERE task_id=? LIMIT 1').get(row.taskId))continue;
+    const proof=forgeNativeValidationProof(db,{projectId,sessionId,taskId:row.taskId,processId:a.processId});
+    if(!proof||Object.entries(proof).some(([k,v])=>a[k]!==v))continue;
+    accepted.set(row.taskId,Object.freeze({
+      schema:'ordax.forge.work-acceptance-evidence/1',...proof,receiptId:row.id,
+      historical:true,currentGitHeadVerified:false,productCriteriaCertified:false,
+      websitePublished:false,providerMessagesSent:0,
+      ...(forgeMcpWorkObservation(db,{projectId,taskId:row.taskId,operation:'work_accept',commandId:row.id})||{})
+    }));
+  }
+  return accepted;
+}
 export function forgeVerifiedWorkAcceptances(db,projectId,sessionId){
-  const accepted=new Map();
+  const accepted=nativeAcceptances(db,projectId,sessionId);
   if(!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='forge_task_worktrees'").get())
     return accepted;
   const sql=[
@@ -21,6 +98,7 @@ export function forgeVerifiedWorkAcceptances(db,projectId,sessionId){
     'WHERE c.project_id=? AND c.workspace_session_id=? AND c.operation=\'work_accept\'',
     'AND c.status=\'succeeded\' AND json_valid(c.result)',
     'AND json_extract(c.result,\'$.taskId\')=t.id',
+    'AND json_extract(c.result,\'$.acceptanceScope\')=\'verified_integrated_git_milestone\'',
     'ORDER BY c.created_at,c.id LIMIT 257'
   ].join(' ');
   const rows=db.prepare(sql).all(sessionId,projectId,sessionId);

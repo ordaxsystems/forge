@@ -29,7 +29,7 @@ const SINGLE_REPOSITORY_PORTS=new Set([
   'project_files_list','project_file_read','project_file_write',
   'project_worktree_prepare','project_worktree_review',
   'project_worktree_verify','project_worktree_integrate',
-  'project_command_run','work_accept','repository_observe'
+  'project_command_run','repository_observe'
 ]);
 export function readDedicatedForgeProject(store){
   const session=store?.getWorkspaceSession?.();
@@ -103,6 +103,7 @@ export function enforceDedicatedForgeProject(store,operation,input){
     throw Error('forge_edition_specific_operation_unavailable');
   if(FORBIDDEN.has(operation))
     throw Error('forge_dedicated_project_operation_unavailable');
+  if(operation==='work_accept'&&!input?.processId)throw Error('forge_dedicated_repository_executor_required');
   if(SINGLE_REPOSITORY_PORTS.has(operation))
     throw Error('forge_dedicated_repository_executor_required');
   if(input?.projectId!=null&&input.projectId!==scope.projectId)
@@ -125,6 +126,7 @@ export function dedicatedForgeMcpOperations(store,operations,
   return operations.filter(op=>
     (scope?(!FORBIDDEN.has(op)&&!SINGLE_REPOSITORY_PORTS.has(op)&&
       (scope.editionId==='ordax'||!op.startsWith('ordax_'))):true)&&
+    (op!=='work_accept'||scope===null||(repositoryReadPortAvailable===true&&repositoryProcessPortAvailable===true))&&
     (!REPOSITORY_READ_PORTS.has(op)||
       (scope!==null&&repositoryReadPortAvailable===true))&&
     (!REPOSITORY_WRITE_PORTS.has(op)||

@@ -1,6 +1,6 @@
 import {forgeProjectFileReceiptView} from './forge-project-file-receipts.mjs';
 import {forgeProjectMissionsView} from './forge-project-missions-view.mjs';
-import {forgeVerifiedWorkAcceptances} from './forge-work-acceptance-evidence.mjs';
+import {forgeVerifiedWorkAcceptances,forgeValidationContract} from './forge-work-acceptance-evidence.mjs';
 import {forgeProjectDirectivesView} from './forge-project-memory-view.mjs';
 import {forgeMcpWorkObservation} from './forge-mcp-observation.mjs';
 import {forgeTaskClaimAdmission} from './forge-work-claims.mjs';
@@ -139,7 +139,8 @@ export function forgeProjectHandoffView(store,projectId,{taskId=null}={}) {
   const selectedTask=task?{
     taskId:task.id,title:task.title,kind:task.kind,localStatus:task.status,
     orchestratorId:task.orchestratorId,claim:claims.get(task.id)||null,
-    draft:excerpt(task.draft,1600),draftRevision:task.draftRevision
+    draft:excerpt(task.draft,1600),draftRevision:task.draftRevision,
+    validationContract:task.kind==='work'?forgeValidationContract(db,projectId,store.getWorkspaceSession().id,task.id):null
   }:null;
   return {
     schema:'ordax.forge.project-handoff/1',project,

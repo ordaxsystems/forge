@@ -5,7 +5,8 @@ import path from 'node:path';
 import {randomUUID} from 'node:crypto';
 import {spawn,execFile} from 'node:child_process';
 import {promisify} from 'node:util';
-import {ForgeRepositoryOwnerReadPort} from './forge-repository-owner-read-port.mjs';
+import {forgeValidationCommandDigest,NATIVE_VALIDATION_SCOPE} from './forge-work-acceptance-evidence.mjs';
+import {ForgeRepositoryOwnerReadPort,forgeRepositoryRootDigest} from './forge-repository-owner-read-port.mjs';
 import {forgeExternalProcessEnvironment} from './forge-external-process-environment.mjs';
 
 const MAX_RUNNING=2,MAX_LOG=48*1024,MAX_TIMEOUT=21_600_000;
@@ -194,7 +195,7 @@ export class ForgeRepositoryOwnerProcessPort extends ForgeRepositoryOwnerReadPor
     }catch{}
     this.live.delete(live.id);
   }
-  async start(input,commandId,assertLease=()=>{}){
+  async start(input,commandId,assertLease=()=>{},validationContract=null){
     const {argv,relative,timeoutMs,previewPort}=checkedInput(input);
     if(!/^command_[a-f0-9-]{36}$/.test(commandId??''))
       throw Error('forge_repository_process_command_invalid');
@@ -205,10 +206,32 @@ export class ForgeRepositoryOwnerProcessPort extends ForgeRepositoryOwnerReadPor
     if(input.expectedHeadSha!==first.head)
       throw Error('forge_repository_head_version_conflict');
     const cwd=safeCwd(first.root,relative);
+    let validation=null;
+    if(validationContract){
+      if(validationContract.scope!==NATIVE_VALIDATION_SCOPE||
+        validationContract.repository!==input.repository||
+        validationContract.headSha!==first.head||previewPort!==null||
+        validationContract.commandSha256!==forgeValidationCommandDigest(argv,relative))
+        throw Error('forge_validation_contract_mismatch');
+      const clean=await this.gitStatus(input,{strict:true});
+      if(clean.gitHeadSha!==first.head||clean.rootIdentitySha256!==forgeRepositoryRootDigest(first.root)||clean.clean!==true)
+        throw Error('forge_validation_checkout_dirty');
+      validation={scope:NATIVE_VALIDATION_SCOPE,creationReceiptId:validationContract.creationReceiptId,
+        commandSha256:validationContract.commandSha256,cleanBeforeStart:true,rootIdentitySha256:clean.rootIdentitySha256,
+        claimGeneration:input.claimGeneration};
+    }
     const second=await this.authorize(input,'process');
     assertLease();
-    if(!same(second.root,first.root)||second.head!==first.head)
+    if(!same(second.root,first.root)||second.head!==first.head||
+      (validation&&forgeRepositoryRootDigest(second.root)!==validation.rootIdentitySha256))
       throw Error('forge_repository_process_scope_changed');
+    // Check after the last await: simultaneous starts cannot create two
+    // verification processes for the same immutable Task.
+    if(validation&&this.db.prepare(`SELECT 1 FROM forge_repository_process_runs
+      WHERE workspace_session_id=? AND project_id=? AND task_id=?
+      AND state IN ('starting','running','uncertain') LIMIT 1`)
+      .get(this.store.getWorkspaceSession().id,input.projectId,input.taskId))
+      throw Error('forge_validation_process_active');
     // A different Task may have started while the Owner grants were checked.
     if(this.live.size>=MAX_RUNNING)
       throw Error('forge_repository_process_limit_reached');
@@ -278,9 +301,20 @@ export class ForgeRepositoryOwnerProcessPort extends ForgeRepositoryOwnerReadPor
       processId:id,commandId,taskId:input.taskId,repository:input.repository,
       state:'running',gitHeadSha:first.head,
       ...(previewPort!==null?{previewPort,previewRequested:true}:{}),
+      ...(validation?{validation}:{}),
       ownerProcessGrantVerified:true,processExecutionAccepted:true,
       commandOutcomeVerified:false,rootPathExposed:false,
       externalEffectsVerified:false};
+  }
+  async validationCheckout(input,expectedRootDigest){
+    const before=await this.authorize(input,'process');
+    const status=await this.gitStatus(input,{strict:true});
+    const after=await this.authorize(input,'process');
+    if(!same(before.root,after.root)||before.head!==after.head||
+       status.gitHeadSha!==after.head||status.rootIdentitySha256!==expectedRootDigest||
+       forgeRepositoryRootDigest(after.root)!==expectedRootDigest)
+      throw Error('forge_validation_checkout_changed');
+    return status;
   }
   stopForRepository(projectId,repository){
     let stopped=0;

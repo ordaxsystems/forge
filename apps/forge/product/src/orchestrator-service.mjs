@@ -19,7 +19,7 @@ import {deleteProjectRecords} from './project-deletion.mjs';
 import {ProjectRepository} from './project-repository.mjs';
 import {workExecutionSummary} from './work-execution-summary.mjs';
 import {projectWorkPlan} from './work-plan-read-model.mjs';
-import {forgeVerifiedWorkAcceptances} from './forge-work-acceptance-evidence.mjs';
+import {forgeVerifiedWorkAcceptances,forgeValidationContract,forgeNativeValidationProof,forgeValidationCommandDigest,NATIVE_VALIDATION_SCOPE} from './forge-work-acceptance-evidence.mjs';
 import {forgeMcpWorkObservation} from './forge-mcp-observation.mjs';
 import {ForgeWorkClaims,forgeTaskClaimAdmission,forgeTaskReceiptExclusion} from './forge-work-claims.mjs';
 import {ForgeSharedDocuments} from './forge-shared-documents.mjs';
@@ -778,7 +778,12 @@ export class OrchestratorService {
       this.task(input.projectId,input.taskId,'work');
       const reserved=this.reserve(context,operation,input);
       if(reserved.existing)return reserved.existing;
-      const result=operation==='work_claim'?this.workClaims.claim(context,input)
+      const alreadyAccepted=operation==='work_claim'&&input.action==='acquire'&&
+        forgeValidationContract(this.db,input.projectId,context.workspaceSessionId,input.taskId)&&
+        forgeVerifiedWorkAcceptances(this.db,input.projectId,context.workspaceSessionId).get(input.taskId)?.scope===NATIVE_VALIDATION_SCOPE;
+      const result=operation==='work_claim'?(alreadyAccepted
+        ?{status:'already_accepted',acquired:false,claim:this.workClaims.snapshot(input.projectId,input.taskId,context.workspaceSessionId)}
+        :this.workClaims.claim(context,input))
         :operation==='work_progress'?this.workClaims.progress(context,input)
         :this.workClaims.memory(context,input);
       return this.finish(reserved.commandId,result);
@@ -796,6 +801,9 @@ export class OrchestratorService {
         throw Error('forge_ordax_catalog_verified_origin_required');
       const members=new Set(catalog.repositories.map(item=>item.repo));
       const selected=[...new Set(input.repositories)].sort();
+      const validation=forgeValidationContract(this.db,input.projectId,context.workspaceSessionId,input.taskId);
+      if(validation&&(selected.length!==1||selected[0]!==validation.repository))
+        throw Error('forge_validation_contract_mismatch');
       if(selected.length!==input.repositories.length||selected.some(repo=>!members.has(repo)))
         throw Error('forge_task_repository_scope_invalid');
       const rows=this.db.prepare('SELECT repository FROM forge_work_repository_scope WHERE task_id=? ORDER BY repository')
@@ -882,7 +890,7 @@ export class OrchestratorService {
     if(operation==='project_worktree_review')return this.reviewProjectWorktree(context,input);
     if(operation==='project_worktree_verify')return this.verifyProjectWorktree(context,input);
     if(operation==='project_worktree_integrate')return this.integrateProjectWorktree(context,input);
-    if(operation==='work_accept')return this.acceptIntegratedWork(context,input);
+    if(operation==='work_accept')return input.processId?this.acceptNativeValidation(context,input):this.acceptIntegratedWork(context,input);
     if(operation==='project_command_run')return this.runProjectCommand(context,input);
     if(tool.readOnly)return this.read(context,operation,input);
     return this.transaction(()=>{
@@ -1031,6 +1039,52 @@ export class OrchestratorService {
       },definitive?'failed':'uncertain'));}catch{}
       throw error;
     }
+  }
+
+  // Accept only the exact predeclared validation milestone, never infer
+  // integration/publication/product quality from a subprocess exit code.
+  async acceptNativeValidation(context,input){
+    if(!this.repositoryReadPort||!this.repositoryProcessPort)
+      throw Error('forge_validation_owner_ports_required');
+    this.task(input.projectId,input.taskId,'work');
+    const sessionId=context.workspaceSessionId;
+    const prior=()=>this.db.prepare('SELECT id FROM lab_command_receipts WHERE workspace_session_id=? AND actor_id=? AND client_id=? AND request_id=?')
+      .get(sessionId,context.actorId,context.clientId,input.requestId);
+    if(prior())return this.transaction(()=>this.reserve(context,'work_accept',input).existing);
+    this.workClaims.assertActiveTaskLease(context,input);
+    const check=()=>{
+      const task=this.task(input.projectId,input.taskId,'work');
+      if(task.status==='completed'||this.db.prepare('SELECT 1 FROM runs WHERE task_id=? LIMIT 1').get(input.taskId))
+        throw Error('forge_validation_task_not_eligible');
+      if(this.workClaims.blockers(input.projectId,input.taskId))
+        throw Error('forge_work_accept_unresolved_effect');
+      const proof=forgeNativeValidationProof(this.db,{...input,sessionId});
+      if(!proof)throw Error('forge_validation_evidence_unavailable');
+      return proof;
+    };
+    const proof=check(),args={...input,repository:proof.repository};
+    const process=await this.repositoryProcessPort.status(args);
+    if(process.processId!==proof.processId||process.state!=='exited'||process.exitCode!==0)
+      throw Error('forge_validation_process_not_completed');
+    const status=await this.repositoryProcessPort.validationCheckout(args,proof.rootIdentitySha256);
+    if(status.clean!==true||status.gitHeadSha!==proof.headSha||
+       status.taskId!==input.taskId||status.repository!==proof.repository)
+      throw Error('forge_validation_checkout_changed');
+    return this.transaction(()=>{
+      this.requireAccess(context,'work_accept',input.projectId);
+      if(prior())return this.reserve(context,'work_accept',input).existing;
+      this.workClaims.assertActiveTaskLease(context,input);
+      const fresh=check();
+      if(JSON.stringify(fresh)!==JSON.stringify(proof))throw Error('forge_validation_evidence_changed');
+      const reserved=this.reserve(context,'work_accept',input);
+      if(reserved.existing)return reserved.existing;
+      const changed=this.db.prepare("UPDATE tasks SET status='completed',updated_at=? WHERE id=? AND status!='completed'")
+        .run(this.store.now(),input.taskId).changes;
+      if(changed!==1)throw Error('forge_work_accept_state_changed');
+      return this.finish(reserved.commandId,{...proof,accepted:true,verified:true,
+        acceptanceScope:NATIVE_VALIDATION_SCOPE,cleanAtAcceptance:true,
+        productCriteriaCertified:false,websitePublished:false,providerMessagesSent:0});
+    });
   }
 
   // One owner-authorized post-merge acceptance receipt for one Task. The
@@ -1197,10 +1251,15 @@ export class OrchestratorService {
     this.workClaims.assertActiveTaskLease(context,input);
     const reserved=this.transaction(()=>this.reserve(context,'repository_process_start',input));
     if(reserved.existing)return reserved.existing;
+    let processAccepted=false;
     try{
       this.requireAccess(context,'repository_process_start',input.projectId);
+      const contract=forgeValidationContract(this.db,input.projectId,context.workspaceSessionId,input.taskId);
+      if(contract&&this.task(input.projectId,input.taskId,'work').status==='completed')
+        throw Error('forge_validation_task_not_eligible');
       const proof=await this.repositoryProcessPort.start(input,reserved.commandId,
-        ()=>this.workClaims.assertActiveTaskLease(context,input));
+        ()=>this.workClaims.assertActiveTaskLease(context,input),contract);
+      processAccepted=true;
       this.workClaims.assertActiveTaskLease(context,input);
       return this.transaction(()=>this.finish(reserved.commandId,proof));
     }catch(error){
@@ -1211,10 +1270,14 @@ export class OrchestratorService {
         'forge_repository_process_windows_shell_unsupported',
         'forge_repository_process_timeout_invalid','forge_repository_head_version_conflict',
         'forge_repository_process_limit_reached',
-        'forge_repository_process_spawn_failed','forge_work_claim_not_owned',
+        'forge_repository_process_spawn_failed','forge_validation_task_not_eligible',
+        'forge_validation_process_active','forge_validation_contract_mismatch','forge_validation_checkout_dirty','forge_work_claim_not_owned',
         'forge_work_claim_renew_required']);
-      const safe=beforeEffect.has(error?.message);
+      // A lease may expire after the OS accepted the process. Never classify
+      // that case as a pre-effect failure or permit an automatic replay.
+      const safe=!processAccepted&&beforeEffect.has(error?.message);
       try{this.transaction(()=>this.finish(reserved.commandId,{
+        taskId:input.taskId,
         reason:safe?error.message:'forge_repository_process_outcome_uncertain',
         externalEffectsVerified:false},safe?'failed':'uncertain'));}catch{}
       throw error;
@@ -1831,6 +1894,7 @@ export class OrchestratorService {
       const runs=this.db.prepare(`SELECT id,status,started_at,completed_at,heartbeat_at
         FROM runs WHERE task_id=? ORDER BY rowid DESC LIMIT 10`).all(task.id);
       return {...task,draftState,runs,
+        validationContract:task.kind==='work'?forgeValidationContract(this.db,input.projectId,context.workspaceSessionId,task.id):null,
         claim:this.workClaims.snapshot(input.projectId,task.id,context.workspaceSessionId),
         latestRunReview:task.kind==='work'&&runs[0]?.status==='succeeded'
           ?this.runReviewReceipt(context,input.projectId,runs[0].id):null,
@@ -1930,6 +1994,7 @@ export class OrchestratorService {
       const planning=projectWorkPlan({
         projectId:projectId,maxParallel:maxParallel,edges,
         works:works.map(w=>({...w,acceptanceVerified:acceptances.has(w.id),
+          acceptanceScope:acceptances.get(w.id)?.scope,
           monitor:this.monitor(w,[{
           status:w.latest_run_status,started_at:w.latest_started_at,
           heartbeat_at:w.latest_heartbeat_at
@@ -2354,6 +2419,13 @@ export class OrchestratorService {
       const task=this.store.createTask(input.title);
       this.db.prepare('INSERT INTO lab_task_bindings VALUES(?,?,?,?)')
         .run(task.id,input.projectId,input.orchestratorId,'work');
+      if(input.validationRepository){
+        if(!readDedicatedForgeProject(this.store))throw Error('forge_validation_dedicated_project_required');
+        return {taskId:task.id,validationContract:{scope:NATIVE_VALIDATION_SCOPE,
+          repository:input.validationRepository,headSha:input.validationHeadSha,
+          commandSha256:forgeValidationCommandDigest(input.validationArgv,input.validationDirectory??''),
+          productCriteriaCertified:false}};
+      }
       return {taskId:task.id};
     }
     if(operation==='conversation_rotate') {

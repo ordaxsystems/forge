@@ -30,7 +30,7 @@ export function projectWorkPlan({projectId,works,edges,maxParallel=4}={}){
     else if(monitor==='failed'||latest==='failed'||work.status==='error')state='failed';
     // GPT replies and a manually modified task.status never prove completion.
     else if(work.acceptanceVerified===true&&work.status==='completed'&&
-      latest==='succeeded')state='succeeded';
+      (latest==='succeeded'||latest==null))state='succeeded';
     // A succeeded GPT Run proves only the provider response, never repository
     // effects, acceptance criteria, or independent tests. Without a trusted
     // verification receipt, a dependent work item must remain blocked.
@@ -40,7 +40,7 @@ export function projectWorkPlan({projectId,works,edges,maxParallel=4}={}){
     return {id:work.id,projectId,state,dependsOn:dependencies.get(work.id),
       responseObserved:latest==='succeeded',
       verificationRequired:latest==='succeeded'&&state==='blocked',
-      effectVerified:state==='succeeded'};
+      effectVerified:state==='succeeded',acceptanceScope:work.acceptanceScope};
   });
   const result=tasks.length?planParallelWork({tasks,maxParallel}):{
     dispatch:[],blocked:[],waiting:[],capacity:maxParallel,remainingReady:0,inFlight:0
@@ -56,7 +56,8 @@ export function projectWorkPlan({projectId,works,edges,maxParallel=4}={}){
     workers:Object.freeze(tasks.map(t=>Object.freeze({taskId:t.id,state:t.state,
       dependsOn:Object.freeze([...t.dependsOn]),
       responseObserved:t.responseObserved,effectVerified:t.effectVerified,
-      verificationRequired:t.verificationRequired}))),
+      verificationRequired:t.verificationRequired,
+      ...(t.effectVerified&&t.acceptanceScope==='verified_repository_validation_milestone'?{acceptanceScope:t.acceptanceScope}:{})}))),
     automaticDispatchAllowed:false,
     qualityCertified:false,
     basis:'canonical_run_and_monitor_states_only'
