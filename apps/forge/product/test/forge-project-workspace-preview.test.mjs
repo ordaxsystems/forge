@@ -47,7 +47,7 @@ test('project index.html with verified binding appears in the existing right Pre
   const h=harness();
   await h.refresh();
   assert.equal(h.el('#workSurfacePreview').hidden,false);
-  assert.equal(h.el('#previewPanel .preview-state-card').hidden,true);
+  assert.equal(h.el('#previewStateCard').hidden,true);
   assert.match(h.el('#workSurfaceFrame').srcdoc,/Vereda Cafe/);
   assert.equal(h.el('#workSurfaceFrame').sandbox,'');
   assert.equal(h.el('#workSurfaceFilename').textContent,'index.html');

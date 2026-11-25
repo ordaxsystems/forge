@@ -3,7 +3,7 @@ import {mountForgeWorkbenchPanels} from './forge-workbench-panels.mjs';
 // Read-only presentation of ONE Forge SQLite SSOT and its real MCP receipts.
 // The GPT edits through Forge MCP; this panel never writes product files,
 // sends provider messages, grants Owner rights or simulates a typing stream.
-export function mountSharedDocumentViewer({api,getProjectId}={}){
+export function mountSharedDocumentViewer({api,getProjectId,onPreviewChange}={}){
   const el=id=>document.getElementById(id);
   const root=el('forgeLiveDocuments');
   const workbench=el('forgeLiveWorkbench');
@@ -19,7 +19,7 @@ export function mountSharedDocumentViewer({api,getProjectId}={}){
      typeof api?.orchestratorInvoke!=='function'||
      typeof getProjectId!=='function')return {refresh:async()=>{}};
 
-  const panels=mountForgeWorkbenchPanels({api,getProjectId});
+  const panels=mountForgeWorkbenchPanels({api,getProjectId,onPreviewChange});
   const key=row=>JSON.stringify([row.taskId,row.repository,row.path]);
   let activeKey=null,latestProject=null,seen=new Map();
   let busy=false,again=false,epoch=0,initialized=false,admin=null,adminReadAt=0,
@@ -311,5 +311,5 @@ export function mountSharedDocumentViewer({api,getProjectId}={}){
     if(document.hidden||workbench.hidden||!getProjectId())return;
     void refresh();
   },4000);
-  return {refresh};
+  return {refresh,presentPreview:panels.presentPreview};
 }

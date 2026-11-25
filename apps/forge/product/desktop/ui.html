@@ -210,11 +210,6 @@
             </section>
               </div>
               <section id="forgeLivePreviewPane" class="fd-card fd-inspector-pane fd-inspector-preview" role="tabpanel" aria-labelledby="fdInspectorPreviewTab" hidden>
-                <header><h3>Prévia do projeto</h3><p>Somente HTML local cuja origem e integridade foram verificadas pelo Forge.</p></header>
-                <div id="forgeLivePreviewStatus" role="status" aria-live="polite">Nenhum host ou HTML verificado foi aberto.</div>
-                <button id="forgeLivePreviewCheck" type="button">Verificar prévia autorizada</button>
-                <iframe id="forgeLivePreviewFrame" title="Prévia HTML isolada do projeto" sandbox="" referrerpolicy="no-referrer" loading="lazy" hidden></iframe>
-                <small>Prévia estática isolada, não um servidor do Achegue-se. Uma página ou porta não verificada nunca é aberta automaticamente.</small>
               </section>
               <div id="forgeLiveEvidencePane" class="fd-inspector-pane" role="tabpanel" aria-labelledby="fdInspectorEvidenceTab" hidden>
             <section class="fd-card fd-workbench-activity" aria-label="Atividade verificável">
@@ -441,7 +436,7 @@
         </div>
       </section>
       <section id="previewPanel" class="right-pane-panel preview-panel" role="tabpanel" aria-labelledby="previewPaneTab" hidden>
-        <div class="preview-state-card"><span class="eyebrow">Preview do projeto</span><h3>O resultado aparecerá aqui</h3><p>A prévia exibe somente HTML realmente recebido e verificado pelo Forge. Nenhum site fictício é mostrado.</p><span id="previewRuntimeState" class="preview-runtime-state">Aguardando conexão do Runtime</span></div>
+        <div id="previewStateCard" class="preview-state-card"><span class="eyebrow">Preview do projeto</span><h3>O resultado aparecerá aqui</h3><p>A prévia exibe somente HTML realmente recebido e verificado pelo Forge. Nenhum site fictício é mostrado.</p><span id="previewRuntimeState" class="preview-runtime-state">Aguardando conexão do Runtime</span></div>
       </section>
       <section id="executionOverview" class="execution-overview right-pane-panel" role="tabpanel" aria-labelledby="executionPaneTab" aria-label="Observatório passivo do Forge MCP">
         <section id="workSurfacePreview" class="work-surface-preview" aria-label="Prévia visual do resultado" hidden>
@@ -451,7 +446,7 @@
             <select id="workSurfaceVersion" aria-label="Selecionar versão HTML verificada"></select>
           </div>
           <div class="work-surface-viewport">
-            <iframe id="workSurfaceFrame" title="Prévia isolada do site" sandbox="" referrerpolicy="no-referrer" loading="lazy"></iframe>
+            <iframe id="workSurfaceFrame" title="Prévia isolada do site" sandbox="" referrerpolicy="no-referrer" loading="eager"></iframe>
           </div>
           <p id="workSurfaceStatus" role="status" aria-live="polite">Prévia visual segura. JavaScript, rede e envio de formulários desativados; não publicado.</p>
         </section>
