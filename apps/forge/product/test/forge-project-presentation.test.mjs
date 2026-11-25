@@ -102,3 +102,13 @@ test('passive UI cannot write MCP presentation, and remote catalog keeps the 64-
   assert.throws(()=>assertPassiveUiOperation('project_presentation_set',{dedicatedProject:true}),
     /forge_dedicated_app_mcp_only/);
 });
+
+
+test('MCP can present shared memory through the existing cursor without a Task claim',async t=>{
+  const f=fixture(t);
+  const a=(await f.invoke('project_quick_create',{creationNonce:'memory_presentation'})).result;
+  const shown=await f.invoke('project_presentation_set',{projectId:a.projectId,view:'memory'});
+  assert.equal(shown.status,'succeeded');assert.equal(shown.result.view,'memory');
+  assert.equal(shown.result.taskLeaseGranted,false);assert.equal(shown.result.executionVerified,false);
+  f.restart();assert.equal((await f.invoke('project_activity',{projectId:a.projectId})).presentation.view,'memory');
+});
