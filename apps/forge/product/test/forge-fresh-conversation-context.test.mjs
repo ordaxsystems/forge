@@ -40,12 +40,15 @@ test('new project work inherits accepted cross-task decisions only from its proj
   assert.equal(context.sentToProvider,false);
   assert.ok(context.text.includes('verifiedExternalEffects'));
   assert.ok(context.text.length<=1800);
-  // The first-send wiring is intentionally bounded; a rotation uses the
-  // pre-existing Task-level continuation instead.
+  // The App is passive: a new GPT chat reads the authorized MCP
+  // discovery/handoff; the App must not send a first provider turn.
   const main=readFileSync(new URL('../desktop/main.mjs',import.meta.url),'utf8');
-  assert.match(main,/!task\.has_messages\s*\?forgeFreshConversationContext\(store,taskId,\{/);
-  assert.match(main,/resolveWorkspace:projectId=>forgeLocalWorkspaces\.status\(projectId\)/);
-  assert.match(main,/projectContext\?\.text/);
+  assert.doesNotMatch(main,/forgeFreshConversationContext\(store,taskId/);
+  const discovery=await invoke('forge_discover',{projectId:p.projectId});
+  assert.equal(discovery.project.id,p.projectId);
+  const handoff=await invoke('project_handoff',{projectId:p.projectId,taskId:work.taskId});
+  assert.ok(handoff.acceptedMemory.some(item=>item.content==='Escolhemos HTML estático'));
+  assert.equal(handoff.nextSession.automaticSendAllowed,false);
 });
 
 test('bounded project introduction is read-only and does not replay commands',async t=>{
@@ -100,4 +103,30 @@ test('fresh GPT context exposes only owner-verified project folder as location m
   }
   assert.match(forgeFreshConversationContext(store,project.chatTaskId).text,
     /"workspace":\{"verified":false\}/);
+});
+
+
+test('project-wide manual directives follow every Task across fresh and continuation context',async t=>{
+  const {store,invoke}=fixture(t);
+  const p=(await invoke('project_quick_create',{creationNonce:'directive_context'})).result;
+  const work=(await invoke('work_create',{projectId:p.projectId,orchestratorId:p.orchestratorId,title:'Other task'})).result;
+  const rule=store.upsertProjectMemory(p.chatTaskId,{category:'directive',key:'Owner',content:'Use only the canonical owner.'});
+  const large=store.upsertProjectMemory(p.chatTaskId,{category:'directive',key:'Z full rule',content:'x'.repeat(3000)});
+  const initial=forgeFreshConversationContext(store,work.taskId);
+  const block=JSON.parse(initial.text.split('\n').find(line=>line.startsWith('{')));
+  assert.equal(block.directives.total,2);
+  assert.equal(block.directives.omitted,1);
+  assert.equal(block.directives.items[0].content,rule.content);
+  assert.ok(initial.memoryIds.includes(rule.id));
+  assert.ok(!initial.memoryIds.includes(large.id));
+  assert.ok(initial.text.length<=1800);
+  const packet=store.buildContinuationPacket(work.taskId,'Continue');
+  assert.ok(packet.prompt.includes(rule.content));
+  assert.ok(packet.prompt.includes(large.content));
+  const snapshot=store.buildTaskHandoffSnapshot(work.taskId);
+  assert.ok(snapshot.manifest.memoryIds.includes(rule.id));
+  assert.ok(snapshot.manifest.memoryIds.includes(large.id));
+  assert.equal(store.listProjectMemory(work.taskId).length,0);
+  store.archiveProjectMemory(p.chatTaskId,rule.id);
+  assert.ok(!store.continuationMemoryItems(work.taskId).some(item=>item.id===rule.id));
 });
