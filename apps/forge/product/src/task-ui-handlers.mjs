@@ -171,6 +171,28 @@ export function createTaskUiHandlers({
     handlers.set(channel,(event,...args)=>{
       const projectId=dedicatedProjectId();
       if(!projectId)return handler(event,...args);
+      // Human-only editorial data in the same Store, never a Task execution.
+      if(channel==='ordax:tasks:memory:upsert'||channel==='ordax:tasks:memory:archive'){
+        const arg=args[0]||{};
+        const item=arg.item||{};
+        const memoryId=channel.endsWith(':archive')?arg.memoryId:item.id;
+        if(channel.endsWith(':upsert')&&item.category!=='directive')
+          throw Error('forge_dedicated_app_mcp_only');
+        requireTaskInProject(arg.taskId,projectId);
+        if(!memoryId&&channel.endsWith(':upsert')){
+          const key=String(item.key||'').replace(/\s+/g,' ').trim();
+          if(store.db.prepare("SELECT id FROM project_memory_items WHERE task_id=? AND category='directive' AND memory_key COLLATE NOCASE=?").get(arg.taskId,key))
+            throw Error('forge_project_directive_revision_conflict');
+        }
+        if(memoryId){
+          const prior=store.db.prepare('SELECT category,source_type,content,updated_at FROM project_memory_items WHERE task_id=? AND id=?').get(arg.taskId,memoryId);
+          if(prior?.category!=='directive'||prior.source_type!=='manual')
+            throw Error('forge_dedicated_app_mcp_only');
+          if(channel.endsWith(':upsert')&&(item.expected_updated_at!==prior.updated_at||item.expected_content!==prior.content))
+            throw Error('forge_project_directive_revision_conflict');
+        }
+        return handler(event,...args);
+      }
       if(rendererMutations.has(channel))
         throw Error('forge_dedicated_app_mcp_only');
       if(channel==='ordax:tasks:list')

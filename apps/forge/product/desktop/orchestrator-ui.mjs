@@ -176,7 +176,7 @@ export function mountOrchestratorUi({api,onScopeChange,onOpenWork,onShowCoordina
     tasks:'Estados persistidos; ações somente pelo Forge MCP.',
     agents:'Coordenações registradas não comprovam disponibilidade de uma sessão GPT.',
     repositories:'Um repositório no catálogo não implica grant ou leitura autenticada do GitHub.',
-    memory:'Fonte única: memória persistida pelo Forge MCP.',
+    memory:'Diretrizes manuais e memória no armazenamento canônico; nenhuma regra concede permissões.',
     evidence:'Recibos incertos não são reenviados automaticamente.',
     history:'Estados de tarefas não são eventos históricos. Consulte os recibos pelo Forge MCP.'
   };
@@ -478,7 +478,51 @@ export function mountOrchestratorUi({api,onScopeChange,onOpenWork,onShowCoordina
       else for(const coordinator of fdCoordinations)
         fdLine(list,coordinator.name||'Coordenação registrada','Sessão GPT não comprovada');
     }else if(fdView==='memory'){
-      fdLine(list,'Memória de '+(dedicatedScope?.name||'projeto'),fdMemory?'Projeção canônica disponível':'Ainda não consultada ou indisponível');
+      const scope=projectId;
+      const rules=fdMemory?.projectId===scope?fdMemory.directives:null;
+      if(!rules){fdEmpty(list,'Diretrizes ainda indisponíveis. Consulte novamente o projeto.');}
+      else{
+        fdLine(list,'Diretrizes do projeto',rules.total+' ativa(s) · '+rules.revision.slice(0,27),'ready');
+        const editor=document.createElement('form');
+        editor.className='memory-editor';
+        const key=document.createElement('input');key.placeholder='Nome da diretriz';key.maxLength=160;key.required=true;
+        key.setAttribute('aria-label','Nome da diretriz');
+        const content=document.createElement('textarea');content.placeholder='Como o GPT deve trabalhar neste projeto';content.maxLength=8000;content.required=true;content.rows=4;
+        content.setAttribute('aria-label','Conteúdo da diretriz');
+        const save=document.createElement('button');save.type='submit';save.className='mini-primary';save.textContent='Salvar diretriz';
+        const reset=document.createElement('button');reset.type='button';reset.className='mini-secondary';reset.textContent='Nova diretriz';
+        const notice=document.createElement('small');notice.setAttribute('role','status');
+        let selected=null;
+        const setSelected=item=>{selected=item;key.value=item?.key||'';content.value=item?.content||'';};
+        reset.addEventListener('click',()=>setSelected(null));
+        for(const item of rules.items){
+          const row=fdLine(list,item.key,item.content);
+          const edit=document.createElement('button');edit.type='button';edit.className='mini-secondary';edit.textContent='Editar';
+          edit.addEventListener('click',()=>{setSelected(item);key.focus();});
+          const archive=document.createElement('button');archive.type='button';archive.className='mini-secondary';archive.textContent='Arquivar';
+          archive.addEventListener('click',async()=>{
+            if(projectId!==scope||!window.confirm('Arquivar esta diretriz?'))return;
+            archive.disabled=true;
+            try{await api.archiveProjectMemory(item.taskId,item.id);await refreshWorks();}
+            catch(error){notice.textContent=String(error?.message||error);archive.disabled=false;}
+          });
+          row.append(edit,archive);
+        }
+        if(rules.truncated)fdLine(list,'Leitura parcial','Há diretrizes adicionais no armazenamento canônico.');
+        editor.append(key,content,save,reset,notice);list.append(editor);
+        editor.addEventListener('submit',async event=>{
+          event.preventDefault();
+          if(projectId!==scope)return;
+          const taskId=selected?.taskId||orchestrators[0]?.chat_task_id;
+          if(!taskId){notice.textContent='Nenhuma tarefa administradora disponível neste projeto.';return;}
+          save.disabled=true;
+          try{
+            await api.upsertProjectMemory(taskId,{category:'directive',key:key.value.trim(),content:content.value.trim(),
+              ...(selected?{id:selected.id,expected_updated_at:selected.updatedAt,expected_content:selected.content}:{})});
+            await refreshWorks();
+          }catch(error){notice.textContent=String(error?.message||error);save.disabled=false;}
+        });
+      }
     }else if(fdView==='evidence'){
       const snapshot=fdEvidenceSnapshot?.project?.id===projectId?fdEvidenceSnapshot:null;
       if(!snapshot){fdEmpty(list,'Aguardando leitura do ledger canônico de evidências.');}
@@ -827,7 +871,7 @@ export function mountOrchestratorUi({api,onScopeChange,onOpenWork,onShowCoordina
   let executionMemory=null,executionMemoryScope='';
   let executionActivity=null,executionActivityScope='';
   const executionScope=()=>[projectId,orchestratorId].join(':');
-  const executionMemoryCategoryLabels={entity:'Entidade',structure:'Estrutura',fact:'Fato',decision:'Decisão',constraint:'Restrição',goal:'Objetivo',open_loop:'Pendência',reference:'Referência'};
+  const executionMemoryCategoryLabels={directive:'Diretriz do projeto',entity:'Entidade',structure:'Estrutura',fact:'Fato',decision:'Decisão',constraint:'Restrição',goal:'Objetivo',open_loop:'Pendência',reference:'Referência'};
   function renderExecutionSessions(works,scope){
     const list=$('executionSessionList'),summary=$('executionSessionSummary');
     if(!list||!summary)return;

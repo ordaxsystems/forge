@@ -47,6 +47,18 @@ test('dedicated renderer cannot create or edit Tasks; active project only is vis
       ['ordax:tasks:memory:upsert',{taskId:coordinatorTask,item:{key:'wrong'}}],
       ['ordax:tasks:memory:candidates:scan',coordinatorTask]
     ])assert.throws(()=>call(channel,arg),/forge_dedicated_app_mcp_only/,channel);
+    const created=call('ordax:tasks:memory:upsert',{taskId:coordinatorTask,item:{category:'directive',key:'SSOT',content:'Canonical owner only'}});
+    const rule=created.project_memory.items.find(x=>x.category==='directive');
+    assert.ok(rule);
+    assert.throws(()=>call('ordax:tasks:memory:upsert',{taskId:coordinatorTask,item:{category:'directive',key:'SSOT',content:'duplicate'}}),/forge_project_directive_revision_conflict/);
+    assert.throws(()=>call('ordax:tasks:memory:upsert',{taskId:unrelated.id,item:{category:'directive',key:'SSOT',content:'wrong'}}),/forge_dedicated_project_scope_denied/);
+    assert.throws(()=>call('ordax:tasks:memory:upsert',{taskId:coordinatorTask,item:{id:rule.id,category:'directive',key:'SSOT',content:'stale'}}),/forge_project_directive_revision_conflict/);
+    const revised=call('ordax:tasks:memory:upsert',{taskId:coordinatorTask,item:{id:rule.id,category:'directive',key:'SSOT',content:'Updated',expected_updated_at:rule.updated_at,expected_content:rule.content}});
+    assert.equal(revised.project_memory.items.find(x=>x.id===rule.id).content,'Updated');
+    const ordinary=store.upsertProjectMemory(coordinatorTask,{category:'fact',key:'note',content:'ordinary'});
+    assert.throws(()=>call('ordax:tasks:memory:archive',{taskId:coordinatorTask,memoryId:ordinary.id}),/forge_dedicated_app_mcp_only/);
+    call('ordax:tasks:memory:archive',{taskId:coordinatorTask,memoryId:rule.id});
+    assert.equal(store.listProjectMemory(coordinatorTask).some(x=>x.id===rule.id),false);
     assert.equal(store.db.prepare('SELECT COUNT(*) AS n FROM lab_projects')
       .get().n,2,'historical records remain');
     assert.equal(store.db.prepare('PRAGMA quick_check').get().quick_check,'ok');
