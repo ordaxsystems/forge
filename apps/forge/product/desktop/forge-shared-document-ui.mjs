@@ -3,6 +3,34 @@ import {mountForgeWorkbenchPanels} from './forge-workbench-panels.mjs';
 // Read-only presentation of ONE Forge SQLite SSOT and its real MCP receipts.
 // The GPT edits through Forge MCP; this panel never writes product files,
 // sends provider messages, grants Owner rights or simulates a typing stream.
+// Derive the summary from the same scoped read models as the editor and
+// timeline. A reservation or GPT checkpoint is never a live Run or proof.
+export function describeForgeLiveWork({projectId,taskId=null,feed,admin,documents=[]}={}){
+  if(!projectId||feed?.schema!=='ordax.forge.project-activity/1'||feed.project?.id!==projectId)
+    return {scope:'Estado não confirmado',status:'Leitura indisponível',checkpoint:'Aguardando leitura do Core.',documents:'Não verificado',evidence:'Não verificado'};
+  const tasks=Array.isArray(feed.tasks)?feed.tasks:[];
+  const active=tasks.filter(t=>t.kind==='work'&&t.claim?.state==='occupied');
+  const selected=taskId?tasks.find(t=>t.taskId===taskId&&t.kind==='work'):active.length===1?active[0]:null;
+  const invalid=Boolean(taskId&&!selected);
+  const scoped=invalid?[]:documents.filter(d=>!selected||d.taskId===selected.taskId);
+  const updates=invalid?[]:(feed.workUpdates?.entries||[]).filter(u=>u.kind!=='request'&&(!selected||u.taskId===selected.taskId));
+  const latest=updates[0];
+  const snapshot=admin?.schema==='ordax.forge.project-administrator/1'&&admin.project?.id===projectId?admin:null;
+  const proven=(snapshot?.recentFileWriteReceipts||[]).filter(r=>r.historicalReadbackVerified===true&&r.artifact?.path);
+  const processes=(snapshot?.recentRepositoryProcesses||[]).filter(r=>!selected||r.taskId===selected.taskId);
+  const pending=snapshot?.totals?.unresolvedCommands;
+  return {
+    scope:invalid?'Task não confirmada':selected?selected.title||selected.taskId:'Projeto · nenhuma Task única selecionada',
+    status:invalid?'Identidade indisponível':selected?selected.claim?.state==='occupied'?'Task reservada · execução GPT não atestada':selected.claim?.state==='expired'?'Reserva expirada':selected.claim?.state==='released'?'Reserva liberada':'Sem reserva ativa':active.length+' Task(s) reservada(s) no projeto',
+    checkpoint:invalid?'Nenhum relato atribuído.':latest?(latest.kind==='blocked'?'Impedimento informado: ':'Último relato ('+latest.kind+'): ')+latest.content:selected?.claim?.lastProgress||'Nenhum checkpoint nesta leitura.',
+    checkpointAt:latest?.createdAt||selected?.claim?.heartbeatAt||null,
+    documents:invalid?'Não atribuído':scoped.length+' documento(s) nesta leitura · '+scoped.filter(d=>d.dirty).length+' não salvo(s)',
+    evidence:snapshot?(Number.isInteger(pending)?pending+' recibo(s) pendente(s) no projeto': 'Total de recibos pendentes não confirmado')+' · '+proven.length+' escrita(s) históricas com readback no projeto · '+processes.length+' processo(s) nesta leitura'+(snapshot.limits?.fileWriteReceiptsTruncated?' · escritas parciais':''):'Evidências ainda não consultadas.',
+    recentWrites:proven.slice(0,3).map(r=>r.artifact.path+' · SHA '+r.artifact.sha256.slice(0,12)),
+    note:'Relatos não comprovam efeitos externos. Recibos de escrita são históricos do projeto, não atribuídos a uma Task sem evidência. Próximos passos constam no checkpoint; não há porcentagem inferida.'
+  };
+}
+
 export function mountSharedDocumentViewer({api,getProjectId,onPreviewChange}={}){
   const el=id=>document.getElementById(id);
   const root=el('forgeLiveDocuments');
@@ -14,6 +42,21 @@ export function mountSharedDocumentViewer({api,getProjectId,onPreviewChange}={})
   const activity=el('forgeLiveActivityList');
   const activityStatus=el('forgeLiveActivityStatus');
   const follow=el('forgeLiveFollow');
+  const summary=el('forgeLiveWorkSummary');
+  function renderSummary(data){
+    if(!summary)return;
+    summary.replaceChildren();
+    for(const [label,value] of [['Escopo',data.scope],['Estado',data.status],['Último relato',data.checkpoint],
+      ['Documentos',data.documents],['Evidências',data.evidence]]){
+      const row=document.createElement('div');row.className='fd-live-summary-row';
+      const heading=document.createElement('strong');heading.textContent=label;
+      const body=document.createElement('span');body.textContent=value;
+      row.append(heading,body);summary.append(row);
+    }
+    if(data.checkpointAt){const time=document.createElement('small');time.textContent='Registro: '+data.checkpointAt;summary.append(time);}
+    for(const write of data.recentWrites||[]){const line=document.createElement('small');line.textContent='Readback histórico · '+write;summary.append(line);}
+    if(data.note){const note=document.createElement('small');note.textContent=data.note;summary.append(note);}
+  }
   if(!root||!workbench||!selection||!viewer||!status||!evidence||
      !activity||!activityStatus||!follow||
      typeof api?.orchestratorInvoke!=='function'||
@@ -37,6 +80,7 @@ export function mountSharedDocumentViewer({api,getProjectId,onPreviewChange}={})
     status.textContent='Nenhum arquivo aberto';
     evidence.textContent='O GPT abre e edita documentos pelo Forge MCP; as revisões aparecem aqui antes do salvamento.';
     activityStatus.textContent='Aguardando registros do Forge MCP';
+    renderSummary(describeForgeLiveWork());
   };
   function renderTimeline(events,docMap){
     activity.replaceChildren();
@@ -241,6 +285,7 @@ export function mountSharedDocumentViewer({api,getProjectId,onPreviewChange}={})
       }catch{activityFeed=null;}
     }
     panels.update(activityFeed,{projectId,taskId:presentedTaskId});
+    renderSummary(describeForgeLiveWork({projectId,taskId:presentedTaskId,feed:activityFeed,admin,documents:docs}));
     renderTimeline(eventResults,docs);
     const knownProcesses=Array.isArray(admin?.recentRepositoryProcesses)
       ?admin.recentRepositoryProcesses:[];
@@ -283,6 +328,7 @@ export function mountSharedDocumentViewer({api,getProjectId,onPreviewChange}={})
         catch(error){
           status.textContent='Não foi possível consultar o documento';
           activityStatus.textContent='Estado não verificado';
+          renderSummary(describeForgeLiveWork());
           evidence.textContent=String(error?.message||'Falha de sincronização').slice(0,160);
         }
       }while(again);

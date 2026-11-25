@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {mountSharedDocumentViewer} from '../desktop/forge-shared-document-ui.mjs';
+import {mountSharedDocumentViewer,describeForgeLiveWork} from '../desktop/forge-shared-document-ui.mjs';
 
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 const read=name=>fs.readFileSync(path.join(root,name),'utf8');
@@ -132,4 +132,24 @@ test('live workbench renders actual SQLite edit batches and never fabricates a f
       else delete globalThis[key];
     }
   }
+});
+
+
+test('live work summary scopes Task records and distinguishes claims, historical receipts and blockers',()=>{
+  const feed={schema:'ordax.forge.project-activity/1',project:{id:projectId},tasks:[
+    {taskId,kind:'work',title:'Selected task',claim:{state:'released'}},
+    {taskId:'other',kind:'work',title:'Other task',claim:{state:'occupied'}}],
+    workUpdates:{entries:[{taskId:'other',kind:'result',content:'OTHER'},{taskId,kind:'blocked',content:'Awaiting evidence'}]}};
+  const admin={schema:'ordax.forge.project-administrator/1',project:{id:projectId},totals:{unresolvedCommands:1},
+    recentFileWriteReceipts:[{historicalReadbackVerified:true,artifact:{path:'src/file.js',sha256:'a'.repeat(64)}},{historicalReadbackVerified:false,artifact:{path:'fake',sha256:'b'.repeat(64)}}],
+    recentRepositoryProcesses:[{taskId:'other'},{taskId}]};
+  const documents=[{taskId,dirty:true},{taskId:'other',dirty:false}];
+  const result=describeForgeLiveWork({projectId,taskId,feed,admin,documents});
+  assert.match(result.status,/liberada/);assert.match(result.checkpoint,/Impedimento informado: Awaiting evidence/);
+  assert.doesNotMatch(JSON.stringify(result),/OTHER|fake/);assert.match(result.documents,/1 documento.*1 não salvo/);
+  assert.match(result.evidence,/1 recibo.*1 escrita.*1 processo/);
+  assert.match(result.note,/não atribuídos/);
+  assert.match(describeForgeLiveWork({projectId,feed,admin,documents}).status,/reservada.*não atestada/);
+  assert.match(describeForgeLiveWork({projectId,taskId:'unknown',feed,admin,documents}).scope,/não confirmada/);
+  assert.match(describeForgeLiveWork({projectId:'foreign',feed,admin,documents}).status,/indisponível/);
 });

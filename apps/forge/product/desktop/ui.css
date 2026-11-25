@@ -2654,3 +2654,9 @@ body.forge-full-height-workspace .fd-workbench #forgeLiveDocumentText{
     max-width:none;flex:1 0 100%;text-align:left;
   }
 }
+
+/* Read-only summary of the existing Forge workbench projections. */
+.fd-live-summary { flex: 0 0 auto; margin: 0 12px 8px; padding: 8px 10px; border: 1px solid currentColor; border-radius: 8px; max-height: 220px; overflow: auto; }
+.fd-live-summary summary { cursor: pointer; font-weight: 600; margin-bottom: 6px; }
+.fd-live-summary-row { display: grid; grid-template-columns: 88px minmax(0,1fr); gap: 8px; padding: 3px 0; font-size: 12px; overflow-wrap: anywhere; }
+.fd-live-summary small { display: block; margin-top: 5px; font-size: 11px; opacity: .8; overflow-wrap: anywhere; }
