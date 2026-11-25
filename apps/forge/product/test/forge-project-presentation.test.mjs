@@ -73,10 +73,21 @@ test('Forge MCP presents an existing Page and Task in one project-scoped SQLite 
   assert.equal(second.result.revision,2);
   assert.equal(second.result.taskId,task.taskId);
   assert.equal(second.result.pageId,null);
+  const preview=await f.invoke('project_presentation_set',{projectId:a.projectId,
+    view:'preview',taskId:task.taskId});
+  assert.equal(preview.result.revision,3);
+  assert.equal(preview.result.view,'preview');
+  assert.equal(preview.result.taskId,task.taskId);
+  assert.equal(preview.result.executionVerified,false);
+  assert.equal(preview.result.foregroundFocusChanged,false);
+  await assert.rejects(f.invoke('project_presentation_set',{projectId:b.projectId,
+    view:'preview',taskId:task.taskId}),/forge_presentation_task_scope_invalid/);
+  await assert.rejects(f.invoke('project_presentation_set',{projectId:a.projectId,
+    view:'preview',pageId:page.pageId}),/forge_presentation_page_view_required/);
   f.restart();
   const restored=(await f.invoke('project_activity',{projectId:a.projectId})).presentation;
-  assert.equal(restored.revision,2);
-  assert.equal(restored.view,'workbench');
+  assert.equal(restored.revision,3);
+  assert.equal(restored.view,'preview');
   assert.equal(restored.taskId,task.taskId);
   assert.equal(restored.source,'canonical_forge_sqlite');
   assert.equal(f.store.db.prepare('PRAGMA integrity_check').get().integrity_check,'ok');

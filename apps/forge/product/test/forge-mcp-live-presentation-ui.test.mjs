@@ -18,6 +18,9 @@ test('same Forge dashboard has opt-in GPT navigation and no second presentation 
   assert.match(ui,/forgePages\.presentPage\(intent\.pageId\)/);
   assert.match(ui,/forgePages\.leave\(\)/);
   assert.match(ui,/forge:presentation:task/);
+  assert.match(ui,/const wantsPreview=intent\.view==='preview'/);
+  assert.match(ui,/fdView=wantsPreview\?'workbench':intent\.view/);
+  assert.match(ui,/if\(wantsPreview\)\{\s*await onSelectRightPane\('preview'\)/);
   // work_list returns Work.id, not Work.taskId: the visible highlight must
   // resolve the actual selected Task instead of silently remaining idle.
   assert.match(ui,/fdWorks=works\.map\(work=>\(\{taskId:work\.id,/);

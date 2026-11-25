@@ -538,7 +538,7 @@ export function mountOrchestratorUi({api,onScopeChange,onOpenWork,onShowCoordina
   // No DOM input from an MCP caller, OS focus, provider execution, or files.
   let lastPresentationProject=null,lastPresentationRevision=0,
       presentationBusy=false,presentedTaskId=null;
-  const presentationViews=new Set(['overview','workbench','pages','tasks','evidence','history']);
+  const presentationViews=new Set(['overview','workbench','pages','tasks','evidence','history','preview']);
   async function refreshMcpPresentation(){
     const requestedProject=projectId;
     if(!dedicatedProject||!requestedProject||document.hidden||presentationBusy)return;
@@ -559,7 +559,7 @@ export function mountOrchestratorUi({api,onScopeChange,onOpenWork,onShowCoordina
          (intent.revision>0&&!presentationViews.has(intent.view))||
          (intent.pageId!==null&&intent.pageId!==undefined&&intent.view!=='pages')||
          (intent.taskId!==null&&intent.taskId!==undefined&&
-           !['tasks','workbench'].includes(intent.view)))throw Error('forge_presentation_unverified');
+           !['tasks','workbench','preview'].includes(intent.view)))throw Error('forge_presentation_unverified');
       if(intent.revision===0)return;
       if(intent.revision<=lastPresentationRevision)return;
       // Mark the command as observed once; a rejected human navigation must
@@ -575,7 +575,8 @@ export function mountOrchestratorUi({api,onScopeChange,onOpenWork,onShowCoordina
         if(text)text.textContent='Navegação suspensa: Page com edição humana pendente';
         return;
       }
-      fdView=intent.view;
+      const wantsPreview=intent.view==='preview';
+      fdView=wantsPreview?'workbench':intent.view;
       presentedTaskId=intent.taskId??null;
       renderFDDashboard();
       if(fdView==='pages'){
@@ -593,6 +594,10 @@ export function mountOrchestratorUi({api,onScopeChange,onOpenWork,onShowCoordina
         document.dispatchEvent(new CustomEvent('forge:presentation:task',{
           detail:{projectId:requestedProject,taskId:intent.taskId}
         }));
+      }
+      if(wantsPreview){
+        await onSelectRightPane('preview');
+        if(projectId!==requestedProject||!dedicatedProject)return;
       }
       if(text)text.textContent='MCP → '+fdSections[fdView]+
         (intent.pageId?' · Page aberta':intent.taskId?' · Task selecionada':'')+
