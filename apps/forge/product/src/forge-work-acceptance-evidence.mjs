@@ -36,7 +36,7 @@ export function forgeValidationContract(db,projectId,sessionId,taskId){
 export function forgeNativeIntegrationWrites(db,{projectId,sessionId,taskId,contract}){
   if(contract?.scope!==NATIVE_INTEGRATION_SCOPE)return null;
   const rows=db.prepare(`SELECT id,result FROM lab_command_receipts
-    WHERE project_id=? AND workspace_session_id=? AND operation='repository_file_write'
+    WHERE project_id=? AND workspace_session_id=? AND operation IN ('repository_file_write','repository_document_remove','repository_document_move')
       AND status='succeeded' AND json_valid(result)
       AND json_extract(result,'$.taskId')=? ORDER BY rowid DESC LIMIT 257`)
     .all(projectId,sessionId,taskId);
@@ -44,11 +44,28 @@ export function forgeNativeIntegrationWrites(db,{projectId,sessionId,taskId,cont
   const latest=new Map();
   for(const row of rows){
     const v=parse(row);
-    if(v?.schema!=='ordax.forge.repository-file-write/1'||v.projectId!==projectId||
+    if(v?.schema==='ordax.forge.repository-file-move/1'){
+      if(v.projectId!==projectId||v.taskId!==taskId||v.repository!==contract.repository||
+         !contract.paths.includes(v.path)||!contract.paths.includes(v.destination)||
+         v.path.toLowerCase()===v.destination.toLowerCase()||v.verified!==true||
+         v.ownerGrantVerified!==true||v.verification!=='move_readback'||v.absent!==true||
+         !HEX.test(v.previousSha256||'')||v.sha256!==v.previousSha256||
+         v.gitHeadSha!==contract.baseSha||!HEX.test(v.rootIdentitySha256||''))return null;
+      const common={rootIdentitySha256:v.rootIdentitySha256,receiptId:row.id};
+      if(!latest.has(v.path))latest.set(v.path,{path:v.path,absent:true,previousSha256:v.previousSha256,...common});
+      if(!latest.has(v.destination))latest.set(v.destination,{path:v.destination,sha256:v.sha256,...common});
+      continue;
+    }
+    const removed=v?.schema==='ordax.forge.repository-file-remove/1';
+    if((!removed&&v?.schema!=='ordax.forge.repository-file-write/1')||v.projectId!==projectId||
        v.taskId!==taskId||v.repository!==contract.repository||!contract.paths.includes(v.path)||
-       v.verified!==true||v.ownerGrantVerified!==true||v.verification!=='sha256_readback'||
-       v.gitHeadSha!==contract.baseSha||!HEX.test(v.sha256||'')||!HEX.test(v.rootIdentitySha256||''))return null;
-    if(!latest.has(v.path))latest.set(v.path,{path:v.path,sha256:v.sha256,rootIdentitySha256:v.rootIdentitySha256,receiptId:row.id});
+       v.verified!==true||v.ownerGrantVerified!==true||
+       (removed?(v.verification!=='absence_readback'||v.absent!==true||!HEX.test(v.previousSha256||'')):
+         (v.verification!=='sha256_readback'||!HEX.test(v.sha256||'')))||
+       v.gitHeadSha!==contract.baseSha||!HEX.test(v.rootIdentitySha256||''))return null;
+    if(!latest.has(v.path))latest.set(v.path,{path:v.path,
+      ...(removed?{absent:true,previousSha256:v.previousSha256}:{sha256:v.sha256}),
+      rootIdentitySha256:v.rootIdentitySha256,receiptId:row.id});
   }
   return latest.size===contract.paths.length?contract.paths.map(p=>latest.get(p)):null;
 }

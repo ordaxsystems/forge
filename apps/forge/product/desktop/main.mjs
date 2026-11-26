@@ -1359,7 +1359,7 @@ function announcePersistedMcpMutation(operation,args,output){
   try{
     const tool=ORCHESTRATOR_TOOLS.find(item=>item.operation===operation);
     if(tool&&!tool.readOnly&&(output?.status==='succeeded'||
-       (operation==='repository_document_save'&&output?.externalEffectVerified===true)))
+       (['repository_document_save','repository_document_remove','repository_document_move'].includes(operation)&&output?.externalEffectVerified===true)))
       emitRendererEvent('ordax:orchestrator:changed',{
         projectId:args?.projectId??null,source:'forge_mcp'
       });

@@ -331,15 +331,19 @@ export class ForgeRepositoryOwnerProcessPort extends ForgeRepositoryOwnerReadPor
       if(!match||blobs.has(match[2]))throw Error('forge_integration_blob_unverified');
       blobs.set(match[2],match[1]);
     }
-    if(blobs.size!==expected.length||expected.some(p=>!blobs.has(p)))
+    const writes=new Map(contract.writes.map(w=>[w.path,w]));
+    const absentPaths=expected.filter(p=>writes.get(p)?.absent===true);
+    const present=expected.filter(p=>writes.get(p)?.absent!==true);
+    if(blobs.size!==present.length||present.some(p=>!blobs.has(p))||absentPaths.some(p=>blobs.has(p)))
       throw Error('forge_integration_blob_unverified');
-    const proof=await this.readFiles(input,expected);
+    const proof=await this.readFiles(input,expected,{absentPaths});
     if(proof.gitHeadSha!==scope.head||proof.rootIdentitySha256!==expectedRootDigest)
       throw Error('forge_integration_blob_unverified');
-    const raw=(await this.gitOutput(scope,['hash-object','--no-filters','--',...expected])).trim().split(/\r?\n/u);
-    const writes=new Map(contract.writes.map(w=>[w.path,w]));
-    if(raw.length!==expected.length||proof.files.some((file,i)=>
-      file.path!==expected[i]||file.sha256!==writes.get(file.path)?.sha256||raw[i]!==blobs.get(file.path)))
+    const raw=present.length?(await this.gitOutput(scope,['hash-object','--no-filters','--',...present])).trim().split(/\r?\n/u):[];
+    const rawByPath=new Map(present.map((p,i)=>[p,raw[i]]));
+    if(raw.length!==present.length||proof.files.length!==expected.length||proof.files.some((file,i)=>
+      file.path!==expected[i]||(writes.get(file.path)?.absent===true?file.absent!==true:
+        file.sha256!==writes.get(file.path)?.sha256||rawByPath.get(file.path)!==blobs.get(file.path))))
       throw Error('forge_integration_blob_unverified');
     const fresh=await this.authorize(input,'process');
     if(!same(fresh.root,scope.root)||fresh.head!==scope.head||

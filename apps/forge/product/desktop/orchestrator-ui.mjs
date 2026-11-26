@@ -620,9 +620,9 @@ export function mountOrchestratorUi({api,onScopeChange,onOpenWork,onShowCoordina
         }
         for(const item of writes){
           const proof=item.artifact;
-          fdLine(list,'Escrita '+(proof?.path||'sem comprovação de arquivo'),
+          fdLine(list,(proof?.destination?'Movimentação ':proof?.absent?'Exclusão ':'Escrita ')+(proof?.path||'sem comprovação de arquivo')+(proof?.destination?' → '+proof.destination:''),
             (item.operation||'write')+' · '+(proof?.repository||'workspace')+' · '+
-            (proof?.sha256?'SHA '+proof.sha256.slice(0,12):'hash ausente')+
+            (proof?.sha256||proof?.previousSha256?'SHA '+(proof.sha256??proof.previousSha256).slice(0,12):'hash ausente')+
             ' · prova histórica; conteúdo atual não reconferido',
             item.historicalReadbackVerified?'ready':'attention');
         }

@@ -8,7 +8,7 @@ const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]
 const TASK=/^task_[A-Za-z0-9-]{1,160}$/;
 const INGRESS=new Set(['remote_gateway','owner_loopback']);
 const WORK_OPERATIONS=new Set(['work_claim','work_progress','work_memory_set','work_accept']);
-const FILE_WRITE_OPERATIONS=new Set(['project_file_write','repository_file_write']);
+const FILE_WRITE_OPERATIONS=new Set(['project_file_write','repository_file_write','repository_document_remove','repository_document_move']);
 
 function gatewayProof(ingress,transportReceipt){
   return ingress==='remote_gateway'&&transportReceipt?.leaseStartObserved===true&&
@@ -24,6 +24,10 @@ function workTaskId(operation,proof){
 }
 
 export function observeMcpFileWrite({store,operation,output,ingress,transportReceipt=null}={}) {
+  if(operation==='repository_document_save'){
+    const schema=output?.result?.schema;
+    operation=schema==='ordax.forge.repository-file-remove/1'?'repository_document_remove':schema==='ordax.forge.repository-file-move/1'?'repository_document_move':'repository_file_write';
+  }
   if(!FILE_WRITE_OPERATIONS.has(operation)||!INGRESS.has(ingress)||
      output?.status!=='succeeded'||typeof output.commandId!=='string')
     return false;
@@ -37,8 +41,14 @@ export function observeMcpFileWrite({store,operation,output,ingress,transportRec
   let proof;
   try {proof=JSON.parse(receipt.result)}catch{return false}
   // Bind the observation to an actual SHA-readback receipt from THIS command.
-  if(proof?.verified!==true||proof.verification!=='sha256_readback'||
-     !SHA.test(proof.sha256||'')||output.result?.sha256!==proof.sha256)
+  const remove=operation==='repository_document_remove',move=operation==='repository_document_move';
+  const digest=remove?proof?.previousSha256:proof?.sha256;
+  if(proof?.verified!==true||!SHA.test(digest||'')||
+     (remove||move?(proof.absent!==true||proof.ownerGrantVerified!==true||
+       proof.verification!==(move?'move_readback':'absence_readback')||
+       output.result?.previousSha256!==proof.previousSha256||
+       (move&&(proof.sha256!==proof.previousSha256||output.result?.destination!==proof.destination))):
+       (proof.verification!=='sha256_readback'||output.result?.sha256!==proof.sha256)))
     return false;
   const owner=db.prepare(`SELECT chat_task_id AS taskId
     FROM lab_orchestrators WHERE project_id=?
@@ -55,7 +65,7 @@ export function observeMcpFileWrite({store,operation,output,ingress,transportRec
   const gateway=gatewayProof(ingress,transportReceipt);
   store.event(owner.taskId,'forge.mcp.file_write_observed',{
     command_id:receipt.id,project_id:receipt.project_id,
-    receipt_sha256:proof.sha256,ingress,
+    receipt_sha256:digest,ingress,
     ...(operation==='repository_file_write'?{operation}:{}),
     ...(gateway?{
       gateway_request_id:gateway.gatewayRequestId.toLowerCase(),

@@ -128,6 +128,32 @@ export class ForgeSharedDocuments {
       afterRevision:after,headRevision:row.revision,events:rows.slice(0,100),
       hasMore:rows.length>100,source:'canonical_forge_sqlite'};
   }
+  markRemoved(input,expectedRevision,proof){
+    const row=this.row(input);
+    const result=proof?.result;
+    if(proof?.status!=='succeeded'||result?.verified!==true||
+       result?.externalEffectVerified!==true||result?.absent!==true||
+       (input.destination===undefined?result?.verification!=='absence_readback':
+         result?.verification!=='move_readback'||result?.destination!==input.destination||result?.sha256!==result?.previousSha256)||result?.repository!==input.repository||
+       result?.path!==input.path||result?.taskId!==input.taskId||result?.projectId!==input.projectId)
+      throw Error('forge_document_remove_unverified');
+    // The canonical event survives removal of the draft and its edit rows.
+    // An old successful command must never remove a subsequently reopened draft.
+    const reconciled=this.db.prepare(`SELECT 1 FROM events WHERE task_id=?
+      AND kind='forge.document.removed' AND json_extract(payload,'$.commandId')=? LIMIT 1`)
+      .get(input.taskId,proof.commandId);
+    if(reconciled)return {removed:true,alreadyReconciled:true,documentRetained:Boolean(row)};
+    if(!row)return {removed:true,alreadyReconciled:true};
+    if(row.revision!==expectedRevision||row.revision!==row.saved_revision)
+      return {removed:true,documentRetained:true,revisionConflict:true};
+    if(result.previousSha256!==row.base_sha256||result.gitHeadSha!==row.git_head_sha)
+      throw Error('forge_document_remove_unverified');
+    this.db.prepare('DELETE FROM forge_shared_documents WHERE id=? AND revision=?').run(row.id,expectedRevision);
+    this.store.event(input.taskId,'forge.document.removed',{
+      documentId:row.id,projectId:input.projectId,path:input.path,
+      revision:expectedRevision,commandId:proof.commandId,externalEffectVerified:true});
+    return {removed:true,documentRetained:false};
+  }
   markSaved(input,expectedRevision,proof){
     const row=this.row(input);
     if(!row)throw Error('forge_document_not_open');

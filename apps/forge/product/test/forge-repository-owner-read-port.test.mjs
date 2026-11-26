@@ -750,3 +750,94 @@ test('remote-main acceptance handles a 17-file integration, observes live origin
   await invoke('work_claim',{projectId,taskId,action:'release',requestId:'remote_release',claimToken:args.claimToken,generation:args.claimGeneration});
   assert.equal(f.store.db.prepare('PRAGMA quick_check').get().quick_check,'ok');
 });
+
+test('Owner removal preserves repository HEAD and grant fences with verified absence',async t=>{
+ const f=await fixture(t),grant=writableGrant(f);
+ const input={...newWriteInput(f),path:'README.md',remove:true,expectedSha256:(await f.port.read({...newWriteInput(f),path:'README.md'})).sha256};
+ delete input.content;
+ await assert.rejects(makeWritePort(f,()=>f.binding).write(input),/forge_repository_owner_port_and_grant_required/);
+ await assert.rejects(makeWritePort(f,()=>grant).write({...input,expectedHeadSha:'a'.repeat(40)}),/head_version_conflict/);
+ assert.equal(fs.existsSync(path.join(f.root,input.path)),true);
+ const proof=await makeWritePort(f,()=>grant).write(input);
+ assert.equal(proof.schema,'ordax.forge.repository-file-remove/1');
+ assert.equal(proof.previousSha256,input.expectedSha256);
+ assert.equal(proof.absent,true);
+ assert.equal(proof.gitHeadSha,input.expectedHeadSha);
+ assert.equal(proof.ownerGrantVerified,true);
+ assert.equal(fs.existsSync(path.join(f.root,input.path)),false);
+});
+
+test('integrated deletion checks Git tree and physical absence, rejects recreated file',async t=>{
+ const f=await fixture(t,{integration:true});
+ const args={projectId:f.scope.projectId,taskId:f.taskId,repository:REPO,path:'README.md'};
+ const base=run(f.root,'rev-parse','HEAD');
+ const grant=({access})=>({...f.binding,processAuthorized:true,writeAuthorized:true,
+  attestation:{...f.binding.attestation,verifiedAt:new Date().toISOString(),
+   ...(access==='process'?{schema:'ordax.forge.owner-repository-process-attestation/1',repositoryProcessGranted:true}:{}),
+   ...(access==='write'?{schema:'ordax.forge.owner-repository-write-attestation/1',repositoryWriteGranted:true}:{})}});
+ const owner={store:f.store,repositoryCatalog:f.catalog,resolveOwnerBinding:grant};
+ const port=new ForgeRepositoryOwnerProcessPort(owner);
+ const prior=await f.port.read(args);
+ const removal=await new ForgeRepositoryOwnerWritePort(owner).write({...args,remove:true,expectedHeadSha:base,expectedSha256:prior.sha256});
+ run(f.root,'add','-u');run(f.root,'commit','-qm','Remove declared file');
+ const scope=await port.authorize(args,'process');
+ const contract={baseSha:base,writes:[{path:args.path,absent:true,previousSha256:prior.sha256,rootIdentitySha256:removal.rootIdentitySha256}]};
+ await port.verifyLocalIntegration(args,scope,contract,removal.rootIdentitySha256);
+ fs.writeFileSync(path.join(f.root,args.path),'unexpected');
+ await assert.rejects(port.verifyLocalIntegration(args,scope,contract,removal.rootIdentitySha256),/forge_file_version_conflict/);
+});
+
+test('MCP document removal is receipt-backed, preserves dirty drafts and replays without a second effect',async t=>{
+ const f=await fixture(t,{integration:true});
+ const args={projectId:f.scope.projectId,taskId:f.taskId,repository:REPO,path:'README.md',claimToken:f.claim.claimToken,claimGeneration:f.claim.claim.generation};
+ f.service.repositoryReadPort=f.port;
+ const owner=makeWritePort(f,()=>writableGrant(f));
+ let calls=0;
+ f.service.repositoryWritePort={write:async input=>{calls++;return owner.write(input)}};
+ const invoke=(op,input)=>f.service.invoke(f.context,op,input);
+ await invoke('repository_document_open',{...args,requestId:'remove_open'});
+ const removal={...args,expectedRevision:0,requestId:'remove_exact'};
+ const first=await invoke('repository_document_save',{...removal,action:'remove'});
+ assert.equal(first.status,'succeeded');assert.equal(first.result.absent,true);
+ assert.equal(first.documentState.removed,true);
+ assert.equal(f.service.sharedDocuments.snapshot(args),null);
+ const again=await invoke('repository_document_save',{...removal,action:'remove'});
+ assert.equal(again.commandId,first.commandId);assert.equal(calls,1);
+ // Recreate identical bytes at the same HEAD and reopen: old receipt must
+ // not consume this new document incarnation.
+ fs.writeFileSync(path.join(f.root,args.path),'read-only contract\n');
+ await invoke('repository_document_open',{...args,requestId:'remove_reopen'});
+ const replay=await invoke('repository_document_save',{...removal,action:'remove'});
+ assert.equal(replay.documentState.alreadyReconciled,true);
+ assert.equal(replay.documentState.documentRetained,true);
+ assert.ok(f.service.sharedDocuments.snapshot(args));assert.equal(calls,1);
+ await assert.rejects(invoke('repository_document_save',{...removal,expectedRevision:1,action:'remove'}),/request_conflict/);
+ const {forgeNativeIntegrationWrites}=await import('../src/forge-work-acceptance-evidence.mjs');
+ const contract=(await invoke('work_get',{projectId:args.projectId,taskId:args.taskId})).validationContract;
+ const writes=forgeNativeIntegrationWrites(f.store.db,{projectId:args.projectId,sessionId:f.store.getWorkspaceSession().id,taskId:args.taskId,contract});
+ assert.equal(writes[0].absent,true);assert.equal(writes[0].receiptId,first.commandId);
+});
+
+test('MCP document move binds both Git paths to one receipt and never replays the effect',async t=>{
+ const f=await fixture(t,{integration:true,paths:['README.md','RENAMED.md']});
+ const args={projectId:f.scope.projectId,taskId:f.taskId,repository:REPO,path:'README.md',claimToken:f.claim.claimToken,claimGeneration:f.claim.claim.generation};
+ f.service.repositoryReadPort=f.port;
+ const owner=makeWritePort(f,()=>writableGrant(f));
+ let calls=0;
+ f.service.repositoryWritePort={write:async input=>{calls++;return owner.write(input)}};
+ const invoke=(op,input)=>f.service.invoke(f.context,op,input);
+ await invoke('repository_document_open',{...args,requestId:'move_open'});
+ const input={...args,destination:'RENAMED.md',expectedRevision:0,requestId:'move_exact'};
+ const first=await invoke('repository_document_save',{...input,action:'move'});
+ assert.equal(first.status,'succeeded');assert.equal(first.result.absent,true);
+ assert.equal(first.result.destination,input.destination);
+ assert.equal(fs.existsSync(path.join(f.root,args.path)),false);
+ assert.equal(fs.readFileSync(path.join(f.root,input.destination),'utf8'),'read-only contract\n');
+ const again=await invoke('repository_document_save',{...input,action:'move'});
+ assert.equal(again.commandId,first.commandId);assert.equal(calls,1);
+ const {forgeNativeIntegrationWrites}=await import('../src/forge-work-acceptance-evidence.mjs');
+ const contract=(await invoke('work_get',{projectId:args.projectId,taskId:args.taskId})).validationContract;
+ const writes=forgeNativeIntegrationWrites(f.store.db,{projectId:args.projectId,sessionId:f.store.getWorkspaceSession().id,taskId:args.taskId,contract});
+ assert.equal(writes.length,2);assert.equal(writes[0].absent,true);assert.equal(writes[1].sha256,first.result.sha256);
+ assert.ok(writes.every(w=>w.receiptId===first.commandId));
+});

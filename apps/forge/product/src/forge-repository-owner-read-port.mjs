@@ -249,14 +249,19 @@ export class ForgeRepositoryOwnerReadPort {
   }
   // Shared bounded file read, used by the single-file tool and integration.
   // One approved scope and a final recheck, not one Git roundtrip per file.
-  async readFiles(args,paths){
+  async readFiles(args,paths,{absentPaths=[]}={}){
     if(!Array.isArray(paths)||paths.length<1||paths.length>FORGE_INTEGRATION_MAX_PATHS||
       new Set(paths).size!==paths.length)throw Error('forge_repository_read_scope_invalid');
     const scope=await this.authorize(args);
     const rootIdentitySha256=forgeRepositoryRootDigest(scope.root);
     const broker=new ForgeProjectFiles({root:scope.root,
       workspaceLookup:()=>scope.root,requireOwnerBinding:true});
-    const files=paths.map(relative=>broker.read(scope.projectId,relative,scope.taskId));
+    if(!Array.isArray(absentPaths)||new Set(absentPaths).size!==absentPaths.length||absentPaths.some(p=>!paths.includes(p)))
+      throw Error('forge_repository_read_scope_invalid');
+    const absent=new Set(absentPaths);
+    const files=paths.map(relative=>absent.has(relative)
+      ?{path:relative,absent:broker.assertAbsent(scope.projectId,relative,scope.taskId)}
+      :broker.read(scope.projectId,relative,scope.taskId));
     const after=await this.authorize(args);
     if(!same(after.root,scope.root)||after.head!==scope.head||
        forgeRepositoryRootDigest(after.root)!==rootIdentitySha256)
@@ -309,17 +314,21 @@ export class ForgeRepositoryOwnerWritePort extends ForgeRepositoryOwnerReadPort 
     let attempted=false;
     try {
       attempted=true;
-      const result=broker.write(scope.projectId,input.path,input.content,
-        input.expectedSha256??null,scope.taskId);
+      const result=input.destination!==undefined
+        ?broker.move(scope.projectId,input.path,input.destination,input.expectedSha256,scope.taskId)
+        :input.remove===true
+        ?broker.remove(scope.projectId,input.path,input.expectedSha256,scope.taskId)
+        :broker.write(scope.projectId,input.path,input.content,input.expectedSha256??null,scope.taskId);
       // A revoked grant, changed root or Git HEAD after the write produces an
       // UNCERTAIN receipt, not a false failure or permission to repeat effects.
       const after=await this.authorize(input,'write');
       if(!same(after.root,scope.root)||after.head!==scope.head||forgeRepositoryRootDigest(after.root)!==rootIdentitySha256)
         throw Error('forge_repository_write_scope_changed');
-      return {schema:'ordax.forge.repository-file-write/1',
+      return {schema:input.destination!==undefined?'ordax.forge.repository-file-move/1':input.remove===true?'ordax.forge.repository-file-remove/1':'ordax.forge.repository-file-write/1',
         projectId:scope.projectId,taskId:scope.taskId,
         repository:scope.repository,path:result.path,
-        bytes:result.bytes,sha256:result.sha256,created:result.created,
+        ...(input.destination!==undefined?{destination:result.destination,previousSha256:result.previousSha256,absent:result.absent,sha256:result.sha256,bytes:result.bytes}:input.remove===true?{previousSha256:result.previousSha256,absent:result.absent}:
+          {bytes:result.bytes,sha256:result.sha256,created:result.created}),
         gitHeadSha:scope.head,rootIdentitySha256,verified:result.verified,
         verification:result.verification,externalEffectVerified:result.verified===true,
         ownerGrantVerified:true,rootPathExposed:false,

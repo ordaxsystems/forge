@@ -11,6 +11,21 @@ function safeReceiptProof(row){
     return null;
   let value;
   try{value=JSON.parse(row.result);}catch{return null;}
+  const validPath=p=>typeof p==='string'&&p.length>0&&p.length<=240&&
+    !p.includes(String.fromCharCode(92))&&!p.startsWith('/')&&
+    p.split('/').every(part=>part&&part!=='.'&&part!=='..');
+  if(['repository_document_remove','repository_document_move'].includes(row.operation)){
+    const move=row.operation==='repository_document_move';
+    if(value?.verified!==true||value.ownerGrantVerified!==true||value.absent!==true||
+       !validPath(value.path)||!REPO.test(value.repository||'')||!SHA.test(value.previousSha256||'')||
+       value.verification!==(move?'move_readback':'absence_readback')||
+       value.schema!==(move?'ordax.forge.repository-file-move/1':'ordax.forge.repository-file-remove/1')||
+       (move&&(!validPath(value.destination)||value.destination.toLowerCase()===value.path.toLowerCase()||
+        value.sha256!==value.previousSha256||!Number.isSafeInteger(value.bytes)||value.bytes<0||value.bytes>65536)))
+      return null;
+    return {path:value.path,repository:value.repository,previousSha256:value.previousSha256,absent:true,
+      ...(move?{destination:value.destination,sha256:value.sha256,bytes:value.bytes}:{})};
+  }
   if(value?.verified!==true||value.verification!=='sha256_readback'||
     typeof value.path!=='string'||value.path.length<1||value.path.length>240||
     value.path.includes('\\')||value.path.startsWith('/')||
@@ -28,7 +43,7 @@ export function forgeProjectFileReceiptView(store,projectId,{limit=12}={}){
     throw Error('forge_file_receipt_scope_invalid');
   const rows=store.db.prepare(`SELECT id AS commandId,request_id AS requestId,operation,
       status,updated_at AS updatedAt,result FROM lab_command_receipts
-    WHERE project_id=? AND operation IN ('project_file_write','repository_file_write')
+    WHERE project_id=? AND operation IN ('project_file_write','repository_file_write','repository_document_remove','repository_document_move')
     ORDER BY rowid DESC LIMIT ?`).all(projectId,limit+1);
   // Transport evidence is an independent canonical event written ONLY after
   // an actual MCP tools/call returned a verified command. It does not identify
@@ -46,7 +61,7 @@ export function forgeProjectFileReceiptView(store,projectId,{limit=12}={}){
   return Object.freeze({
     items:Object.freeze(rows.slice(0,limit).map(({result,...row})=>{
       const artifact=safeReceiptProof({result,status:row.status,operation:row.operation});
-      const observed=artifact?ingress.get(projectId,projectId,row.commandId,artifact.sha256):null;
+      const observed=artifact?ingress.get(projectId,projectId,row.commandId,artifact.sha256??artifact.previousSha256):null;
       const mcpIngress=['remote_gateway','owner_loopback'].includes(observed?.ingress)?observed.ingress:null;
       const gatewayStarted=mcpIngress==='remote_gateway'&&
         UUID.test(observed?.gatewayRequestId||'')&&

@@ -152,6 +152,57 @@ export class ForgeProjectFiles {
         sha256:sha256(bytes),verified:'local_readback',externalEffectVerified:false};
     }finally{fs.closeSync(fd);}
   }
+  // Absence is verified through the same scoped path resolver.
+  assertAbsent(projectId,relative,taskId=null) {
+    let target;
+    try{({target}=this.resolve(projectId,relative,{taskId}));}
+    catch(error){if(missing(error))return true;throw error;}
+    if(!target)return true;
+    try{fs.lstatSync(target);}catch(error){if(missing(error))return true;throw error;}
+    throw Error('forge_file_version_conflict');
+  }
+  move(projectId,relative,destination,expectedSha256,taskId=null) {
+    if(this.requireOwnerBinding&&!this.boundRoot(projectId,taskId))
+      throw Error('forge_workspace_binding_required');
+    if(typeof expectedSha256!=='string'||!/^[a-f0-9]{64}$/.test(expectedSha256))
+      throw Error('forge_file_expected_hash_invalid');
+    if(compare(relative,destination))throw Error('forge_file_version_conflict');
+    const before=this.read(projectId,relative,taskId);
+    if(before.sha256!==expectedSha256)throw Error('forge_file_version_conflict');
+    const source=this.resolve(projectId,relative,{taskId}).target;
+    const target=this.resolve(projectId,destination,{taskId}).target;
+    this.assertAbsent(projectId,destination,taskId);
+    if(this.read(projectId,relative,taskId).sha256!==expectedSha256)
+      throw Error('forge_file_version_conflict');
+    // Exclusive destination creation; never overwrite an existing file.
+    // A partial link/unlink effect is uncertain and must be reconciled.
+    fs.linkSync(source,target);
+    if(this.read(projectId,destination,taskId).sha256!==expectedSha256||
+       this.read(projectId,relative,taskId).sha256!==expectedSha256)
+      throw Error('forge_file_readback_mismatch');
+    fs.unlinkSync(source);
+    this.assertAbsent(projectId,relative,taskId);
+    const after=this.read(projectId,destination,taskId);
+    if(after.sha256!==expectedSha256)throw Error('forge_file_readback_mismatch');
+    return {projectId,...(taskId?{taskId}:{}),path:relative,destination,
+      previousSha256:before.sha256,sha256:after.sha256,bytes:after.bytes,
+      absent:true,verified:true,verification:'move_readback'};
+  }
+  remove(projectId,relative,expectedSha256,taskId=null) {
+    if(this.requireOwnerBinding&&!this.boundRoot(projectId,taskId))
+      throw Error('forge_workspace_binding_required');
+    if(typeof expectedSha256!=='string'||!/^[a-f0-9]{64}$/.test(expectedSha256))
+      throw Error('forge_file_expected_hash_invalid');
+    const before=this.read(projectId,relative,taskId);
+    if(before.sha256!==expectedSha256)throw Error('forge_file_version_conflict');
+    const {target}=this.resolve(projectId,relative,{taskId});
+    if(this.read(projectId,relative,taskId).sha256!==expectedSha256)
+      throw Error('forge_file_version_conflict');
+    fs.unlinkSync(target);
+    this.assertAbsent(projectId,relative,taskId);
+    return {projectId,...(taskId?{taskId}:{}),path:relative,
+      previousSha256:before.sha256,absent:true,verified:true,verification:'absence_readback'};
+  }
   write(projectId,relative,content,expectedSha256=null,taskId=null) {
     if(this.requireOwnerBinding&&!this.boundRoot(projectId,taskId))
       throw Error('forge_workspace_binding_required');

@@ -859,7 +859,16 @@ export class OrchestratorService {
         return this.finish(reserved.commandId,page);
       });
     if(operation==='repository_document_open')return this.openRepositoryDocument(context,input);
-    if(operation==='repository_document_save')return this.saveRepositoryDocument(context,input);
+    if(operation==='repository_document_save'){
+      const {action='save',destination,...base}=input;
+      if(!['save','remove','move'].includes(action)||
+         (action==='move'?typeof destination!=='string':destination!==undefined))
+        throw Error('forge_document_action_invalid');
+      if(action==='save')return this.saveRepositoryDocument(context,base);
+      return this.removeRepositoryDocument(context,action==='move'?{...base,destination}:base,
+        action==='move'?'repository_document_move':'repository_document_remove');
+    }
+
     if(operation==='repository_document_apply')return this.transaction(()=>{
       this.task(input.projectId,input.taskId,'work');
       this.workClaims.assertActiveTaskLease(context,input);
@@ -1391,13 +1400,43 @@ export class OrchestratorService {
   // Per-repository writes use the same canonical command ledger and Task
   // claim. An indeterminate physical write remains UNCERTAIN and is never
   // repeated just because the MCP transport or GPT conversation disconnected.
-  async writeRepositoryFile(context,input) {
+  async removeRepositoryDocument(context,input,operation='repository_document_remove') {
+    this.task(input.projectId,input.taskId,'work');
+    this.workClaims.assertActiveTaskLease(context,input);
+    const prior=this.db.prepare(`SELECT * FROM lab_command_receipts WHERE
+      workspace_session_id=? AND actor_id=? AND client_id=? AND request_id=?`)
+      .get(context.workspaceSessionId,context.actorId,context.clientId,input.requestId);
+    if(prior){
+      const receipt=this.receipt(prior),proof=receipt.result;
+      if(prior.operation!==operation||
+         prior.input_hash!==createHash('sha256').update(JSON.stringify({operation,input})).digest('hex'))
+        throw Error('orchestrator_request_conflict');
+      if(receipt.status!=='succeeded')return receipt;
+      const documentState=this.transaction(()=>this.sharedDocuments.markRemoved(input,input.expectedRevision,receipt));
+      return {...receipt,documentState};
+    }
+    const draft=this.sharedDocuments.snapshot(input);
+    if(!draft)throw Error('forge_document_not_open');
+    if(draft.revision!==input.expectedRevision||draft.dirty)
+      throw Error('forge_document_revision_conflict');
+    const receipt=await this.writeRepositoryFile(context,{
+      ...input,remove:operation==='repository_document_remove',expectedSha256:draft.baseSha256,expectedHeadSha:draft.gitHeadSha
+    },{operation,receiptInput:input});
+    if(receipt.status!=='succeeded')return receipt;
+    const documentState=this.transaction(()=>{
+      this.workClaims.assertActiveTaskLease(context,input);
+      return this.sharedDocuments.markRemoved(input,draft.revision,receipt);
+    });
+    return {...receipt,documentState};
+  }
+
+  async writeRepositoryFile(context,input,{operation='repository_file_write',receiptInput=input}={}) {
     if(typeof this.repositoryWritePort?.write!=='function')
       throw Error('forge_repository_write_owner_grant_required');
-    const reserved=this.transaction(()=>this.reserve(context,'repository_file_write',input));
+    const reserved=this.transaction(()=>this.reserve(context,operation,receiptInput));
     if(reserved.existing)return reserved.existing;
     try {
-      this.requireAccess(context,'repository_file_write',input.projectId);
+      this.requireAccess(context,operation,input.projectId);
       this.task(input.projectId,input.taskId,'work');
       this.workClaims.assertActiveTaskLease(context,input);
       const proof=await this.repositoryWritePort.write(input);

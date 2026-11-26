@@ -42,7 +42,7 @@ export function describeForgeLiveWork({projectId,taskId=null,feed,admin,plan,doc
     planRows,result,
     documents:invalid?'Não atribuído':scoped.length+' documento(s) nesta leitura · '+scoped.filter(d=>d.dirty).length+' não salvo(s)',
     evidence:snapshot?(Number.isInteger(pending)?pending+' recibo(s) pendente(s) no projeto': 'Total de recibos pendentes não confirmado')+' · '+proven.length+' escrita(s) históricas com readback no projeto · '+processes.length+' processo(s) nesta leitura'+(snapshot.limits?.fileWriteReceiptsTruncated?' · escritas parciais':''):'Evidências ainda não consultadas.',
-    recentWrites:proven.slice(0,3).map(r=>r.artifact.path+' · SHA '+r.artifact.sha256.slice(0,12)),
+    recentWrites:proven.slice(0,3).map(r=>r.artifact.path+(r.artifact.destination?' → '+r.artifact.destination:r.artifact.absent?' · Excluído':'')+' · SHA '+(r.artifact.sha256??r.artifact.previousSha256??'').slice(0,12)),
     note:'Relatos não comprovam efeitos externos. Recibos de escrita são históricos do projeto, não atribuídos a uma Task sem evidência. Próximos passos constam no checkpoint; não há porcentagem inferida.'
   };
 }
