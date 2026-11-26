@@ -31,16 +31,11 @@ function validateSession(body){
      payload.role!=='authenticated'||typeof payload.sub!=='string'||!UUID.test(payload.sub)||
      !Number.isFinite(payload.exp))
     throw Error('forge_product_session_invalid');
-  let clientId=null,mode='legacy';
-  if(payload.client_id!==undefined&&payload.client_id!==null){
-    if(typeof payload.client_id!=='string'||
-       payload.client_id.toLowerCase()!==FORGE_NATIVE_OAUTH_CLIENT_ID)
-      throw Error('forge_product_native_oauth_client_invalid');
-    clientId=payload.client_id.toLowerCase();
-    mode='oauth';
-  }
+  if(typeof payload.client_id!=='string'||
+     payload.client_id.toLowerCase()!==FORGE_NATIVE_OAUTH_CLIENT_ID)
+    throw Error('forge_product_native_oauth_client_invalid');
   return {subjectId:payload.sub.toLowerCase(),issuer:payload.iss,
-    expiresAt:Number(payload.exp)*1000,clientId,mode};
+    expiresAt:Number(payload.exp)*1000,clientId:FORGE_NATIVE_OAUTH_CLIENT_ID,mode:'oauth'};
 }
 async function responseJson(res,code){
   let body=null;try{body=await res.json();}catch{}
@@ -126,25 +121,16 @@ export function createForgeProductSession({
     refreshing=(async()=>{
       const current=read();
       if(!current)throw Error('forge_product_session_unavailable');
-      let res;
-      if(current.mode==='oauth'){
-        res=await fetchImpl(FORGE_SUPABASE_URL+'/auth/v1/oauth/token',{
-          method:'POST',redirect:'manual',signal:AbortSignal.timeout(15_000),
-          headers:{accept:'application/json','content-type':'application/x-www-form-urlencoded'},
-          body:new URLSearchParams({grant_type:'refresh_token',
-            client_id:FORGE_NATIVE_OAUTH_CLIENT_ID,refresh_token:current.refresh_token}).toString()
-        });
-      }else{
-        // Transitional compatibility for an already sealed pre-PKCE Forge session.
-        // New sign-ins never use this endpoint.
-        res=await fetchImpl(FORGE_SUPABASE_URL+'/auth/v1/token?grant_type=refresh_token',{
-          method:'POST',redirect:'manual',signal:AbortSignal.timeout(15_000),
-          headers:{apikey:FORGE_SUPABASE_PUBLISHABLE_KEY,accept:'application/json',
-            'content-type':'application/json'},
-          body:JSON.stringify({refresh_token:current.refresh_token})
-        });
-      }
+      const res=await fetchImpl(FORGE_SUPABASE_URL+'/auth/v1/oauth/token',{
+        method:'POST',redirect:'manual',signal:AbortSignal.timeout(15_000),
+        headers:{accept:'application/json','content-type':'application/x-www-form-urlencoded'},
+        body:new URLSearchParams({grant_type:'refresh_token',
+          client_id:FORGE_NATIVE_OAUTH_CLIENT_ID,refresh_token:current.refresh_token}).toString()
+      });
       const body=await responseJson(res,'forge_product_refresh_failed');
+      const claims=validateSession(body);
+      if(claims.subjectId!==current.subjectId||claims.clientId!==current.clientId||
+         claims.mode!==current.mode)throw Error('forge_product_refresh_identity_mismatch');
       await persistVerified(body,current.email);
       return read();
     })().finally(()=>{refreshing=null;});

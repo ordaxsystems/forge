@@ -21,10 +21,24 @@ const remoteSession=mode.owner?createForgeProductSession({
   safeStorage:createForgeWindowsSafeStorage({userRoot:mode.credentialRoot})
 }):null;
 if(mode.owner){
-  const state=remoteSession.status();
+  // The same Windows profile can be temporarily unavailable while DPAPI
+  // starts. Retry only storage availability, never missing/invalid identity.
+  let state=remoteSession.status();
+  for(let attempt=0;attempt<2&&state.sessionError==='forge_product_secure_storage_unavailable';attempt++){
+    await new Promise(resolve=>setTimeout(resolve,500));
+    state=remoteSession.status();
+  }
   if(state.connected!==true||state.mode!=='oauth'||
       state.clientId!==FORGE_NATIVE_OAUTH_CLIENT_ID)
-    throw Error('forge_node_owner_secure_session_unavailable');
+    throw Error(state.sessionError||'forge_node_owner_oauth_login_required');
+  // Renew before claiming gateway ownership. Never start a remote gateway
+  // with an expired token or silently fall back to another account.
+  await remoteSession.accessToken();
+  const renewed=remoteSession.status();
+  if(!renewed.connected||renewed.subjectId!==state.subjectId||
+     renewed.clientId!==state.clientId||renewed.mode!=='oauth'||
+     renewed.expiresAt<=Date.now())
+    throw Error('forge_node_owner_session_not_ready');
 }
 // Acquire the single on-disk profile lock BEFORE creating the SQLite Store.
 const releaseLock=await acquireHostProfileLock(dataRoot);

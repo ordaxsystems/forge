@@ -8,11 +8,11 @@ import {ForgeRemoteGatewayClient,forgeRemoteCatalogDigest} from '../src/forge-re
 import {Store} from '../src/store.mjs';
 
 const subject='11111111-2222-4333-8444-555555555555';
-function jwt({exp=Math.floor(Date.now()/1000)+3600,client_id}={}){
+function jwt({exp=Math.floor(Date.now()/1000)+3600,client_id,sub=subject}={}){
   const enc=value=>Buffer.from(JSON.stringify(value)).toString('base64url');
   return enc({alg:'RS256',typ:'JWT'})+'.'+enc({
     iss:'https://jhfphsjptrpmtnzkpwud.supabase.co/auth/v1',
-    aud:'authenticated',role:'authenticated',sub:subject,exp,
+    aud:'authenticated',role:'authenticated',sub,exp,
     ...(client_id===undefined?{}:{client_id})
   })+'.sig';
 }
@@ -57,6 +57,33 @@ test('sealed account status distinguishes missing, unsupported, unreadable and i
   })));
   assert.equal(session.status().connected,true);
   assert.equal(session.status().sessionError,null);
+});
+
+test('only canonical OAuth sessions are accepted; refresh cannot replace owner identity',async t=>{
+  const root=fs.mkdtempSync(path.join(os.tmpdir(),'forge-product-owner-fence-'));
+  t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+  const storage=safeStorage(),file=path.join(root,'config','forge-product-session.enc');
+  fs.mkdirSync(path.dirname(file),{recursive:true});
+  const seal=access_token=>storage.encryptString(JSON.stringify({
+    access_token,refresh_token:'test-refresh',email:'owner@example.com'
+  }));
+  let calls=0;
+  const session=createForgeProductSession({userRoot:root,safeStorage:storage,platform:'win32',
+    fetchImpl:async(url)=>{
+      calls++;
+      assert.ok(String(url).endsWith('/auth/v1/oauth/token'));
+      return response(200,{access_token:jwt({client_id:FORGE_NATIVE_OAUTH_CLIENT_ID,
+        sub:'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee'}),refresh_token:'wrong-owner-refresh'});
+    }});
+  fs.writeFileSync(file,seal(jwt()));
+  assert.equal(session.status().connected,false);
+  await assert.rejects(session.accessToken(),/forge_product_session_unavailable/);
+  assert.equal(calls,0);
+  const original=seal(jwt({client_id:FORGE_NATIVE_OAUTH_CLIENT_ID,exp:1}));
+  fs.writeFileSync(file,original);
+  await assert.rejects(session.accessToken(),/forge_product_refresh_identity_mismatch/);
+  assert.equal(calls,1);
+  assert.deepEqual(fs.readFileSync(file),original);
 });
 
 test('product session uses browser PKCE, seals refresh at rest and refreshes the exact Forge OAuth client',async t=>{
