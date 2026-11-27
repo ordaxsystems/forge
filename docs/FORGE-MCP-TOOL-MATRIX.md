@@ -1,16 +1,16 @@
 # Forge MCP — matriz das ferramentas publicadas
 
-- Snapshot live: **2026-11-27 21:25 UTC**
+- Snapshot live: **2026-11-27 21:42 UTC**
 - Instância: **Forge Achegue-se** (`5441123d-00f8-4707-b67d-6720f0e2eb7f`)
 - **0.2.0-alpha.48** · catálogo: **43 ferramentas** · digest: `13cd2ea49a3779a2976ea2da1cdca938a3b75e9d4d912aa4d8baf609d052f36b`
 Contrato local inspecionado: `apps/forge/product/src/forge-contract.mjs`; checkout `main` em `9cce9907fee75ad5498933c27e04b17649ce93da`.
 
-## Releitura live e gates atuais — 2026-11-27 21:17 UTC
+## Releitura live e gates atuais — 2026-11-27 21:42 UTC
 
 - As 26 ferramentas read-only publicadas foram chamadas individualmente, em série, pela conexão OAuth vinculada. Todas retornaram respostas; 25 produziram leitura disponível e `forge_project_repositories` informou `available=false`, motivo `forge_edition_repository_root_not_selected`. As leituras cobriram status/projeto/DOM, preflight e contexto, Pages/revisões/vínculos, drafts/eventos, memória/handoff/atividade, coordenador/continuidade, repositório atribuído à Task, lista/plano/detalhe/mensagens e o receipt histórico. É evidência de disponibilidade e readback para este digest, não homologação integral.
 - Probes de identidade inexistente, mas válida no schema, produziram receipts de rejeição sem efeito: `forge_project_page_read` → `forge_page_unavailable` (`request_id` `05c6b4e9-5775-46de-975c-beb84f7c46e0`) e `forge_work_get` → `orchestrator_work_unavailable` (`request_id` `45a4e018-8b1a-4024-8603-09e7d15e9a34`). `forge_action_status` confirmou `requiresReconciliation=false`; a camada externa retornou envelope genérico `forge_action_rejected`, enquanto o receipt manteve o motivo tipado.
-- Claim do Task recusado com `forge_mcp_retry_correlation_required`; nenhuma lease foi concedida e não houve Page/memória/progresso escritos. Handoff permaneceu `ready`/`released`, geração 149. Root de repositório e portas Owner continuam indisponíveis. O receipt histórico de processo segue `uncertain`, sem replay.
-- Computer Use verificou separadamente o Workbench: Task única disponível, 30 relatos e zero solicitações pendentes; `vite.config.ts` rev1 salva no editor compartilhado. Canvas mostra bloqueio explícito de escopo DEV. Nenhuma alteração de Achegue-se foi feita. A contagem de homologação não muda: 32 PARCIAL, 10 NÃO TESTADA, 1 BLOQUEADA, zero APROVADA.
+- O claim da Task foi adquirido pela chamada Forge MCP vinculada, geração 150, receipt `command_9794ce24-f1bb-4392-bd7d-457c506ad5a5`; `forge_work_get` confirmou Task `ready`, claim ocupado e zero Runs. Page matriz atualizada/relida em rev43, SHA `c49a0e45646770458348bc769b3eb8b8d033014a419f41e6c6ac5a55182644b1`; memórias e progresso registrados por receipts no histórico Forge MCP. Root de repositório e portas Owner continuam indisponíveis. O receipt histórico de processo segue `uncertain`, sem replay.
+- Computer Use verificou o Workbench físico em 931×1013: antes, Editor selecionado vinha abaixo da Atividade; após ajuste responsivo local e reload, Inspector/Editor apareceu primeiro e o feed permaneceu abaixo. `vite.config.ts` rev1 segue salvo; zero solicitação pendente e nenhum dado funcional alterado. Regressões focadas 12/12, `check-source` e `git diff --check` aprovados; a branch candidata ainda não foi publicada e PR/CI permanecem pendentes. A contagem de homologação MCP permanece 32 PARCIAL, 10 NÃO TESTADA, 1 BLOQUEADA, zero APROVADA.
 
 ## Comparação catálogo ↔ contrato local — 2026-11-27 21:25 UTC
 

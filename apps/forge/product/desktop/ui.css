@@ -2687,6 +2687,9 @@ body.forge-full-height-workspace .fd-workbench #forgeLiveDocumentText{
     flex:0 0 auto;display:flex;flex-direction:column;align-items:stretch;
     height:auto;min-height:0;grid-template-columns:minmax(0,1fr);
   }
+  /* Keep the selected work surface first when the panels stack. */
+  body.forge-full-height-workspace .fd-workbench-inspector{order:0}
+  body.forge-full-height-workspace .fd-workbench-conversation{order:1}
   body.forge-full-height-workspace .fd-workbench-conversation,
   body.forge-full-height-workspace .fd-workbench-inspector{height:auto}
   body.forge-full-height-workspace .fd-workbench-messages{
