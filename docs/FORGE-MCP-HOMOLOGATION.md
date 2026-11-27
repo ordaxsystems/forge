@@ -425,3 +425,12 @@ R indica contrato read-only; W, operação com efeito ou mutação. sim/— desc
 - Validação local focada: `node --test apps/forge/product/test/host-browser-server.test.mjs apps/forge/product/test/forge-edition-remote-owner.test.mjs` passou 16/16; `node --check` passou nos quatro arquivos alterados e `git diff --check` não apontou whitespace inválido.
 - Homologação live ainda limitada: a instância observada segue alpha.48, catálogo com 43 ferramentas e inspeção bloqueada pela falta de aba autorizada. Estes testes locais não confirmam atualização do app nem pixels físicos.
 - Nenhum código ou dado do produto Achegue-se foi alterado neste ciclo.
+
+## Ativação do Host da main e inspeção live — 27/11/2026 04:58 UTC
+
+- Worktree limpo na revisão 551128cb: testes focados do Host e Owner remoto passaram 16/16; npm run check e git diff --check passaram. O checkout sujo original foi preservado.
+- O Host anterior (PID 7084, porta 51950) encerrou pelo endpoint de shutdown autenticado. O launcher canônico iniciou o Host da revisão main em 127.0.0.1:51355 e reutilizou o perfil dedicado. Forge MCP reconectou à mesma instância 5441123d-00f8-4707-b67d-6720f0e2ebf7.
+- A instância reportou alpha48, catálogo 43/digest d004f366302a0a94e6fa0807938e2b47183aaa065869b0affa1be5f4a4b475ba, passive-app, zero Runs e sem Owner root/grants/ports. O comando histórico incerto foi consultado e não repetido.
+- Após o restart, forge_app_ui_inspect retornou disponível: revisão f404dd85e15f7483, renderer 1920×1017 e dois painéis roláveis. Capturas nativas Chrome em 1920×1080 confirmaram Workbench em duas colunas e a Page 62 aberta; physicalPixelsVerified continua false no relatório MCP, portanto DOM e pixels são provas separadas.
+- Page canônica rev62, SHA-256 754adf8daa2c4363f6435ed5be1586a902f665d77778e6026cd07a0205e63984. Apresentação pelo Forge MCP: receipt command_977a6dca-c9c7-40f4-a05d-715189888577 succeeded, revisão 33, presentationOnly=true, sem claim, execução ou mudança de foco.
+- Nenhum arquivo, grant, processo, Run ou conteúdo do produto Achegue-se foi alterado.
