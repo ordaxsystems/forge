@@ -184,3 +184,12 @@ Contrato local inspecionado: `apps/forge/product/src/forge-contract.mjs`; revis�
 - Fixture: `orchestrator_invalid_input`, título/conteúdo inválido, CAS obsoleta e no-op são rejeições sem execução e retornam `requiresReconciliation=false`; UPDATE sem confirmação e vínculo não confirmado preservam `true`.
 - Regressão MCP 1/1, busca/paginação Pages 3/3, `npm run check` e `git diff --check` passaram. O teste força SQLite a ignorar UPDATE e confirma que a revisão persistida não mudou. A suíte completa 53/53 é evidência do checkpoint anterior; esta extensão recebeu regressão direcionada.
 - Sem mutação no Achegue-se; ferramenta permanece PARCIAL, 32 PARCIAL, 10 NÃO TESTADA, 1 BLOQUEADA, zero APROVADA.
+
+
+## Publicação da orientação UTF-8 na main — 2026-11-27 18:38 UTC
+
+- PR [#60](https://github.com/ordaxsystems/forge/pull/60) foi squash-merged em `5aaf8c14c0e5e9c92f22e8866a2c33cb7df76efc` após o head final `2b66e5154eef86dff6c163a48adc06730ca61804` passar o workflow `Forge validation` run 203 (`46048768918`): `forge-app`, `edition-contract` e `forge-git` passaram.
+- O checkout limpo local de `main` foi atualizado por fast-forward e conferido com `origin/main` em `5aaf8c1`; a árvore validada da revisão é `406f6d34ad15ecd99142d43182d38f14afc23ccc`. O branch de validação e `main` têm a mesma árvore.
+- Pós-merge, `forge_catalog_tools` confirmou 43 ferramentas e digest `13cd2ea49a3779a2976ea2da1cdca938a3b75e9d4d912aa4d8baf609d052f36b`; create/update seguem expondo o limite de 64 KiB UTF-8. `forge_app_ui_inspect` reportou DOM em 1920×1017, seis headings, 14 controles e sem truncamento; `physicalPixelsVerified=false` permanece, então esta leitura é evidência DOM, não atestado de pixels.
+- Registro Forge MCP: Page de evidência `page_efd66495-14c6-4018-a01c-382287226771`, rev8, SHA-256 `07544cfbebc1978e640a79ca889aca6efbc3b2fdfdbefd83f40179db9bd9d592`. O recibo histórico `command_fc74627a-d636-4524-8b0c-5a0e46fd4d3e` continua `uncertain`, exige reconciliação Owner e não foi repetido; faltam sandbox isolado e portas Owner de processo/repositório para os gates correspondentes.
+- O merge atualiza contrato/documentação do Forge. Nenhum arquivo, grant, processo, Run ou dado funcional do Achegue-se foi alterado.
