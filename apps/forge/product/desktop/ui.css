@@ -2683,7 +2683,8 @@ body.forge-full-height-workspace .fd-workbench #forgeLiveDocumentText{
     grid-column:1;grid-row:3;overflow:auto;
   }
   body.forge-full-height-workspace .fd-workbench-columns{
-    height:auto;min-height:100%;grid-template-columns:minmax(0,1fr);
+    flex:0 0 auto;display:flex;flex-direction:column;align-items:stretch;
+    height:auto;min-height:0;grid-template-columns:minmax(0,1fr);
   }
   body.forge-full-height-workspace .fd-workbench-conversation,
   body.forge-full-height-workspace .fd-workbench-inspector{height:auto}
