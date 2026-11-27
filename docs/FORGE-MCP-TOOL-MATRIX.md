@@ -159,3 +159,11 @@ Contrato local inspecionado: `apps/forge/product/src/forge-contract.mjs`, revis�
 - O contrato MCP foi ajustado em `orchestrator-mcp.mjs` para retornar recuperação segura sem ecoar argumentos; cobertura local: teste novo 1/1, busca/paginação 3/3, `orchestrator-service` 52/52, sintaxe e diff limpo. Branch baseada na main `269c609ee51381299a66ad68f84f76532ad58e20`; commit de teste/código `71867548030bd12202fba02437192d63ce16c4cf`.
 - Host PID 15644, listener `127.0.0.1:60821`; Forge MCP voltou à mesma instância alpha48/43 e digest `b22875c2d9031481c4e1f2f8f488bd92b97f4fd236820cdcc0cce1e2073abf2d`. Computer Use capturou fisicamente Pages e matriz rev36; integração permanece rev62. Nenhuma alteração de Page, arquivo, grant ou dado funcional do Achegue-se ocorreu.
 - Classificação mantida: `forge_project_pages_list` PARCIAL; totais 32 PARCIAL, 10 NÃO TESTADA, 1 BLOQUEADA, zero APROVADA. A rejeição com detalhe em `forge_action_status` fecha apenas esse cenário de entrada inválida; não conclui os demais gates.
+
+
+## Diagnóstico seguro de argumentos e CAS Pages — 2026-11-27 14:00 UTC
+
+- Cobertura no fixture local: rejeições de schema, título com controle, Markdown acima de 64 KiB em UTF-8, conflito de revisão, atualização sem mudança e vínculo cujo estado não pôde ser relido; `orchestrator-service` 2/2, busca/paginação Pages 3/3 e `npm run check` OK.
+- O adaptador devolve códigos fixos e próximos passos seguros. Escritas rejeitadas preservam `requiresReconciliation=true`; a validação não reenvia pedido nem expõe conteúdo. Nenhuma operação de escrita foi chamada no Achegue-se.
+- UI real do Host mostrou Pages/matriz rev36; catálogo 43/digest `b22875c2…`. Classificação permanece PARCIAL; totais 32 PARCIAL, 10 NÃO TESTADA, 1 BLOQUEADA, zero APROVADA.
+- Publicação ainda pendente; base remota `d7443bccb61c0ff4ef443d58f009a38f942e0504`.
