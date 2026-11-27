@@ -1,6 +1,6 @@
 # Forge MCP — matriz das ferramentas publicadas
 
-- Snapshot live: **2026-11-27 09:33 UTC**
+- Snapshot live: **2026-11-27 09:53 UTC**
 - Instância: **Forge Achegue-se** (`5441123d-00f8-4707-b67d-6720f0e2eb7f`)
 - **0.2.0-alpha.48** · catálogo: **43 ferramentas** · digest: `b22875c2d9031481c4e1f2f8f488bd92b97f4fd236820cdcc0cce1e2073abf2d`
 Contrato local inspecionado: `apps/forge/product/src/forge-contract.mjs`, revisão `9e2222b860716a78f56f6d45db6da3a1cf64d245`.
@@ -28,7 +28,7 @@ Contrato local inspecionado: `apps/forge/product/src/forge-contract.mjs`, revis�
 |---|---|---|---|
 | `forge_status` | PARCIAL | `passive-app`, zero Runs ativos, sem portas Owner de repositório/leitura/escrita/processo | Validar entradas inválidas e restart |
 | `forge_projects_list` | PARCIAL | Um projeto acessível: Achegue-se | Exercitar falha e mudança de escopo |
-| `forge_app_ui_inspect` | PARCIAL | OrdaX Forge alpha42 em foreground: fail-closed `forge_browser_inspection_no_focused_authorized_tab`, sem DOM da janela não autorizada. Após retorno do foco ao Chrome, MCP recuperou DOM em 929×981; captura física separada confirmou Page rev10, SHA `8e91262d2fa2`. Após `Ctrl+R`, a apresentação persistida voltou à Page rev11 (SHA `fdf4078ec569`); inspeção MCP em 929×981, `truncated=false`, `physicalPixelsVerified=false`. Isto valida reload do renderer, não restart do Node Host. | Múltiplas sessões foreground reais e recovery após restart do processo Host |
+| `forge_app_ui_inspect` | PARCIAL | OrdaX Forge alpha42 em foreground: fail-closed `forge_browser_inspection_no_focused_authorized_tab`, sem DOM da janela não autorizada. Após retorno do foco ao Chrome, MCP recuperou DOM em 929×981; captura física separada confirmou Page rev10, SHA `8e91262d2fa2`. Após `Ctrl+R`, a apresentação persistida voltou à Page rev11 (SHA `fdf4078ec569`); inspeção MCP em 929×981, `truncated=false`, `physicalPixelsVerified=false`. Isto valida reload do renderer, não restart do Node Host. Após restart real do Node Host, a UI persistiu e Forge MCP reconectou à mesma instância/catalog digest; Computer Use confirmou Page rev16 após restart, enquanto physicalPixelsVerified do MCP permaneceu false. | Testar múltiplas sessões autorizadas foreground; restart real e recovery do Host validados em 2026-11-27. |
 | `forge_project_preflight` | PARCIAL | Uma Task, zero Runs, `grantVerified=false`, leitura autenticada indisponível; gates externos falsos | Cobrir inválidos/falhas e conferir a semântica de cada gate |
 | `forge_discover` | PARCIAL | Escopo Achegue-se lido; chamada concorrente em par com context passou | Exercitar entradas inválidas e restart |
 | `forge_project_context` | PARCIAL | Projeto e capacidades lidos; nenhuma porta Owner disponível | Exercitar estados de erro e restart |
@@ -117,3 +117,13 @@ Contrato local inspecionado: `apps/forge/product/src/forge-contract.mjs`, revis�
 - Host ativo observado sem mutação: PID 13212, `start-host.mjs --forge-owner-core --forge-owner-core-approved --forge-edition=acheguese`, listener `127.0.0.1:55318`. `open-edition-ui.ps1` impõe uma única UI por edição e foca a existente. Por isso não abri outra janela no perfil ativo; sessão foreground múltipla real ainda não foi testada.
 - Teste físico isolado Windows `physical isolated Windows Node owns OAuth, MCP gateway and SQLite without Electron`, com `ORDAX_FORGE_TEST_OWNER_CUTOVER=1`: **1/1 passou**, zero falhas/skips, 10,2 s. Usou perfil temporário e gateway/credenciais sintéticos; verificou bootstrap, sessão browser, shutdown via sessão autenticada, exit code 0, remoção do lock e persistência do perfil sintético. Não reiniciou o Host ativo, não testou relançamento do mesmo perfil e não cobriu concorrência simultânea.
 - Resultado: shutdown isolado aprovado como evidência parcial; restart do Host ativo, reabertura da UI pelo launcher e sessões foreground simultâneas permanecem gates. Nenhuma ferramenta live foi promovida a APROVADA; status continua 32 PARCIAL, 10 NÃO TESTADA, 1 BLOQUEADA. Sem alterações ao Achegue-se.
+
+
+## Restart real do Node Host e recuperação — 2026-11-27 09:53 UTC
+
+- Host anterior (PID 13212, `127.0.0.1:55318`) encerrou via `POST /api/shutdown` autenticado por sessão local: criação de sessão HTTP 200, `projects_list` leu apenas Achegue-se, shutdown HTTP 202, processo/listener antigos desapareceram.
+- Launcher canônico iniciou o novo Host. A primeira troca de UI falhou fechado com `forge_edition_stale_ui_close_unconfirmed` porque abas vazias ainda mantinham aberto o perfil Chrome dedicado; após inspecionar e fechar somente aquela janela, uma segunda execução abriu exatamente uma UI no Host novo. PID 15328, `127.0.0.1:57416`.
+- Forge MCP reconectou à mesma instância `5441123d-00f8-4707-b67d-6720f0e2ebf7`, alpha48, catálogo 43 e digest `b22875c2d9031481c4e1f2f8f488bd92b97f4fd236820cdcc0cce1e2073abf2d`. `forge_app_ui_inspect` passou após restart: DOM revision `ab0e9b6610d0ebd5f3d8454bb6abd338aa68a9ba08ec8aab601581e481793cd5`, viewport 929×981, headings da matriz, `truncated=false`.
+- Computer Use verificou fisicamente a UI reaberta em `http://127.0.0.1:57416/`; a Page matriz persistiu em rev16, SHA prefixo `358abd4984a0`, com alpha48 e digest corretos. `physicalPixelsVerified=false` e `nativeWindowStateVerified=false` do MCP foram preservados; screenshot é evidência visual separada.
+- Page Forge rev17, SHA-256 `4a715ef4d841dad2d7975a8241d1648e9ecd7588a11de21724752bac9a7cab65`, registra recibos e readbacks. O shutdown isolado anterior passou 1/1. Sem alteração de código, grant ou dado funcional do Achegue-se.
+- O restart real e recovery persistente passam; múltiplas sessões foreground simultâneas reais permanecem pendentes. O launcher mantém uma UI por edição; contagens live seguem 32 PARCIAL, 10 NÃO TESTADA, 1 BLOQUEADA, zero APROVADA.
