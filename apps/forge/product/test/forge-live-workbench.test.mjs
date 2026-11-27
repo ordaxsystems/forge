@@ -206,6 +206,23 @@ test('edition launcher distinguishes an existing booting Core from a missing Cor
   assert.match(source,/\$nodes\.Count -gt 1/);
 });
 
+test('edition launcher requires explicit native consent for read-only repository binding',()=>{
+  const source=read('scripts/open-edition-ui.ps1');
+  assert.match(source,/\[switch\]\$AuthorizeRepositoryRead/);
+  assert.match(source,/System\.Windows\.Forms\.FolderBrowserDialog/);
+  assert.match(source,/Consentimento Owner · Forge MCP/);
+  assert.match(source,/forge_edition_owner_read_requires_host_stopped/);
+  assert.match(source,/forge_edition_owner_read_requires_host_start/);
+  assert.match(source,/FORGE_EDITION_OWNER_READ_CANCELLED/);
+  assert.match(source,/primaryRepository \+ \$lineBreak/);
+  assert.match(source,/'Pasta: ' \+ \$RepositoryRoot/);
+  assert.match(source,/--forge-edition-repository-read-approve/);
+  assert.match(source,/--forge-edition-repository-root="' \+ \$RepositoryRoot/);
+  assert.doesNotMatch(source,/--forge-edition-repository-(?:write|process)-approve/);
+  assert.ok(source.indexOf('forge_edition_owner_read_requires_host_stopped')<
+    source.lastIndexOf('Start-Process -FilePath $nodeExecutable'));
+});
+
 
 test('live work summary scopes Task records and distinguishes claims, historical receipts and blockers',()=>{
   const feed={schema:'ordax.forge.project-activity/1',project:{id:projectId},tasks:[

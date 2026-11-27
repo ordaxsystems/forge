@@ -4,6 +4,7 @@ param(
   [ValidatePattern('^[a-z][a-z0-9-]{1,39}$')]
   [string]$Edition = 'acheguese',
   [string]$RepositoryRoot = '',
+  [switch]$AuthorizeRepositoryRead,
   [switch]$NoHostStart
 )
 $ErrorActionPreference = 'Stop'
@@ -29,14 +30,6 @@ $chromeExecutable = 'C:\Program Files\Google\Chrome\Application\chrome.exe'
 if (-not (Test-Path -LiteralPath $chromeExecutable -PathType Leaf)) {
   throw 'forge_edition_chromium_view_unavailable'
 }
-if ($RepositoryRoot -ne '') {
-  if (-not [IO.Path]::IsPathRooted($RepositoryRoot) -or
-      -not (Test-Path -LiteralPath $RepositoryRoot -PathType Container)) {
-    throw 'forge_edition_repository_root_invalid'
-  }
-  $RepositoryRoot = (Resolve-Path -LiteralPath $RepositoryRoot).Path
-}
-
 $expectedEditionArg = '--forge-edition=' + $Edition
 $expectedProjectName = [string]$editionManifest.project.name
 function Get-ForgeEditionHostProcesses {
@@ -75,14 +68,71 @@ function Find-ForgeEditionHost {
 }
 
 $origin = Find-ForgeEditionHost
+$pending = @(Get-ForgeEditionHostProcesses)
+if ($AuthorizeRepositoryRead.IsPresent) {
+  # Repository permissions are chosen by the native Windows Owner before the
+  # dedicated Host starts. Never pass a browser/MCP path or infer consent.
+  if ($null -ne $origin -or $pending.Count -gt 0) {
+    throw 'forge_edition_owner_read_requires_host_stopped'
+  }
+  if ($NoHostStart.IsPresent) {
+    throw 'forge_edition_owner_read_requires_host_start'
+  }
+  if ($RepositoryRoot -eq '') {
+    Add-Type -AssemblyName System.Windows.Forms
+    $picker = New-Object System.Windows.Forms.FolderBrowserDialog
+    $picker.Description = 'Selecione o checkout local de ' + [string]$editionManifest.primaryRepository
+    $picker.ShowNewFolderButton = $false
+    $picker.SelectedPath = [Environment]::GetFolderPath([Environment+SpecialFolder]::MyDocuments)
+    if ($picker.ShowDialog() -ne [System.Windows.Forms.DialogResult]::OK) {
+      Write-Output 'FORGE_EDITION_OWNER_READ_CANCELLED=True'
+      exit 0
+    }
+    $RepositoryRoot = $picker.SelectedPath
+  }
+  if ([string]::IsNullOrWhiteSpace([string]$editionManifest.primaryRepository) -or
+      $editionManifest.primaryRepository -notmatch '^[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9_.-]{1,100}$') {
+    throw 'forge_edition_repository_identity_invalid'
+  }
+  if (-not [IO.Path]::IsPathRooted($RepositoryRoot) -or
+      -not (Test-Path -LiteralPath $RepositoryRoot -PathType Container)) {
+    throw 'forge_edition_repository_root_invalid'
+  }
+  $RepositoryRoot = (Resolve-Path -LiteralPath $RepositoryRoot).Path
+  Add-Type -AssemblyName System.Windows.Forms
+  $lineBreak = [Environment]::NewLine
+  $consent = [System.Windows.Forms.MessageBox]::Show(
+    ('Autorizar somente leitura do checkout selecionado pelo Forge MCP?' +
+      $lineBreak + $lineBreak +
+      'Repositório: ' + $editionManifest.primaryRepository + $lineBreak +
+      'Pasta: ' + $RepositoryRoot + $lineBreak + $lineBreak +
+      'O Forge verificará a raiz Git e a origem antes de gravar o vínculo. ' +
+      'Esta autorização não permite escrita nem execução de processos.'),
+    'Consentimento Owner · Forge MCP',
+    [System.Windows.Forms.MessageBoxButtons]::YesNo,
+    [System.Windows.Forms.MessageBoxIcon]::Warning)
+  if ($consent -ne [System.Windows.Forms.DialogResult]::Yes) {
+    Write-Output 'FORGE_EDITION_OWNER_READ_CANCELLED=True'
+    exit 0
+  }
+} elseif ($RepositoryRoot -ne '') {
+  if (-not [IO.Path]::IsPathRooted($RepositoryRoot) -or
+      -not (Test-Path -LiteralPath $RepositoryRoot -PathType Container)) {
+    throw 'forge_edition_repository_root_invalid'
+  }
+  $RepositoryRoot = (Resolve-Path -LiteralPath $RepositoryRoot).Path
+}
 if ($null -eq $origin) {
   if ($NoHostStart.IsPresent) { throw 'forge_edition_host_not_running' }
   $forgeApps = (Resolve-Path (Join-Path $productRoot '..')).Path
   $argv = @('product/scripts/start-host.mjs',
     '--forge-owner-core', '--forge-owner-core-approved', $expectedEditionArg)
   if ($RepositoryRoot -ne '') {
-    # READ consent must already exist. Neither approval flag may be inferred.
-    $argv += '--forge-edition-repository-root=' + $RepositoryRoot
+    # Quote the selected path as one Windows argv item, including spaces.
+    $argv += '--forge-edition-repository-root="' + $RepositoryRoot + '"'
+  }
+  if ($AuthorizeRepositoryRead.IsPresent) {
+    $argv += '--forge-edition-repository-read-approve'
   }
   # A live process without a verified listener can be booting. Never spawn
   # another Core merely because its HTTP readiness check is not ready.
