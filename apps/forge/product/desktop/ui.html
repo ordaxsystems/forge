@@ -196,12 +196,12 @@
             </section>
             <section class="fd-workbench-inspector" aria-label="Editor, prévia e evidências do trabalho">
               <div class="fd-inspector-toolbar"><nav class="fd-inspector-tabs" role="tablist" aria-label="Painel de visualização">
-                <button id="fdInspectorEditorTab" class="active" type="button" role="tab" aria-selected="true" aria-controls="forgeLiveEditorPane">Editor</button>
-                <button id="fdInspectorPreviewTab" type="button" role="tab" aria-selected="false" aria-controls="forgeLivePreviewPane">Canvas</button>
-                <button id="fdInspectorEvidenceTab" type="button" role="tab" aria-selected="false" aria-controls="forgeLiveEvidencePane">Evidências</button>
+                <button id="fdInspectorEditorTab" class="active" type="button" role="tab" aria-selected="true" aria-controls="forgeLiveEditorPane" tabindex="0">Editor</button>
+                <button id="fdInspectorPreviewTab" type="button" role="tab" aria-selected="false" aria-controls="forgeLivePreviewPane" tabindex="-1">Canvas</button>
+                <button id="fdInspectorEvidenceTab" type="button" role="tab" aria-selected="false" aria-controls="forgeLiveEvidencePane" tabindex="-1">Evidências</button>
               </nav>
               <div class="fd-canvas-layout" aria-label="Tamanho do painel"><label for="forgeCanvasWidth">Largura</label><input id="forgeCanvasWidth" type="range" min="45" max="68" value="60" aria-label="Largura do Canvas em porcentagem"><output id="forgeCanvasWidthValue" for="forgeCanvasWidth">60%</output><button id="forgeCanvasFocus" type="button" aria-pressed="false">Expandir</button></div></div>
-              <div id="forgeLiveEditorPane" class="fd-inspector-pane" role="tabpanel" aria-labelledby="fdInspectorEditorTab">
+              <div id="forgeLiveEditorPane" class="fd-inspector-pane" role="tabpanel" aria-labelledby="fdInspectorEditorTab" tabindex="0">
             <section id="forgeLiveDocuments" class="fd-card fd-live-documents" aria-label="Editor de arquivos compartilhados" hidden>
               <div class="fd-live-documents-head">
                 <div><h3>Editor compartilhado</h3><p>Rascunho real · Forge MCP</p></div>
@@ -214,9 +214,9 @@
               <small id="forgeLiveDocumentEvidence">O GPT aplica os lotes pelo Forge MCP. O arquivo físico só muda após salvamento verificado.</small>
             </section>
               </div>
-              <section id="forgeLivePreviewPane" class="fd-card fd-inspector-pane fd-inspector-preview" role="tabpanel" aria-labelledby="fdInspectorPreviewTab" hidden>
+              <section id="forgeLivePreviewPane" class="fd-card fd-inspector-pane fd-inspector-preview" role="tabpanel" aria-labelledby="fdInspectorPreviewTab" tabindex="0" hidden>
               </section>
-              <div id="forgeLiveEvidencePane" class="fd-inspector-pane" role="tabpanel" aria-labelledby="fdInspectorEvidenceTab" hidden>
+              <div id="forgeLiveEvidencePane" class="fd-inspector-pane" role="tabpanel" aria-labelledby="fdInspectorEvidenceTab" tabindex="0" hidden>
             <section class="fd-card fd-workbench-activity" aria-label="Atividade verificável">
               <header><strong>Atividade verificável</strong><span id="forgeLiveActivityStatus" role="status" aria-live="polite">Consultando o Forge...</span></header>
               <ol id="forgeLiveActivityList" class="fd-workbench-timeline" aria-label="Eventos persistidos de edição e execução"></ol>

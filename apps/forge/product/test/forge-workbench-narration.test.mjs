@@ -5,6 +5,7 @@ import {Store} from '../src/store.mjs';
 import {OrchestratorService} from '../src/orchestrator-service.mjs';
 import {ORCHESTRATOR_TOOLS} from '../src/forge-contract.mjs';
 import {FORGE_NODE_EDITION_OWNER_REMOTE_MCP_OPERATIONS} from '../src/forge-remote-mcp-owner.mjs';
+import {bindForgeWorkbenchTabKeyboard} from '../desktop/forge-workbench-panels.mjs';
 
 function fixture(t){
   const store=new Store(':memory:');
@@ -20,6 +21,39 @@ function fixture(t){
     });
   return {store,invoke};
 }
+
+test('workbench tabs support roving keyboard navigation and wrap around',()=>{
+  const ids=['editor','preview','evidence'];
+  const buttons=ids.map(()=>{
+    const listeners=new Map();
+    return {listeners,focused:false,
+      addEventListener(type,listener){listeners.set(type,listener);},
+      focus(){this.focused=true;}
+    };
+  });
+  const activated=[];
+  bindForgeWorkbenchTabKeyboard(ids.map((id,index)=>[id,buttons[index]]),
+    id=>activated.push(id));
+  const press=(index,key)=>{
+    let prevented=false;
+    buttons[index].listeners.get('keydown')({key,preventDefault(){prevented=true;}});
+    return prevented;
+  };
+  assert.equal(press(0,'ArrowRight'),true);
+  assert.deepEqual(activated,['preview']);
+  assert.equal(buttons[1].focused,true);
+  assert.equal(press(0,'ArrowLeft'),true,'left arrow wraps to final tab');
+  assert.deepEqual(activated,['preview','evidence']);
+  assert.equal(buttons[2].focused,true);
+  assert.equal(press(2,'Home'),true);
+  assert.equal(activated.at(-1),'editor');
+  assert.equal(buttons[0].focused,true);
+  assert.equal(press(1,'End'),true);
+  assert.equal(activated.at(-1),'evidence');
+  assert.equal(buttons[2].focused,true);
+  assert.equal(press(0,'Escape'),false,'unrelated keys remain available');
+  assert.equal(activated.length,4);
+});
 
 test('GPT work reports are paginated from canonical events without a new store or tool',async t=>{
   const {store,invoke}=fixture(t);
@@ -103,6 +137,11 @@ test('Forge workbench is one three-column renderer with safe progress and verifi
     assert.ok(html.includes('id="'+id+'"'),id);
   }
   assert.ok(html.includes('sandbox=""'));
+  assert.match(html,/id="fdInspectorEditorTab"[^>]*tabindex="0"/);
+  assert.match(html,/id="fdInspectorPreviewTab"[^>]*tabindex="-1"/);
+  assert.match(html,/id="fdInspectorEvidenceTab"[^>]*tabindex="-1"/);
+  assert.match(module,/bindForgeWorkbenchTabKeyboard\(tabs,selectPane\)/);
+  assert.match(module,/button\.tabIndex=active\?0:-1/);
   const previewUi=read('../desktop/ui.js');
   assert.match(previewUi,/buildStaticPreviewSource\(file\.content\)/);
   assert.equal((html.match(/id="workSurfaceFrame"/g)||[]).length,1);
