@@ -1,6 +1,6 @@
 # Forge MCP — matriz das ferramentas publicadas
 
-- Snapshot live: **2026-11-27 11:35 UTC**
+- Snapshot live: **2026-11-27 12:00 UTC**
 - Instância: **Forge Achegue-se** (`5441123d-00f8-4707-b67d-6720f0e2eb7f`)
 - **0.2.0-alpha.48** · catálogo: **43 ferramentas** · digest: `b22875c2d9031481c4e1f2f8f488bd92b97f4fd236820cdcc0cce1e2073abf2d`
 Contrato local inspecionado: `apps/forge/product/src/forge-contract.mjs`, revisão `9e2222b860716a78f56f6d45db6da3a1cf64d245`.
@@ -28,18 +28,18 @@ Contrato local inspecionado: `apps/forge/product/src/forge-contract.mjs`, revis�
 |---|---|---|---|
 | `forge_status` | PARCIAL | `passive-app`, zero Runs ativos, sem portas Owner de repositório/leitura/escrita/processo | Validar entradas inválidas e restart |
 | `forge_projects_list` | PARCIAL | Um projeto acessível: Achegue-se | Exercitar falha e mudança de escopo |
-| `forge_app_ui_inspect` | PARCIAL | Live fail-closed/independent client e maximize/restore físicos já registrados. Navegação física `Pages → Tarefas → Pages` mostrou uma Task ready/claim liberada e duas Pages; após CAS, lista refletiu Page rev29 sem stale banner, e o botão de refresh preservou 2 entradas. Forge MCP list retornou os mesmos IDs/revisões/hashes; DOM rev `a53f180b4d2ea80bc1f4f0a1030a26df3d1056c8ea8667679b07d54e889c156e`, viewport 929×981, 17 controles, zero painéis roláveis. Screenshot físico é evidência separada; flags MCP físicas/nativas permanecem falsas. | Validar desconexão/reconexão física; manter PARCIAL e sem attestation automática de pixels/nativa |
+| `forge_app_ui_inspect` | PARCIAL | No Host ativo, minimizar a única janela dedicada fez a chamada live falhar fechada com `forge_browser_inspection_no_focused_authorized_tab`, sem DOM; Alt+Tab restaurou a mesma janela sem restart e a inspeção recuperou renderer `a53f180b4d2ea80bc1f4f0a1030a26df3d1056c8ea8667679b07d54e889c156e`, viewport 929×981, 17 controles, 3 headings e zero painéis roláveis. Computer Use separado confirmou a janela e Pages rev31/32; flags MCP `physicalPixelsVerified=false` e `nativeWindowStateVerified=false` permanecem. | Validar desconexão/reconexão física e concorrência de sessões reais; manter PARCIAL, sem attestation automática |
 | `forge_project_preflight` | PARCIAL | Uma Task, zero Runs, `grantVerified=false`, leitura autenticada indisponível; gates externos falsos | Cobrir inválidos/falhas e conferir a semântica de cada gate |
 | `forge_discover` | PARCIAL | Escopo Achegue-se lido; chamada concorrente em par com context passou | Exercitar entradas inválidas e restart |
 | `forge_project_context` | PARCIAL | Projeto e capacidades lidos; nenhuma porta Owner disponível | Exercitar estados de erro e restart |
 | `forge_project_repositories` | BLOQUEADA | Retornou `forge_edition_repository_root_not_selected`, `executionAuthorized=false` | Seleção legítima de raiz Owner e grant de leitura |
-| `forge_project_pages_list` | PARCIAL | Duas Pages: matriz rev29/SHA-256 `273a76ccca8f532cb41f4059c9bbf03c875132e9caa542a65b40cae288e491ce`; Integração e Validação rev62/SHA-256 `754adf8daa2c4363f6435ed5be1586a902f665d77778e6026cd07a0205e63984`. UI mostrou as mesmas duas entradas; refresh não duplicou. | Projeto vazio, falha e paginação |
-| `forge_project_page_read` | PARCIAL | Readback da matriz rev29/SHA-256 `273a76ccca8f532cb41f4059c9bbf03c875132e9caa542a65b40cae288e491ce`; Page de Integração rev62/SHA-256 `754adf8daa2c4363f6435ed5be1586a902f665d77778e6026cd07a0205e63984` | IDs inválidos, CAS concorrente e falha |
-| `forge_project_page_revisions` | PARCIAL | 29 revisões; Page rev29 SHA-256 `273a76ccca8f532cb41f4059c9bbf03c875132e9caa542a65b40cae288e491ce`; ID inválido retornou `INVALID_ARGUMENT` | Limites de histórico e falhas de leitura |
+| `forge_project_pages_list` | PARCIAL | Readback atual e UI: duas Pages — matriz rev32, SHA-256 `90376119fee98013cd704b81d1daba3998a1d532cf5f517c39ae5faf1f56ba51`; Integração e Validação rev62, SHA-256 `754adf8daa2c4363f6435ed5be1586a902f665d77778e6026cd07a0205e63984`. | Projeto vazio, falha e paginação |
+| `forge_project_page_read` | PARCIAL | Page matriz rev32 relida com SHA-256 `90376119fee98013cd704b81d1daba3998a1d532cf5f517c39ae5faf1f56ba51`; Page de integração rev62 com SHA-256 `754adf8daa2c4363f6435ed5be1586a902f665d77778e6026cd07a0205e63984`. | IDs inválidos, CAS concorrente e falha |
+| `forge_project_page_revisions` | PARCIAL | 32 revisões; readback confirma a rev32, SHA-256 `90376119fee98013cd704b81d1daba3998a1d532cf5f517c39ae5faf1f56ba51`. ID inválido previamente retornou `INVALID_ARGUMENT`. | Limites de histórico e falhas de leitura |
 | `forge_project_page_task_links` | PARCIAL | Um vínculo Page↔Task; `taskExecutionVerified=false`; seleção conjunta de `pageId` e `taskId` retornou `INVALID_ARGUMENT` | Estados sem vínculo e falhas de leitura |
 | `forge_project_page_task_link_set` | PARCIAL | Receipt idempotente de vínculo já existente | Desvincular/revincular em dado isolado e recuperar falha |
 | `forge_project_page_create` | PARCIAL | Receipt `command_db8c1f12-d657-45cb-b9c2-c8c8714bb36a` succeeded; Page `page_1973db4b-1dfd-4e29-b761-d178e8dc4af3`, rev1, SHA-256 `90fe11de7b899080f2a7072d2d518f0354129c1ff557f009392e9e54f27d8e30`, readback confirmado | Entrada inválida, falha/recuperação, persistência após restart e concorrência |
-| `forge_project_page_update` | PARCIAL | CAS sequenciais até rev8; rev6 corrigida em rev7 após readback identificar linhas de tabela malformadas; rev8 inclui evidência física. Receipt final `command_5a63e8ce-0500-461d-a4c8-ad438500fdad`, SHA-256 `1b6b4885e615b3fa3d686c6be85fbf1402c63b7c7180dde749efdca93548cb83`, readback confirmado | CAS conflitante, conteúdo inválido, falha/recuperação e restart |
+| `forge_project_page_update` | PARCIAL | CAS de rev31→32 via Forge MCP; receipt `command_fc9465a6-bd55-4c0d-a8e6-ba64d1b4f77c` succeeded sem reconciliação e readback confirmou SHA-256 `90376119fee98013cd704b81d1daba3998a1d532cf5f517c39ae5faf1f56ba51`. A captura física posterior mostrou rev32 na lista Pages. | CAS conflitante, conteúdo inválido, falha/recuperação e restart |
 | `forge_project_presentation_set` | PARCIAL | Receipt succeeded, revisão de apresentação 33, `presentationOnly=true` | Falha/reidratação e confirmação física pós-restart |
 | `forge_repository_document_list` | PARCIAL | Cinco rascunhos persistidos no Forge Store, todos `dirty=false` | Autoridade de repo real e UI de documento |
 | `forge_repository_document_snapshot` | PARCIAL | Snapshot SQLite canônico de `vite.config.ts`, revisão 1, `filesystemEffectVerified=false` | Snapshot de arquivo real com Owner autorizado |
@@ -53,9 +53,9 @@ Contrato local inspecionado: `apps/forge/product/src/forge-contract.mjs`, revis�
 | `forge_orchestrator_create` | NÃO TESTADA | Sem chamada live individual | Criar em projeto sandbox e verificar persistência |
 | `forge_orchestrator_pause` | NÃO TESTADA | Sem chamada live individual | Pausar/retomar em sandbox e verificar concorrência |
 | `forge_continuity_status` | PARCIAL | Continuidade disabled lida | Cobrir coordenador inválido, receipts e restart |
-| `forge_work_claim` | PARCIAL | Claim geração 109 adquirida; receipt `command_4f53a5e3-5295-4c3c-a1ae-ffc723d151ab`; handoff confirma ocupada, lease válida e checkpoint. `chatIdentityVerified=false` | Concorrência de claim, token inválido e restart |
-| `forge_work_progress` | PARCIAL | Checkpoint generation 109 via receipt `command_669a6f40-2e52-429d-8bc6-2881b0881d05`; handoff readback confirmou heartbeat e texto. Sem comprovação de efeito externo | Token/generation inválidos, conflito e readback |
-| `forge_work_memory_set` | PARCIAL | Memória estável atualizada e relida sob claim | Chave nova, CAS/claim expirado e recovery |
+| `forge_work_claim` | PARCIAL | Geração 122 adquirida e liberada por Forge MCP; receipts `command_cbce9f28-667b-4325-ab4f-05216831e6ec` e `command_21e4c69f-0dba-4983-ad8b-fabe1f4cd197` succeeded sem reconciliação; `forge_work_get` confirmou `released`, Task `ready`. | Concorrência de claim, token inválido e restart |
+| `forge_work_progress` | PARCIAL | Checkpoint generation 122 via receipt `command_c8e63dc0-f5e1-4f37-96ae-3066dce97214`; receipt succeeded e foi relido. Sem comprovação de efeito externo | Token/generation inválidos, conflito e readback |
+| `forge_work_memory_set` | PARCIAL | Memória estável atualizada e relida em generation 122, receipt `command_e1ee70d2-235b-4f3d-bd2b-e705451c3095`; `externalEffectVerified=false`. | Chave nova, CAS/claim expirado e recovery |
 | `forge_work_repositories` | PARCIAL | Metadado `washingtonmsdj/acheguese`; `executionAuthorized=false` | Distinguir metadado de grant com Owner real |
 | `forge_work_repositories_set` | NÃO TESTADA | Sem chamada live individual | Associar repositório sandbox e confirmar readback |
 | `forge_work_create` | NÃO TESTADA | Sem chamada live individual | Criar Work isolado e verificar plano/lista |
@@ -68,7 +68,7 @@ Contrato local inspecionado: `apps/forge/product/src/forge-contract.mjs`, revis�
 | `forge_work_messages` | PARCIAL | Leitura retornou zero mensagens | Cursor/página e Task inválida |
 | `forge_conversation_rotate` | NÃO TESTADA | Sem chamada live individual | Rotação em Task sandbox e readback |
 | `forge_work_failover_prepare` | NÃO TESTADA | Sem chamada live individual | Preparação sem dispatch e verificação de receipt |
-| `forge_command_get` | PARCIAL | Receipt histórico `uncertain` consultado sem replay | IDs ausentes/inválidos e reconciliação segura |
+| `forge_command_get` | PARCIAL | Receipt histórico `uncertain` consultado sem replay; Page CAS, memória, checkpoint e liberação da geração 122 foram lidos de volta como `succeeded`, sem reconciliação. | IDs ausentes/inválidos e reconciliação segura |
 
 ## Registro do snapshot anterior — 2026-11-27 05:28 UTC
 
