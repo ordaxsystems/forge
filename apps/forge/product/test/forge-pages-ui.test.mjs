@@ -44,6 +44,19 @@ test('Forge Pages editor preserves Markdown bytes and validates strict input lim
   assert.equal(forgePageInput('P','á'.repeat(32768)).content.length,32768);
 });
 
+test('Page editor refreshes a safe live Markdown preview without another write path',()=>{
+  const code=readFileSync(new URL('../desktop/forge-pages-ui.mjs',import.meta.url),'utf8');
+  const css=readFileSync(new URL('../desktop/ui.css',import.meta.url),'utf8');
+  assert.match(code,/renderForgeMarkdown\(preview,draft\.content,\{omitHeading:draft\.title\}\)/);
+  assert.match(code,/draft\.title=name\.value;draft\.dirty=true;renderDraftPreview\(\)/);
+  assert.match(code,/draft\.content=body\.value;draft\.dirty=true;renderDraftPreview\(\)/);
+  assert.match(code,/editorWorkspace\.append\(sourcePane,previewPane\)/);
+  assert.match(code,/aria-label','Prévia do conteúdo da Page'/);
+  assert.match(css,/\.fd-page-editor-workspace\{display:grid;grid-template-columns:minmax\(0,1fr\) minmax\(0,1fr\)/);
+  assert.match(css,/@media\(max-width:900px\)\{\.fd-page-editor-workspace\{grid-template-columns:minmax\(0,1fr\)\}\}/);
+  assert.doesNotMatch(code,/innerHTML\s*=|localStorage|indexedDB/);
+});
+
 test('Readback requires succeeded receipt, same project and exact immutable revision/hash/content',()=>{
   const input={projectId:'project_a',title:'Página',content:'# Conteúdo'};
   const page={schema:'forge.project-page/1',projectId:'project_a',pageId:'page_a',
