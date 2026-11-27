@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {verifiedForgeEditionSourceUrl,forgeEditionConnectionProjection} from '../desktop/orchestrator-ui.mjs';
+import {verifiedForgeEditionSourceUrl,forgeEditionConnectionProjection,
+  describeRepositoryCatalogUnavailable} from '../desktop/orchestrator-ui.mjs';
 import {resolveEdition} from '../src/forge-edition-config.mjs';
 import {loadForgeEditionWorkspaceGuide} from '../src/forge-edition-workspace-guide.mjs';
 
@@ -123,4 +124,20 @@ test('Achegue-se App never treats gateway presence as this ChatGPT client bindin
   });
   assert.equal(deceptive.catalogSynchronized,false);
   assert.doesNotMatch(deceptive.gatewayLabel,/instância/);
+});
+
+test('repository dashboard explains the exact missing Owner gate without implying access',()=>{
+  assert.equal(describeRepositoryCatalogUnavailable({
+    available:false,reason:'forge_edition_repository_root_not_selected'
+  }), 'Raiz do repositório não vinculada pelo Owner. A atribuição da Task não concede acesso.');
+  assert.equal(describeRepositoryCatalogUnavailable({
+    available:false,reason:'forge_repository_owner_port_and_grant_required'
+  }), 'A porta e o grant do Owner ainda não estão disponíveis nesta instância.');
+  assert.equal(describeRepositoryCatalogUnavailable({
+    available:false,reason:'unknown_future_reason'
+  }), 'Catálogo indisponível nesta instância. Nenhum acesso foi presumido.');
+  assert.equal(describeRepositoryCatalogUnavailable({available:true}), '');
+  const ui=fs.readFileSync(path.join(root,'apps/forge/product/desktop/orchestrator-ui.mjs'),'utf8');
+  assert.match(ui,/fdEmpty\(host,describeRepositoryCatalogUnavailable\(fdRepositoryProof\)\)/);
+  assert.match(ui,/describeRepositoryCatalogUnavailable\(response\)/);
 });

@@ -48,6 +48,15 @@ export function describeUncertainReceiptNotice(engineStatus,projectId){
   }
   return `Este projeto não possui comandos incertos. Há ${uncertainCommands} pendência${uncertainCommands===1?'':'s'} fora dele, preservada${uncertainCommands===1?'':'s'} para revisão; nada foi reenviado automaticamente.`;
 }
+export function describeRepositoryCatalogUnavailable(result){
+  if(result?.available===true)return '';
+  if(result?.reason==='forge_edition_repository_root_not_selected')
+    return 'Raiz do repositório não vinculada pelo Owner. A atribuição da Task não concede acesso.';
+  if(['forge_repository_owner_port_and_grant_required',
+    'dedicated_repository_owner_port_required'].includes(result?.reason))
+    return 'A porta e o grant do Owner ainda não estão disponíveis nesta instância.';
+  return 'Catálogo indisponível nesta instância. Nenhum acesso foi presumido.';
+}
 export function resolveProjectOnboardingMission(name,objective) {
   const explicit=String(objective||'').trim();
   if(explicit)return explicit;
@@ -258,7 +267,7 @@ export function mountOrchestratorUi({api,onScopeChange,onOpenWork,onShowCoordina
   }
   function fdRepositoryRows(host,limit=Infinity){
     host.replaceChildren();
-    if(!fdRepositories){fdEmpty(host,'Catálogo ainda indisponível. Nenhum acesso foi presumido.');return;}
+    if(!fdRepositories){fdEmpty(host,describeRepositoryCatalogUnavailable(fdRepositoryProof));return;}
     if(!fdRepositories.length){fdEmpty(host,'Nenhum repositório retornado.');return;}
     for(const item of fdRepositories.slice(0,limit)){
       // One card per canonical Git repository. Source roles are components
@@ -1875,7 +1884,7 @@ export function mountOrchestratorUi({api,onScopeChange,onOpenWork,onShowCoordina
     const note=document.createElement('p');
     note.textContent=response?.available
       ?'Catálogo verificado do projeto. Origem Git não equivale a grant de leitura, escrita ou execução.'
-      :'Catálogo do projeto indisponível. Selecione e verifique a origem Git pelo Owner.';
+      :describeRepositoryCatalogUnavailable(response);
     section.append(note);
     if(response?.available&&Array.isArray(response.repositories)){
       const list=document.createElement('ul');
