@@ -1,6 +1,7 @@
 import {ORCHESTRATOR_TOOLS,ORCHESTRATOR_CONTRACT} from './forge-contract.mjs';
 import {PRODUCT_NAME} from './product-brand.mjs';
 import {FORGE_EXECUTOR_PROTOCOL,FORGE_MCP_INSTRUCTIONS,FORGE_SCOPED_MCP_INSTRUCTIONS} from './forge-executor-context.mjs';
+import {SAFE_NO_EFFECT_WORKFLOW_REJECTION_CODES} from './forge-mcp-safe-rejections.mjs';
 // Only these App-owned, non-sensitive read-only capture failures may be
 // projected as actionable MCP diagnostics. Other failures remain opaque.
 const SAFE_APP_CAPTURE_ERRORS=Object.freeze({
@@ -42,11 +43,6 @@ const SAFE_WORKFLOW_REJECTION=Object.freeze({
   orchestrator_command_unavailable:'This command receipt is unavailable to the current Forge client. Check recorded receipts in forge_project_administrator_snapshot or forge_project_handoff; do not replay the command.',
   forge_work_claim_not_owned:'This Task claim token or generation is not current. Read forge_work_get and use only the matching live claim; if another chat owns it, wait for release or expiry.'
 });
-const SAFE_NO_EFFECT_WORKFLOW_REJECTIONS=new Set([
-  'orchestrator_invalid_input','forge_page_title_invalid',
-  'forge_page_content_invalid','forge_page_revision_conflict','forge_page_no_change',
-  'forge_presentation_selector_conflict','forge_work_claim_not_owned'
-]);
 // MCP tools/lifecycle adapter hosted by the App. The host supplies the trusted
 // context on EVERY call. This module opens no port, reads no database and owns
 // no authentication. Platform/Runtime must bind the remote transport/grants.
@@ -223,7 +219,7 @@ export function createOrchestratorMcp({service,getContext,version='0.2.0-alpha.2
                 // Known validation/stale-CAS failures happen before a write;
                 // other rejected writes remain conservative until reconciled.
                 requiresReconciliation:!tool.readOnly&&
-                  !SAFE_NO_EFFECT_WORKFLOW_REJECTIONS.has(reason)
+                  !SAFE_NO_EFFECT_WORKFLOW_REJECTION_CODES.includes(reason)
               };
               return result(id,{isError:true,
                 content:[{type:'text',text:JSON.stringify(diagnostic)}],

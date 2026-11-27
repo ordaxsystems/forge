@@ -175,6 +175,38 @@ test('Node Core uses canonical remote MCP for a gateway job, not browser or file
     'the rejected remote call must leave the presentation cursor unchanged');
   assert.equal(app.store.db.prepare('SELECT COUNT(*) n FROM lab_command_receipts WHERE request_id=?')
     .get(invalidPresentationRequestId).n,0);
+  const pageReceipt=await app.service.invoke(app.context,'project_page_create',{
+    requestId:'node_remote_page_seed',projectId:created.projectId,
+    title:'CAS diagnostic fixture',content:'# Revision one'
+  });
+  const page=pageReceipt.result;
+  await app.service.invoke(app.context,'project_page_update',{
+    requestId:'node_remote_page_advance',projectId:created.projectId,pageId:page.pageId,
+    expectedRevision:1,title:'CAS diagnostic fixture',content:'# Revision two'
+  });
+  const stalePageRequestId='node_remote_stale_page_revision';
+  await app.remoteGateway.executeJob(job('forge_project_page_update',{
+    requestId:stalePageRequestId,projectId:created.projectId,pageId:page.pageId,
+    expectedRevision:1,title:'This stale title must not persist'
+  }));
+  const stalePageReport=calls.filter(c=>c.path==='/v1/forge/instance/report').at(-1).payload;
+  assert.equal(stalePageReport.succeeded,false);
+  assert.equal(stalePageReport.error_code,'forge_page_revision_conflict');
+  assert.deepEqual(stalePageReport.result.structuredContent,{
+    schema:'ordax.forge.mcp-workflow-rejection/1',status:'rejected',
+    reason:'forge_page_revision_conflict',
+    recovery:'The Page changed since expectedRevision. Read its current revision and resolve the conflict before updating; do not overwrite blindly.',
+    requiresReconciliation:false
+  });
+  const pageReadback=await app.service.invoke(app.context,'project_page_read',{
+    projectId:created.projectId,pageId:page.pageId
+  });
+  const pageAfterStale=pageReadback;
+  assert.equal(pageAfterStale.revision,2);
+  assert.equal(pageAfterStale.title,'CAS diagnostic fixture');
+  assert.equal(pageAfterStale.content,'# Revision two');
+  assert.equal(app.store.db.prepare('SELECT COUNT(*) n FROM lab_command_receipts WHERE request_id=?')
+    .get(stalePageRequestId).n,0);
   await app.remoteGateway.executeJob(job('forge_work_memory_set',{
     ...shared,requestId:'forge_node_remote_memory_once',
     category:'fact',key:'node-core-continuity',
