@@ -1179,6 +1179,11 @@ test('MCP exposes safe Page argument and CAS diagnostics',async t=>{
     {name:'forge_project_page_task_link_set',args:{requestId:'invalid_link_type',projectId:a.p,
       pageId:page.pageId,taskId:a.w,linked:'yes'},reason:'orchestrator_invalid_input',
       recovery:'The arguments do not match the Forge tool contract. Correct the schema, types, required fields or bounds; validation rejected the call before tool execution.',requiresReconciliation:false},
+    {name:'forge_project_presentation_set',args:{requestId:'conflicting_presentation_selectors',
+      projectId:a.p,view:'pages',pageId:page.pageId,taskId:a.w},
+      reason:'forge_presentation_selector_conflict',
+      recovery:'Remove either pageId or taskId, then retry; validation rejected the call before changing the presentation.',
+      requiresReconciliation:false},
     {name:'forge_project_page_create',args:{requestId:'invalid_page_title',projectId:a.p,
       title:'invalid\u0001title',content:''},reason:'forge_page_title_invalid',
       recovery:'The Page title must be 1-180 characters, without control characters or leading/trailing whitespace.',requiresReconciliation:false},
@@ -1209,6 +1214,9 @@ test('MCP exposes safe Page argument and CAS diagnostics',async t=>{
   const afterRejectedInputs=f.service.projectPages.read({projectId:a.p,pageId:page.pageId});
   assert.equal(afterRejectedInputs.revision,1);
   assert.equal(afterRejectedInputs.content,'fixture body');
+  assert.equal(f.service.projectPresentation.get({projectId:a.p}).revision,0,
+    'conflicting presentation selectors are rejected before the cursor changes');
+  assert.equal(f.store.db.prepare("SELECT COUNT(*) n FROM lab_command_receipts WHERE request_id='conflicting_presentation_selectors'").get().n,0);
 
   f.store.db.exec(`CREATE TRIGGER ignore_page_update_test BEFORE UPDATE ON forge_project_pages
     BEGIN SELECT RAISE(IGNORE); END;`);
