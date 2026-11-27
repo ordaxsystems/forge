@@ -5,7 +5,7 @@ import {Store} from '../src/store.mjs';
 import {OrchestratorService} from '../src/orchestrator-service.mjs';
 import {ORCHESTRATOR_TOOLS} from '../src/forge-contract.mjs';
 import {FORGE_NODE_EDITION_OWNER_REMOTE_MCP_OPERATIONS} from '../src/forge-remote-mcp-owner.mjs';
-import {bindForgeWorkbenchTabKeyboard} from '../desktop/forge-workbench-panels.mjs';
+import {bindForgeWorkbenchTabKeyboard,resolveForgeWorkbenchTaskContext} from '../desktop/forge-workbench-panels.mjs';
 
 function fixture(t){
   const store=new Store(':memory:');
@@ -53,6 +53,30 @@ test('workbench tabs support roving keyboard navigation and wrap around',()=>{
   assert.equal(buttons[2].focused,true);
   assert.equal(press(0,'Escape'),false,'unrelated keys remain available');
   assert.equal(activated.length,4);
+});
+
+test('workbench restores only a unique ready work Task when no MCP Task was presented',()=>{
+  const task={taskId:'task_ready',kind:'work',localStatus:'ready',title:'Task pronta'};
+  const coordinator={taskId:'orchestrator',kind:'orchestrator',localStatus:'ready',title:'Coordenador'};
+  const completed={taskId:'task_completed',kind:'work',localStatus:'completed',title:'Task concluída'};
+  assert.deepEqual(resolveForgeWorkbenchTaskContext([coordinator,task],null),
+    {taskId:'task_ready',title:'Task pronta',inferred:true});
+  assert.deepEqual(resolveForgeWorkbenchTaskContext([coordinator,task,completed],null),
+    {taskId:'task_ready',title:'Task pronta',inferred:true},
+    'completed work and the coordinator do not make the ready Task ambiguous');
+  assert.deepEqual(resolveForgeWorkbenchTaskContext([task],task.taskId),
+    {taskId:'task_ready',title:'Task pronta',inferred:false},
+    'an explicit MCP presentation remains authoritative');
+  const other={taskId:'task_other',kind:'work',localStatus:'ready',title:'Outra'};
+  assert.deepEqual(resolveForgeWorkbenchTaskContext([task,other],other.taskId),
+    {taskId:'task_other',title:'Outra',inferred:false},
+    'an explicit MCP Task wins even when another ready Task exists');
+  assert.deepEqual(resolveForgeWorkbenchTaskContext([task,other],null),
+    {taskId:null,title:null,inferred:false},
+  'multiple ready work Tasks remain unselected');
+  assert.deepEqual(resolveForgeWorkbenchTaskContext([coordinator,completed],null),
+    {taskId:null,title:null,inferred:false},
+    'a coordinator or completed Task is not selected as a default');
 });
 
 test('GPT work reports are paginated from canonical events without a new store or tool',async t=>{
@@ -141,6 +165,7 @@ test('Forge workbench is one three-column renderer with safe progress and verifi
   assert.match(html,/id="fdInspectorPreviewTab"[^>]*tabindex="-1"/);
   assert.match(html,/id="fdInspectorEvidenceTab"[^>]*tabindex="-1"/);
   assert.match(module,/bindForgeWorkbenchTabKeyboard\(tabs,selectPane\)/);
+  assert.match(module,/Task única disponível:/);
   assert.match(module,/button\.tabIndex=active\?0:-1/);
   const previewUi=read('../desktop/ui.js');
   assert.match(previewUi,/buildStaticPreviewSource\(file\.content\)/);
