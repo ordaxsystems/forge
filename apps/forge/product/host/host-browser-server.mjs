@@ -162,6 +162,36 @@ export function createHostBrowserServer({productRoot,assetsRoot,invoke,readAsset
     inspection=null;clearTimeout(current.timer);current.resolve(value);
   }
   const inspectionUnavailable=reason=>({available:false,reason,physicalPixelsVerified:false});
+  async function completeBrowserUiInspection(current){
+    if(inspection!==current||current.completing||current.responses.size!==current.clients.size)return;
+    current.completing=true;
+    const focused=[...current.responses.values()].filter(response=>response.focused&&response.visible);
+    if(focused.length!==1){
+      finishInspection(inspectionUnavailable(focused.length>1
+        ?'forge_browser_inspection_multiple_authorized_tabs'
+        :'forge_browser_inspection_no_focused_authorized_tab'));
+      return;
+    }
+    const selected=focused[0];
+    if(!selected.available||!selected.state){finishInspection(null);return;}
+    let canvas=null;
+    if(selected.canvas?.projectId&&selected.canvas?.processId){
+      const candidate=normalizeCanvasInspection(selected.canvas.inspection);
+      if(candidate){
+        let proof;try{proof=await readLivePreview(selected.canvas.projectId);}catch{}
+        if(inspection!==current)return;
+        if(proof?.verified===true&&proof.projectId===selected.canvas.projectId&&
+           proof.processId===selected.canvas.processId&&proof.taskId===selected.canvas.taskId)
+          canvas={projectId:proof.projectId,taskId:proof.taskId,processId:proof.processId,
+            source:'forge_dev_renderer_reported',...candidate};
+      }
+    }
+    finishInspection({schema:'ordax.forge.app-ui-inspection/1',
+      source:'forge_browser_renderer_reported',
+      revision:createHash('sha256').update(JSON.stringify({state:selected.state,canvas})).digest('hex'),
+      state:selected.state,canvas,requiresForeground:true,overlayViewsIncluded:false,
+      nativeWindowStateVerified:false,physicalPixelsVerified:false});
+  }
   let origin=null,closed=false;
   const sessionCookie=session=>`ordax_host_session=${session}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${SESSION_COOKIE_AGE_SECONDS}`;
   function authenticated(req) {
@@ -275,40 +305,31 @@ export function createHostBrowserServer({productRoot,assetsRoot,invoke,readAsset
       res.writeHead(200,{'Content-Type':'text/event-stream; charset=utf-8','Cache-Control':'no-store','Connection':'keep-alive',
         'X-Accel-Buffering':'no','X-Content-Type-Options':'nosniff'});
       res.write('retry: 2000\n\n');
-      const client={session,res};streams.add(client);
+      const client={id:randomUUID(),session,res};streams.add(client);
       const heartbeat=setInterval(()=>{if(!res.destroyed)res.write(': keepalive\n\n');},15000);
-      res.on('close',()=>{clearInterval(heartbeat);streams.delete(client);if(inspection?.client===client)finishInspection(null);});
+      res.on('close',()=>{clearInterval(heartbeat);streams.delete(client);if(inspection?.clients.has(client.id))finishInspection(null);});
       return;
     }
 
     if(req.method==='POST'&&url.pathname==='/api/ui-inspection') {
       let body;try{body=await readJson(req);}catch(error){return json(res,error.statusCode||400,{error:safeErrorCode(error)});}
-      if(!inspection||inspection.client.session!==session||
-         inspection.id!==body.id||!streams.has(inspection.client))
-        return json(res,409,{error:'host_ui_inspection_not_pending'});
-      if(body.available!==true){finishInspection(null);return json(res,200,{received:true});}
-      const state=projectBrowserInspection(body.state);
-      if(!state){finishInspection(null);return json(res,400,{error:'host_ui_inspection_invalid'});}
-      // Bind renderer metadata to the same currently verified preview process.
-      // The DOM is advisory; it is never repository write authority.
       const pending=inspection;
-      let canvas=null;
-      if(body.canvas?.projectId&&body.canvas?.processId){
-        const candidate=normalizeCanvasInspection(body.canvas.inspection);
-        if(candidate){
-          let proof;try{proof=await readLivePreview(body.canvas.projectId);}catch{}
-          if(inspection!==pending)return json(res,409,{error:'host_ui_inspection_not_pending'});
-          if(proof?.verified===true&&proof.projectId===body.canvas.projectId&&
-             proof.processId===body.canvas.processId&&proof.taskId===body.canvas.taskId)
-            canvas={projectId:proof.projectId,taskId:proof.taskId,processId:proof.processId,
-              source:'forge_dev_renderer_reported',...candidate};
-        }
+      const client=pending?.clients.get(String(body.clientId||''));
+      if(!pending||pending.id!==body.id||!client||client.session!==session||
+         pending.responses.has(client.id)||!streams.has(client))
+        return json(res,409,{error:'host_ui_inspection_not_pending'});
+      if(typeof body.focused!=='boolean'||typeof body.visible!=='boolean')
+        return json(res,400,{error:'host_ui_inspection_focus_required'});
+      if(body.available!==true){
+        pending.responses.set(client.id,{available:false,focused:body.focused,visible:body.visible});
+        if(pending.responses.size===pending.clients.size)void completeBrowserUiInspection(pending);
+        return json(res,200,{received:true});
       }
-      finishInspection({schema:'ordax.forge.app-ui-inspection/1',
-        source:'forge_browser_renderer_reported',
-        revision:createHash('sha256').update(JSON.stringify({state,canvas})).digest('hex'),
-        state,canvas,requiresForeground:false,overlayViewsIncluded:false,
-        nativeWindowStateVerified:false,physicalPixelsVerified:false});
+      const state=projectBrowserInspection(body.state);
+      if(!state)return json(res,400,{error:'host_ui_inspection_invalid'});
+      pending.responses.set(client.id,{available:true,focused:body.focused,visible:body.visible,
+        state,canvas:body.canvas});
+      if(pending.responses.size===pending.clients.size)void completeBrowserUiInspection(pending);
       return json(res,200,{received:true});
     }
 
@@ -358,13 +379,14 @@ export function createHostBrowserServer({productRoot,assetsRoot,invoke,readAsset
       const active=[...streams].filter(client=>sessions.has(client.session)&&!client.res.destroyed);
       if(closed)return inspectionUnavailable('forge_browser_inspection_host_closed');
       if(active.length===0)return inspectionUnavailable('forge_browser_inspection_requires_one_authorized_tab');
-      if(active.length>1)return inspectionUnavailable('forge_browser_inspection_multiple_authorized_tabs');
       if(inspection)return inspectionUnavailable('forge_browser_inspection_already_in_progress');
-      const client=active[0],id=randomUUID();
+      const clients=new Map(active.map(client=>[client.id,client])),id=randomUUID();
       return new Promise(resolve=>{
         const timer=setTimeout(()=>finishInspection(null),5000);
-        inspection={client,id,timer,resolve};
-        client.res.write('event: ui-inspection\ndata: '+JSON.stringify({id})+'\n\n');
+        inspection={clients,responses:new Map(),id,timer,resolve,completing:false};
+        for(const client of active)
+          if(!client.res.destroyed)
+            client.res.write('event: ui-inspection\ndata: '+JSON.stringify({id,clientId:client.id})+'\n\n');
       });
     },
     async listen() {
@@ -404,3 +426,4 @@ export function createHostBrowserServer({productRoot,assetsRoot,invoke,readAsset
     }
   };
 }
+

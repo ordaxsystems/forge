@@ -28,7 +28,7 @@ Contrato local inspecionado: `apps/forge/product/src/forge-contract.mjs`, revis�
 |---|---|---|---|
 | `forge_status` | PARCIAL | `passive-app`, zero Runs ativos, sem portas Owner de repositório/leitura/escrita/processo | Validar entradas inválidas e restart |
 | `forge_projects_list` | PARCIAL | Um projeto acessível: Achegue-se | Exercitar falha e mudança de escopo |
-| `forge_app_ui_inspect` | PARCIAL | DOM do renderer 1920×1017; `physicalPixelsVerified=false`; captura nativa separada confirmou a janela | Homologar estados de falha, reidratação e pixels após restart |
+| `forge_app_ui_inspect` | PARCIAL | Pós-restart, selecionou a única sessão autorizada que reportou visível e focada; renderer 1920×1017, revisão `deed45f1366511eef90991f2427fc6817f1ceb1aae52489dc10870a022bd3b3d`; captura física separada confirmou a janela; `physicalPixelsVerified=false` no relatório MCP | Estados sem/múltiplas sessões no Host real e attestation física |
 | `forge_project_preflight` | PARCIAL | Uma Task, zero Runs, `grantVerified=false`, leitura autenticada indisponível; gates externos falsos | Cobrir inválidos/falhas e conferir a semântica de cada gate |
 | `forge_discover` | PARCIAL | Escopo Achegue-se lido; chamada concorrente em par com context passou | Exercitar entradas inválidas e restart |
 | `forge_project_context` | PARCIAL | Projeto e capacidades lidos; nenhuma porta Owner disponível | Exercitar estados de erro e restart |
