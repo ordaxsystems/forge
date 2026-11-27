@@ -66,13 +66,36 @@ export function mountForgePagesUi({invoke,getProjectId,onRefresh}={}){
       name.type='text';name.id='forgePageTitleInput';nameLabel.htmlFor=name.id;
       name.required=true;name.maxLength=180;
       name.value=draft.title;name.disabled=busy;
-      name.addEventListener('input',()=>{draft.title=name.value;draft.dirty=true;});
+      name.addEventListener('input',()=>{
+        draft.title=name.value;draft.dirty=true;renderDraftPreview();
+      });
       const bodyLabel=element('label','', 'Conteúdo Markdown');
       const body=element('textarea');
       body.id='forgePageMarkdownInput';bodyLabel.htmlFor=body.id;
       body.rows=18;body.spellcheck=false;body.value=draft.content;
       body.disabled=busy;
-      body.addEventListener('input',()=>{draft.content=body.value;draft.dirty=true;});
+      const editorWorkspace=element('div','fd-page-editor-workspace');
+      const sourcePane=element('section','fd-page-editor-source');
+      sourcePane.append(bodyLabel,body);
+      const previewPane=element('section','fd-page-editor-live-preview');
+      previewPane.setAttribute('aria-label','Prévia em Markdown');
+      previewPane.append(element('h5','fd-page-editor-subheading','Prévia ao vivo'));
+      const preview=element('article','fd-page-preview fd-markdown');
+      preview.setAttribute('aria-label','Prévia do conteúdo da Page');
+      function renderDraftPreview(){
+        preview.replaceChildren();
+        if(!draft.content.trim()){
+          preview.append(element('p','fd-page-provenance','A prévia aparecerá quando houver conteúdo Markdown.'));
+          return;
+        }
+        renderForgeMarkdown(preview,draft.content,{omitHeading:draft.title});
+      }
+      renderDraftPreview();
+      body.addEventListener('input',()=>{
+        draft.content=body.value;draft.dirty=true;renderDraftPreview();
+      });
+      editorWorkspace.append(sourcePane,previewPane);
+      previewPane.append(preview);
       const actions=element('div','fd-page-actions');
       const save=element('button','fd-page-action fd-page-primary',
         busy?'Salvando...':'Salvar Page');
@@ -84,7 +107,7 @@ export function mountForgePagesUi({invoke,getProjectId,onRefresh}={}){
       cancel.disabled=busy;
       form.addEventListener('submit',event=>{event.preventDefault();void savePage();});
       actions.append(save,cancel);
-      form.append(nameLabel,name,bodyLabel,body,
+      form.append(nameLabel,name,editorWorkspace,
         element('small','fd-page-provenance',
           'Markdown puro · até 64 KiB UTF-8 · salva no Forge, não no Git.'),
         actions);
