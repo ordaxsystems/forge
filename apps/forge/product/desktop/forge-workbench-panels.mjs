@@ -25,6 +25,17 @@ export function bindForgeWorkbenchTabKeyboard(tabs,onActivate){
   }
 }
 
+export function resolveForgeWorkbenchTaskContext(tasks,requestedTaskId=null){
+  if(typeof requestedTaskId==='string'&&requestedTaskId.trim()){
+    const task=Array.isArray(tasks)?tasks.find(item=>item?.taskId===requestedTaskId):null;
+    return {taskId:requestedTaskId,title:task?.title??null,inferred:false};
+  }
+  const ready=Array.isArray(tasks)?tasks.filter(task=>task?.kind==='work'&&
+    task.localStatus==='ready'&&typeof task.taskId==='string'&&task.taskId.trim()):[];
+  if(ready.length!==1)return {taskId:null,title:null,inferred:false};
+  return {taskId:ready[0].taskId,title:ready[0].title??null,inferred:true};
+}
+
 export function mountForgeWorkbenchPanels({api,getProjectId,onPreviewChange}={}){
   const el=id=>document.getElementById(id);
   const list=el('forgeLiveNarrationList'),status=el('forgeLiveNarrationStatus');
@@ -51,7 +62,7 @@ export function mountForgeWorkbenchPanels({api,getProjectId,onPreviewChange}={})
   let project=null,previous=[],cursor=null,selectedTask=null,historyLoaded=false;
   const reportExpansion=new Map();
   let recent=[],loading=false,selectedPane='editor';
-  let pendingCount=0,contextVerified=false,taskTitle=null;
+  let pendingCount=0,contextVerified=false,taskTitle=null,taskContextInferred=false;
   // Ephemeral input belongs to the exact project/Task, never to the visible pane.
   const drafts=new Map();
   let draft=null;
@@ -66,7 +77,7 @@ export function mountForgeWorkbenchPanels({api,getProjectId,onPreviewChange}={})
     const available=typeof api.forgeUserNoteCreate==='function';
     noteText.disabled=!contextVerified||!draft||draft.busy||draft.uncertain;
     noteSend.disabled=!contextVerified||!draft||draft.busy||draft.uncertain||!available;
-    if(taskContext)taskContext.textContent=!contextVerified?'Contexto da Task não confirmado':selectedTask?'Task: '+(taskTitle||selectedTask):'Nenhuma Task selecionada';
+    if(taskContext)taskContext.textContent=!contextVerified?'Contexto da Task não confirmado':selectedTask?(taskContextInferred?'Task única disponível: ':'Task: ')+(taskTitle||selectedTask):'Nenhuma Task selecionada';
     noteStatus.textContent=!contextVerified?'Contexto da Task não confirmado. Aguardando sincronização.':!draft?'Selecione uma Task para registrar uma solicitação.':
       !available?'Entrada indisponível neste Host.':draft.message??
       (pendingCount?pendingCount+' solicitação(ões) ainda aguardam resposta vinculada. ':'Nenhuma solicitação pendente. ')+'Registro na Task, sem envio automático.';
@@ -78,7 +89,7 @@ export function mountForgeWorkbenchPanels({api,getProjectId,onPreviewChange}={})
       ?date.toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'}):'';
   };
   function reset(){
-    project=null;previous=[];recent=[];cursor=null;selectedTask=null;historyLoaded=false;pendingCount=0;contextVerified=false;taskTitle=null;
+    project=null;previous=[];recent=[];cursor=null;selectedTask=null;historyLoaded=false;pendingCount=0;contextVerified=false;taskTitle=null;taskContextInferred=false;
     list.replaceChildren();reportExpansion.clear();status.textContent='Aguardando registros da Task';
     older.hidden=true;
     selectDraft(null,null);renderDraft();
@@ -163,9 +174,11 @@ export function mountForgeWorkbenchPanels({api,getProjectId,onPreviewChange}={})
     if(project!==projectId){reset();project=projectId;}
     pendingCount=inbox.pendingCount;
     contextVerified=true;
-    const task=Array.isArray(feed.tasks)?feed.tasks.find(t=>t.taskId===taskId):null;
-    taskTitle=typeof task?.title==='string'&&task.title.trim()?task.title.slice(0,180):null;
-    if(selectedTask!==taskId||!draft){selectedTask=taskId;selectDraft(projectId,taskId);}
+    const taskContext=resolveForgeWorkbenchTaskContext(feed.tasks,taskId);
+    const selectedTaskId=taskContext.taskId;
+    taskTitle=typeof taskContext.title==='string'&&taskContext.title.trim()?taskContext.title.slice(0,180):null;
+    taskContextInferred=taskContext.inferred;
+    if(selectedTask!==selectedTaskId||!draft){selectedTask=selectedTaskId;selectDraft(projectId,selectedTaskId);}
     renderDraft();
     const nextRecent=feed.workUpdates.entries;
     if(historyLoaded&&recent.length&&nextRecent.length){
