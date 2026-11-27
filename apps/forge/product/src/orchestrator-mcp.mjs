@@ -11,7 +11,7 @@ const SAFE_APP_CAPTURE_ERRORS=Object.freeze({
 // filesystem, provider, token, project name or user-supplied input. Never
 // forward arbitrary errors or reveal the private draft body.
 const SAFE_WORKFLOW_REJECTION=Object.freeze({
-  orchestrator_invalid_input:'The arguments do not match the Forge tool contract. Recheck the published schema, types, required fields and bounds; reconcile any rejected write before retrying.',
+  orchestrator_invalid_input:'The arguments do not match the Forge tool contract. Correct the schema, types, required fields or bounds; validation rejected the call before tool execution.',
   task_draft_revision_conflict:'Read forge_work_get.draftState and use only the next revision. Preserve any newer draft.',
   orchestrator_work_already_started:'Inspect the existing work, Runs and receipts; never resend or create a duplicate Task.',
   orchestrator_parallel_draft_required:'Inspect each child with forge_work_get; prepare missing drafts with revision compare-and-set.',
@@ -29,6 +29,7 @@ const SAFE_WORKFLOW_REJECTION=Object.freeze({
   forge_page_title_invalid:'The Page title must be 1-180 characters, without control characters or leading/trailing whitespace.',
   forge_page_content_invalid:'Page Markdown must be UTF-8 text no larger than 64 KiB.',
   forge_page_revision_conflict:'The Page changed since expectedRevision. Read its current revision and resolve the conflict before updating; do not overwrite blindly.',
+  forge_page_update_unverified:'The Page compare-and-set did not confirm the update outcome. Read its current revision and content before considering another write.',
   forge_page_no_change:'The requested update leaves the Page unchanged. Provide different title or content.',
   forge_page_link_state_unverified:'The requested Page-to-Task link state could not be confirmed. Read forge_project_page_task_links before considering another write.',
   forge_page_unavailable:'This Page is unavailable in the selected project. Confirm its identity with forge_project_pages_list; no Page data was returned.',
@@ -39,6 +40,10 @@ const SAFE_WORKFLOW_REJECTION=Object.freeze({
   orchestrator_project_unavailable:'This project is unavailable in the current Forge session. Confirm its identity with forge_projects_list.',
   orchestrator_command_unavailable:'This command receipt is unavailable to the current Forge client. Check recorded receipts in forge_project_administrator_snapshot or forge_project_handoff; do not replay the command.'
 });
+const SAFE_NO_EFFECT_WORKFLOW_REJECTIONS=new Set([
+  'orchestrator_invalid_input','forge_page_title_invalid',
+  'forge_page_content_invalid','forge_page_revision_conflict','forge_page_no_change'
+]);
 // MCP tools/lifecycle adapter hosted by the App. The host supplies the trusted
 // context on EVERY call. This module opens no port, reads no database and owns
 // no authentication. Platform/Runtime must bind the remote transport/grants.
@@ -212,9 +217,10 @@ export function createOrchestratorMcp({service,getContext,version='0.2.0-alpha.2
                 status:'rejected',
                 reason,
                 recovery:SAFE_WORKFLOW_REJECTION[reason],
-                // A rejected gateway response is not evidence that a remote
-                // write or provider send never happened. Verify receipts.
-                requiresReconciliation:!tool.readOnly
+                // Known validation/stale-CAS failures happen before a write;
+                // other rejected writes remain conservative until reconciled.
+                requiresReconciliation:!tool.readOnly&&
+                  !SAFE_NO_EFFECT_WORKFLOW_REJECTIONS.has(reason)
               };
               return result(id,{isError:true,
                 content:[{type:'text',text:JSON.stringify(diagnostic)}],

@@ -168,3 +168,10 @@ Contrato local inspecionado: `apps/forge/product/src/forge-contract.mjs`; revis�
 - PR #55 integrada na main em `d9e90ef232d992c8bc1586e90cd326d48f623aaa`; CI final #192 (`46013480399`) passou nos três jobs.
 - Host em `127.0.0.1:60821` mostrou Pages e a matriz rev36. Forge MCP: alpha48, 43 ferramentas, digest `b22875c2…`; contador de recibos incertos continuou em 1 sem replay.
 - `forge_project_pages_list` continua PARCIAL; totais da matriz: 32 PARCIAL, 10 NÃO TESTADA, 1 BLOQUEADA, zero APROVADA.
+
+
+## Reconciliação precisa para rejeições de Page — 2026-11-27 14:21 UTC
+
+- Fixture: `orchestrator_invalid_input`, título/conteúdo inválido, CAS obsoleta e no-op são rejeições sem execução e retornam `requiresReconciliation=false`; UPDATE sem confirmação e vínculo não confirmado preservam `true`.
+- Regressão MCP 1/1, busca/paginação Pages 3/3, `npm run check` e `git diff --check` passaram. O teste força SQLite a ignorar UPDATE e confirma que a revisão persistida não mudou. A suíte completa 53/53 é evidência do checkpoint anterior; esta extensão recebeu regressão direcionada.
+- Sem mutação no Achegue-se; ferramenta permanece PARCIAL, 32 PARCIAL, 10 NÃO TESTADA, 1 BLOQUEADA, zero APROVADA.
