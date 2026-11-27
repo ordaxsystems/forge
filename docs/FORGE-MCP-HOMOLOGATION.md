@@ -14,7 +14,7 @@ Revisão: 27/11/2026. Snapshot validado a partir da `main` remota; o renderer Ma
 - Auditoria read-only em 00:18 UTC: `forge_project_repositories` retornou `forge_edition_repository_root_not_selected`, sem grants externos e `executionAuthorized=false`; preflight confirmou `grantVerified=false`, `repository.urlRegistered=false` e leitura autenticada indisponível. O único projeto live é Achegue-se e `project_create` não está publicado. Testes de escrita duráveis aguardam root/grant ou sandbox autorizados; nenhum efeito foi tentado.
 - O código desta revisão está na `main` pelo commit `8e1a7b81a03ce9d21f245d25bda88540b6437d60`, filho do HEAD `2052e4e6e846863d982745b66c5eb06982658fe8`. GitHub reportou os checks `forge-git`, `edition-contract` e `forge-app` como sucesso e o workflow `Forge validation` de push como concluído com sucesso; o endpoint de status não contém status contexts. Isso não declara deploy ou release.
 - `OrdaX Forge` `0.2.0-alpha.42` é outra instância. A instância selecionada para todo trabalho e registro do Achegue-se é `Forge Achegue-se` acima. OrdaX MCP é opcional para desenvolver o Forge.
-- Estado atual das 98 linhas: 32 PARCIAL (chamada live observada, sem cumprir todos os critérios de aceite), 11 NÃO TESTADA, 22 BLOQUEADA por capabilities/Owner ausentes, 26 NÃO PUBLICADA NESTA EDIÇÃO e 7 NÃO PUBLICADA pelo App. Nenhuma operação foi aprovada.
+- Estado atual das 98 linhas: 32 PARCIAL (chamada live observada, sem cumprir todos os critérios de aceite), 10 NÃO TESTADA, 23 BLOQUEADA por capabilities/Owner ausentes, 26 NÃO PUBLICADA NESTA EDIÇÃO e 7 NÃO PUBLICADA pelo App. Nenhuma operação foi aprovada.
 - Leituras live de status/catálogo, Pages, Page↔Task, Tasks, atividade/memória e rascunho compartilhado responderam conforme os contratos; `forge_work_claim`, `forge_work_progress`, `forge_work_memory_set` e `forge_project_page_update` também foram exercitados na Task/Page existentes. `forge_project_page_task_links` exige exatamente um seletor; pedidos sem seletor ou com ambos foram rejeitados como esperado. Consultas com `pageId` isolado e `taskId` isolado retornaram o mesmo vínculo persistido. O schema agora declara a exclusividade via `oneOf`.
 - As 11 ferramentas live ainda não testadas são operações de escrita. `forge_projects_list` confirmou que a instância Achegue-se contém somente o projeto Achegue-se; `project_create` não está publicado nesta edição. Como não há alvo isolado e várias operações geram registros duráveis ou bindings imutáveis, seus testes live ficam adiados até existir um projeto sandbox autorizado. Os testes abaixo usam fixtures locais e não mudam a classificação live.
 - `forge_repository_document_snapshot` e `forge_repository_document_events` retornaram o rascunho compartilhado já listado na Task atribuída: snapshot na revisão salva 1 e um evento persistido até a revisão 1, ambos da fonte `canonical_forge_sqlite`. São evidências de leitura do Forge Store; `filesystemEffectVerified` permaneceu falso e nenhum arquivo do Achegue-se foi alterado.
@@ -64,13 +64,13 @@ R indica contrato read-only; W, operação com efeito ou mutação. sim/— desc
 | `forge_project_preflight` | `project_preflight` | R | sim | sim | sim | sim | sim | `projectId`, `orchestratorId` | 2 | PARCIAL |
 | `forge_discover` | `forge_discover` | R | sim | sim | sim | sim | sim | `projectId` | 11 | PARCIAL |
 | `forge_project_context` | `project_context` | R | sim | sim | sim | sim | sim | `projectId` | 6 | PARCIAL |
-| `forge_project_repositories` | `project_repositories` | R | sim | sim | sim | sim | sim | `projectId` | 2 | PARCIAL |
+| `forge_project_repositories` | `project_repositories` | R | sim | sim | sim | sim | sim | `projectId` | 2 | BLOQUEADA |
 | `forge_project_pages_list` | `project_pages_list` | R | sim | sim | sim | sim | sim | `projectId` | 4 | PARCIAL |
 | `forge_project_page_read` | `project_page_read` | R | sim | sim | sim | sim | sim | `projectId`, `pageId` | 3 | PARCIAL |
 | `forge_project_page_revisions` | `project_page_revisions` | R | sim | sim | sim | sim | sim | `projectId`, `pageId` | 1 | PARCIAL |
 | `forge_project_page_task_links` | `project_page_task_links` | R | sim | sim | sim | sim | sim | `projectId` | 2 | PARCIAL |
 | `forge_project_page_task_link_set` | `project_page_task_link_set` | W | sim | sim | sim | sim | sim | `requestId`, `projectId`, `pageId`, `taskId`, `linked` | 3 | PARCIAL |
-| `forge_project_page_create` | `project_page_create` | W | sim | sim | sim | sim | sim | `requestId`, `projectId`, `title` | 5 | NÃO TESTADA |
+| `forge_project_page_create` | `project_page_create` | W | sim | sim | sim | sim | sim | `requestId`, `projectId`, `title` | 5 | PARCIAL |
 | `forge_project_page_update` | `project_page_update` | W | sim | sim | sim | sim | sim | `requestId`, `projectId`, `pageId`, `expectedRevision` | 3 | PARCIAL |
 | `forge_project_presentation_set` | `project_presentation_set` | W | sim | sim | sim | sim | sim | `requestId`, `projectId`, `view` | 1 | PARCIAL |
 | `forge_repository_inspect` | `repository_inspect` | R | sim | sim | — | sim | sim | `projectId`, `taskId`, `claimToken`, `claimGeneration`, `repository` | 3 | BLOQUEADA |
@@ -434,3 +434,33 @@ R indica contrato read-only; W, operação com efeito ou mutação. sim/— desc
 - Após o restart, forge_app_ui_inspect retornou disponível: revisão f404dd85e15f7483, renderer 1920×1017 e dois painéis roláveis. Capturas nativas Chrome em 1920×1080 confirmaram Workbench em duas colunas e a Page 62 aberta; physicalPixelsVerified continua false no relatório MCP, portanto DOM e pixels são provas separadas.
 - Page canônica rev62, SHA-256 754adf8daa2c4363f6435ed5be1586a902f665d77778e6026cd07a0205e63984. Apresentação pelo Forge MCP: receipt command_977a6dca-c9c7-40f4-a05d-715189888577 succeeded, revisão 33, presentationOnly=true, sem claim, execução ou mudança de foco.
 - Nenhum arquivo, grant, processo, Run ou conteúdo do produto Achegue-se foi alterado.
+
+
+## Diff do contrato e catálogo live — 2026-11-27 05:28 UTC
+
+- Contrato da revisão `9e2222b860716a78f56f6d45db6da3a1cf64d245`: 98 operações. Catálogo Forge Achegue-se: 43 ferramentas, digest `d004f366302a0a94e6fa0807938e2b47183aaa065869b0affa1be5f4a4b475ba`; 43/43 nomes estão presentes no contrato local, zero live-only e 55 source-only; o catálogo live não expõe `operation`. O diff nominal completo e o estado ferramenta a ferramenta estão em [FORGE-MCP-TOOL-MATRIX.md](FORGE-MCP-TOOL-MATRIX.md).
+- Estado global após reconciliação desta edição: 31 PARCIAL, 11 NÃO TESTADA, 23 BLOQUEADA, 26 NÃO PUBLICADA NESTA EDIÇÃO, 7 NÃO PUBLICADA PELO APP; zero APROVADA. Das 43 live: 31 PARCIAL, 11 NÃO TESTADA e 1 BLOQUEADA.
+- `forge_project_repositories` respondeu com `forge_edition_repository_root_not_selected` e `executionAuthorized=false`; movida de PARCIAL para BLOQUEADA para a função que o laboratório requer. Não foi tentada leitura/escrita direta de arquivo.
+- Descoberta, contexto, repositórios e preflight passaram em chamadas serializadas depois de um lote amplo que retornou `INVALID_ARGUMENT`. Um novo par concorrente `forge_discover`+`forge_project_context` passou. A causa do lote anterior não foi atribuída.
+- 14 testes locais focados passaram: multiprojeto MCP 5/5; missões do projeto 2/2; gateway remoto Node 4/4; Owner remoto 3/3. São testes locais de fixture, não aprovação das ferramentas live.
+- `project_preflight` expõe elegibilidade da análise local em `blockers`; os gates externos continuam representados separadamente em `repository`, `runtime` e `gates`. A expectativa da fixture confirma essa semântica; não é registrada como defeito.
+- Achegue-se permanece `passive-app`, zero Runs, sem raiz/grant/portas Owner. O receipt histórico `command_fc74627a-d636-4524-8b0c-5a0e46fd4d3e` continua incerto e não foi repetido. Nenhum arquivo, grant, processo ou Run do produto foi alterado.
+- A Page dedicada foi criada via Forge MCP, lida de volta, vinculada à Task e apresentada; evidências e recibos estão registrados abaixo.
+
+## Page live da matriz e readback — 2026-11-27 05:45 UTC
+
+- Page criada: `page_1973db4b-1dfd-4e29-b761-d178e8dc4af3`, rev1, SHA-256 `90fe11de7b899080f2a7072d2d518f0354129c1ff557f009392e9e54f27d8e30`; receipt `command_db8c1f12-d657-45cb-b9c2-c8c8714bb36a` succeeded, `source=canonical_forge_sqlite`, `repositoryEffectVerified=false`.
+- Vínculo com a Task da missão persistiu por receipt `command_75a10980-c948-445c-af62-c3fc28636ad9`; readback encontrou o link e `taskExecutionVerified=false`.
+- Apresentação em Pages persistiu por receipt `command_30318381-d5c0-4d17-80af-501db08241ca`, revisão 34, `presentationOnly=true`, sem lease, execução ou mudança de foco.
+- CAS da Page por `forge_project_page_update`: receipt `command_5fe8d245-baca-4c44-b66f-1ee8390f455e` succeeded, `expectedRevision=1`, nova revisão 2, SHA-256 `4b28b97f32faca72a2d58b812fa39803f1ed2869ec1a195aec266727361d1d62`; conteúdo 11.907 caracteres. `forge_project_page_read` retornou o mesmo SHA, `forge_project_pages_list` confirmou duas Pages e a rev2, e `forge_project_page_revisions` retornou duas revisões.
+- Uma primeira consulta a `forge_project_page_task_links` sem `projectId` foi rejeitada pela validação de schema; a consulta corrigida com `projectId` e `pageId` passou. Nenhum efeito ocorreu na chamada rejeitada.
+- `forge_command_get` confirmou os quatro receipts de create, vínculo, apresentação e update como `succeeded`, sem reconciliação. O inspetor DOM após CAS reportou renderer rev `35e1dd3df5a65744fb3290c54a05a6c90279a655a9051b3db4c03a47b4439094`, título e seção do diff, viewport 1920×1017, sem truncamento; o relatório não prova pixels físicos.
+- Estado global: 32 PARCIAL, 10 NÃO TESTADA, 23 BLOQUEADA, 26 NÃO PUBLICADA NESTA EDIÇÃO e 7 NÃO PUBLICADA PELO APP; zero APROVADA. Matriz integral está persistida na Page rev2; os gates restantes continuam listados por ferramenta.
+
+## Reidratação e captura física da matriz — 2026-11-27 05:53 UTC
+
+- A Page da matriz foi atualizada por CAS para rev3; receipt `command_24b575d9-527f-4f64-ba64-4b7008297d75` succeeded, sem reconciliação. `forge_project_page_read` retornou rev3 e SHA-256 `488f8d775a6bfa36b0eb87437c172bcc37cf524a3c987789f7427a8b6c8179ed`, igual ao hash local do conteúdo de 12.324 caracteres.
+- `forge_project_pages_list` confirmou 2 Pages e a matriz na rev3; `forge_project_page_revisions` confirmou 3 revisões (1–3).
+- Reapresentação por `forge_project_presentation_set`: receipt `command_487bec49-3ec8-41f1-9887-c276c8ea7da1` succeeded, revisão 35, `presentationOnly=true`, sem lease, execução ou foco. `forge_command_get` confirmou esse receipt e o CAS rev3 como succeeded, sem reconciliação.
+- Após reapresentar, `forge_app_ui_inspect` passou com renderer hash `deed45f1366511eef90991f2427fc6817f1ceb1aae52489dc10870a022bd3b3d`, viewport 1920×1017, headings da matriz e `truncated=false`. Captura física separada no Chrome em 1920×1080 mostrou Achegue-se / Pages, matriz rev3 e o conteúdo; o campo do relatório MCP `physicalPixelsVerified` permanece false.
+- Esta captura resolve a verificação visual desta Page; ainda faltam baterias de inválidos/falhas, restart, persistência após restart e concorrência das operações conforme o gate por ferramenta.

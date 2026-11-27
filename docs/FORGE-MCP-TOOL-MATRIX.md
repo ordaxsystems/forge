@@ -1,0 +1,87 @@
+# Forge MCP — matriz das ferramentas publicadas
+
+- Snapshot live: **2026-11-27 05:28 UTC**
+- Instância: **Forge Achegue-se** (`5441123d-00f8-4707-b67d-6720f0e2eb7f`)
+- **0.2.0-alpha.48** · catálogo: **43 ferramentas** · digest: `d004f366302a0a94e6fa0807938e2b47183aaa065869b0affa1be5f4a4b475ba`
+Contrato local inspecionado: `apps/forge/product/src/forge-contract.mjs`, revisão `9e2222b860716a78f56f6d45db6da3a1cf64d245`.
+
+## Resultado do diff fonte ↔ live
+
+- A projeção local contém 98 operações; o catálogo da instância anuncia 43.
+- Os nomes das 43 ferramentas publicadas estão presentes na projeção local; o catálogo live não expõe um campo `operation`, então a comparação verificável aqui é nominal. Não há ferramentas extras live.
+- 55 operações da projeção local não aparecem no catálogo desta instância: `forge_app_view_status`, `forge_app_view_capture`, `forge_app_ui_click`, `forge_app_ui_fill`, `forge_app_ui_scroll`, `forge_project_view_capture`, `forge_project_view_probe`, `forge_project_view_live_inspect`, `forge_project_view_live_click`, `forge_project_view_live_fill`, `forge_repository_inspect`, `forge_repository_files_list`, `forge_repository_file_read`, `forge_repository_git_status`, `forge_repository_git_diff`, `forge_repository_git_log`, `forge_repository_git_branches`, `forge_repository_process_start`, `forge_repository_process_status`, `forge_repository_process_logs`, `forge_repository_process_list`, `forge_repository_process_stop`, `forge_repository_file_write`, `forge_repository_document_open`, `forge_repository_document_apply`, `forge_repository_document_save`, `forge_ordax_devices`, `forge_ordax_native_session_open`, `forge_ordax_repository_probe`, `forge_ordax_execution_preflight`, `forge_project_files_status`, `forge_project_development_status`, `forge_project_worktree_prepare`, `forge_project_worktree_review`, `forge_project_worktree_verify`, `forge_project_worktree_integrate`, `forge_work_accept`, `forge_project_command_run`, `forge_project_files_list`, `forge_project_file_read`, `forge_project_file_write`, `forge_repository_observe`, `forge_workspace_status`, `forge_workspace_snapshot`, `forge_workspace_bind`, `forge_project_create`, `forge_project_quick_create`, `forge_project_auto_title`, `forge_mission_create`, `forge_project_rename`, `forge_project_delete`, `forge_project_observation_set`, `forge_project_repository_set`, `forge_autonomous_dialogue_status`, `forge_proposals_list`.
+- A diferença é tratada como projeção/capacidade da edição, não como defeito de transporte. O inventário histórico de 98 operações e suas classificações permanece em [FORGE-MCP-HOMOLOGATION.md](FORGE-MCP-HOMOLOGATION.md).
+- Status live neste snapshot: 32 PARCIAL, 10 NÃO TESTADA, 1 BLOQUEADA; nenhuma APROVADA. A matriz histórica classifica separadamente as outras 55 operações fora do catálogo live.
+
+## Critério de homologação
+
+- **APROVADA** exige chamada live individual, contrato válido e inválido, limite de autoridade, falha/recuperação, recibo e readback, persistência, UI, restart e concorrência conforme aplicável.
+- **PARCIAL** significa chamada live e resultado observados; ainda falta pelo menos um desses gates.
+- **BLOQUEADA** significa que a ferramenta respondeu com uma pré-condição externa ausente que impede a função pretendida.
+- **NÃO TESTADA** significa que não há chamada live individual registrada nesta revisão.
+- Um resultado de fixture local não aprova uma ferramenta live. DOM do Forge MCP e pixels físicos são evidências separadas.
+- O campo `blockers` de `forge_project_preflight` representa impedimentos à elegibilidade da análise local registrada; a indisponibilidade externa aparece separadamente em `repository`, `runtime` e `gates`.
+
+## Matriz live de 43 ferramentas
+
+| Ferramenta | Estado | Evidência observada | Próximo gate |
+|---|---|---|---|
+| `forge_status` | PARCIAL | `passive-app`, zero Runs ativos, sem portas Owner de repositório/leitura/escrita/processo | Validar entradas inválidas e restart |
+| `forge_projects_list` | PARCIAL | Um projeto acessível: Achegue-se | Exercitar falha e mudança de escopo |
+| `forge_app_ui_inspect` | PARCIAL | DOM do renderer 1920×1017; `physicalPixelsVerified=false`; captura nativa separada confirmou a janela | Homologar estados de falha, reidratação e pixels após restart |
+| `forge_project_preflight` | PARCIAL | Uma Task, zero Runs, `grantVerified=false`, leitura autenticada indisponível; gates externos falsos | Cobrir inválidos/falhas e conferir a semântica de cada gate |
+| `forge_discover` | PARCIAL | Escopo Achegue-se lido; chamada concorrente em par com context passou | Exercitar entradas inválidas e restart |
+| `forge_project_context` | PARCIAL | Projeto e capacidades lidos; nenhuma porta Owner disponível | Exercitar estados de erro e restart |
+| `forge_project_repositories` | BLOQUEADA | Retornou `forge_edition_repository_root_not_selected`, `executionAuthorized=false` | Seleção legítima de raiz Owner e grant de leitura |
+| `forge_project_pages_list` | PARCIAL | Uma Page canônica, revisão 62 | Cobrir projeto vazio, falha e paginação |
+| `forge_project_page_read` | PARCIAL | Page 62 lida; SHA-256 `754adf8daa2c4363f6435ed5be1586a902f665d77778e6026cd07a0205e63984` | IDs inválidos, CAS concorrente e falha |
+| `forge_project_page_revisions` | PARCIAL | 62 revisões, readback da revisão corrente | IDs inválidos e limites de histórico |
+| `forge_project_page_task_links` | PARCIAL | Um vínculo Page↔Task, `taskExecutionVerified=false` | Seletores inválidos e estados sem vínculo |
+| `forge_project_page_task_link_set` | PARCIAL | Receipt idempotente de vínculo já existente | Desvincular/revincular em dado isolado e recuperar falha |
+| `forge_project_page_create` | PARCIAL | Receipt `command_db8c1f12-d657-45cb-b9c2-c8c8714bb36a` succeeded; Page `page_1973db4b-1dfd-4e29-b761-d178e8dc4af3`, rev1, SHA-256 `90fe11de7b899080f2a7072d2d518f0354129c1ff557f009392e9e54f27d8e30`, readback confirmado | Entrada inválida, falha/recuperação, persistência após restart e concorrência |
+| `forge_project_page_update` | PARCIAL | CAS `expectedRevision=1` succeeded; Page rev2 SHA-256 `4b28b97f32faca72a2d58b812fa39803f1ed2869ec1a195aec266727361d1d62`; readback conferido | CAS conflitante, conteúdo inválido, falha/recuperação e restart |
+| `forge_project_presentation_set` | PARCIAL | Receipt succeeded, revisão de apresentação 33, `presentationOnly=true` | Falha/reidratação e confirmação física pós-restart |
+| `forge_repository_document_list` | PARCIAL | Cinco rascunhos persistidos no Forge Store, todos `dirty=false` | Autoridade de repo real e UI de documento |
+| `forge_repository_document_snapshot` | PARCIAL | Snapshot SQLite canônico de `vite.config.ts`, revisão 1, `filesystemEffectVerified=false` | Snapshot de arquivo real com Owner autorizado |
+| `forge_repository_document_events` | PARCIAL | Um evento do documento no Store | Eventos de escrita real, inválida e falha |
+| `forge_project_memory` | PARCIAL | Memória estável lida; registro distingue receipt incerto e ausência de grants | Cobrir memória vazia e paginação |
+| `forge_project_memory_propose` | NÃO TESTADA | Sem chamada live individual | Proposta isolada, aceite/rejeição e readback |
+| `forge_project_administrator_snapshot` | PARCIAL | Snapshot SQLite: uma Task | Dados vazios, erro e persistência |
+| `forge_project_handoff` | PARCIAL | Handoff da Task/coordenador lido | Handoff com blockers e estado de erro |
+| `forge_project_activity` | PARCIAL | Feed de atividade lido | Paginação, filtros e cursor inválido |
+| `forge_orchestrators_list` | PARCIAL | Um coordenador em estado ready | Escopo vazio e paginação |
+| `forge_orchestrator_create` | NÃO TESTADA | Sem chamada live individual | Criar em projeto sandbox e verificar persistência |
+| `forge_orchestrator_pause` | NÃO TESTADA | Sem chamada live individual | Pausar/retomar em sandbox e verificar concorrência |
+| `forge_continuity_status` | PARCIAL | Continuidade disabled lida | Cobrir coordenador inválido, receipts e restart |
+| `forge_work_claim` | PARCIAL | Claim geração 106 liberada e relida | Concorrência de claim, token inválido e restart |
+| `forge_work_progress` | PARCIAL | Progress/checkpoint persistido por receipt em ciclos anteriores | Token/generation inválidos, conflito e readback |
+| `forge_work_memory_set` | PARCIAL | Memória estável atualizada e relida sob claim | Chave nova, CAS/claim expirado e recovery |
+| `forge_work_repositories` | PARCIAL | Metadado `washingtonmsdj/acheguese`; `executionAuthorized=false` | Distinguir metadado de grant com Owner real |
+| `forge_work_repositories_set` | NÃO TESTADA | Sem chamada live individual | Associar repositório sandbox e confirmar readback |
+| `forge_work_create` | NÃO TESTADA | Sem chamada live individual | Criar Work isolado e verificar plano/lista |
+| `forge_work_batch_create` | NÃO TESTADA | Sem chamada live individual | Lote atômico em projeto sandbox e rollback |
+| `forge_work_draft_set` | NÃO TESTADA | Sem chamada live individual | CAS de draft e readback em Task descartável |
+| `forge_work_dependency_set` | NÃO TESTADA | Sem chamada live individual | Dependência válida/ciclo em projeto sandbox |
+| `forge_work_list` | PARCIAL | Lista contém a Task da missão, sem Run ativo | Paginação, filtro e registros vazios |
+| `forge_work_plan` | PARCIAL | Um candidato pendente no plano | Plano vazio, limite e concorrência |
+| `forge_work_get` | PARCIAL | Task ready, sem Runs e sem draft alterado | Task inválida, histórico e restart |
+| `forge_work_messages` | PARCIAL | Leitura retornou zero mensagens | Cursor/página e Task inválida |
+| `forge_conversation_rotate` | NÃO TESTADA | Sem chamada live individual | Rotação em Task sandbox e readback |
+| `forge_work_failover_prepare` | NÃO TESTADA | Sem chamada live individual | Preparação sem dispatch e verificação de receipt |
+| `forge_command_get` | PARCIAL | Receipt histórico `uncertain` consultado sem replay | IDs ausentes/inválidos e reconciliação segura |
+
+## Registro deste snapshot
+
+- As leituras de descoberta, contexto, repositórios e preflight falharam com `INVALID_ARGUMENT` quando chamadas em um lote amplo; repetidas serialmente, passaram. Um novo par concorrente de `forge_discover` + `forge_project_context` passou em 2026-11-27 05:28 UTC. A causa do resultado anterior segue sem atribuição; não declarar defeito nem repetir receipt incerto.
+- O único projeto continua sem raiz Owner, URL autenticada, grants ou portas de leitura/escrita/processo. `forge_repository_document_*` é dado canônico do Forge Store, não prova efeito em filesystem.
+- O receipt `command_fc74627a-d636-4524-8b0c-5a0e46fd4d3e` continua `uncertain`; não foi repetido.
+- Testes locais dirigidos desta revisão: 14/14 passaram em `forge-multiproject-mcp.test.mjs` (5), `forge-project-missions.test.mjs` (2), `forge-node-remote-gateway.test.mjs` (4), `forge-edition-remote-owner.test.mjs` (3). São fixtures/testes locais, não aprovação das 43 ferramentas live.
+- Nenhum arquivo, grant, Run, processo ou estado de produto do Achegue-se foi alterado neste snapshot. Page dedicada criada, vinculada à Task e apresentada; o corpo integral da matriz está publicado por CAS, e a revisão do repositório acompanha este registro.
+
+## Registro desta Page no Forge
+
+- Page `page_1973db4b-1dfd-4e29-b761-d178e8dc4af3`: criação rev1 SHA `90fe11de7b899080f2a7072d2d518f0354129c1ff557f009392e9e54f27d8e30`, receipt `command_db8c1f12-d657-45cb-b9c2-c8c8714bb36a`; CAS update rev2 SHA `4b28b97f32faca72a2d58b812fa39803f1ed2869ec1a195aec266727361d1d62`, receipt `command_5fe8d245-baca-4c44-b66f-1ee8390f455e`. Ambos succeeded e foram relidos.
+- Vínculo Page↔Task receipt `command_75a10980-c948-445c-af62-c3fc28636ad9` succeeded; readback confirmou `taskExecutionVerified=false`.
+- Apresentação em Pages receipt `command_30318381-d5c0-4d17-80af-501db08241ca` succeeded na revisão 34, `presentationOnly=true`, sem execução/foco.
+- `forge_app_ui_inspect` após o CAS reportou renderer rev `35e1dd3df5a65744fb3290c54a05a6c90279a655a9051b3db4c03a47b4439094`, DOM com título e seção de diff, viewport 1920×1017, sem truncamento; `physicalPixelsVerified=false` e sem captura física nova desta Page.
+- A consulta de vínculos sem `projectId` foi rejeitada por schema; repetir com `projectId` e `pageId` passou. A chamada rejeitada não produziu efeito.
