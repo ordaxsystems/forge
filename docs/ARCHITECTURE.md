@@ -97,3 +97,7 @@ Arquitetura global neste documento; Canvas e Pages definem seus próprios contra
 A edição possui um mapa de navegação opcional em editions/<id>/workspace.json, validado pelo ForgeEditionWorkspaceGuide. Ele contém exclusivamente títulos, descrições de navegação e caminhos de arquivos/diretórios da fonte verdadeira do projeto — nenhum status de lifecycle, grant, token, execução ou release. O único Host/Store/MCP permanece inalterado, e o OrdaX não recebe um frontend paralelo.
 
 A matriz de homologação do Forge MCP em FORGE-MCP-HOMOLOGATION.md registra catálogo, projeções e evidências por ferramenta; ela acompanha o estado sem alterar as regras de autoridade daqui.
+
+## 10. Apresentação segura de Markdown
+
+Pages e relatos do Workbench usam o módulo compartilhado `forge-markdown-view.mjs`. Ele apresenta headings, parágrafos, listas, citações, tabelas, links HTTP(S), código cercado e separadores sem interpretar HTML salvo como markup executável. URLs inseguras e sintaxe de imagem permanecem texto; a prévia não carrega imagens remotas. A Page mantém o Markdown original no editor e oculta da prévia o heading que repete seu título. Alterações futuras devem preservar essa fronteira e cobrir renderização, links e blocos com testes.
