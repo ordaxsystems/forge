@@ -70,7 +70,8 @@ export function inspectForgeAppUiDom(command={mode:'inspect'}){
         width:Math.round(r.width),height:Math.round(r.height)}};
   });
   const scrollRaw=[document.scrollingElement,
-    ...document.querySelectorAll('main,section,aside,nav,div,[role="region"]')]
+    ...document.querySelectorAll(
+      'main,section,aside,nav,div,ol,ul,pre,textarea,[role="region"],[role="list"],[role="textbox"]')]
     .filter(Boolean).filter((el,i,list)=>list.indexOf(el)===i)
     .filter(el=>(el===document.scrollingElement||visible(el))&&
       el.scrollHeight>el.clientHeight+8).slice(0,24);
