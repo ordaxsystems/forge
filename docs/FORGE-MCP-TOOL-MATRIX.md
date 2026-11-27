@@ -1,9 +1,9 @@
 # Forge MCP — matriz das ferramentas publicadas
 
-- Snapshot live: **2026-11-27 13:35 UTC**
+- Snapshot live: **2026-11-27 14:00 UTC**
 - Instância: **Forge Achegue-se** (`5441123d-00f8-4707-b67d-6720f0e2eb7f`)
 - **0.2.0-alpha.48** · catálogo: **43 ferramentas** · digest: `b22875c2d9031481c4e1f2f8f488bd92b97f4fd236820cdcc0cce1e2073abf2d`
-Contrato local inspecionado: `apps/forge/product/src/forge-contract.mjs`, revisão `9e2222b860716a78f56f6d45db6da3a1cf64d245`.
+Contrato local inspecionado: `apps/forge/product/src/forge-contract.mjs`; revisão principal validada `d9e90ef232d992c8bc1586e90cd326d48f623aaa`.
 
 ## Resultado do diff fonte ↔ live
 
@@ -161,9 +161,10 @@ Contrato local inspecionado: `apps/forge/product/src/forge-contract.mjs`, revis�
 - Classificação mantida: `forge_project_pages_list` PARCIAL; totais 32 PARCIAL, 10 NÃO TESTADA, 1 BLOQUEADA, zero APROVADA. A rejeição com detalhe em `forge_action_status` fecha apenas esse cenário de entrada inválida; não conclui os demais gates.
 
 
-## Diagnóstico seguro de argumentos e CAS Pages — 2026-11-27 14:00 UTC
+## Diagnóstico seguro de argumentos e CAS Pages — 2026-11-27 14:13 UTC
 
-- Cobertura no fixture local: rejeições de schema, título com controle, Markdown acima de 64 KiB em UTF-8, conflito de revisão, atualização sem mudança e vínculo cujo estado não pôde ser relido; suíte completa `orchestrator-service` 53/53, busca/paginação Pages 3/3 e `npm run check` OK.
-- O adaptador devolve códigos fixos e próximos passos seguros. Escritas rejeitadas preservam `requiresReconciliation=true`; a validação não reenvia pedido nem expõe conteúdo. Nenhuma operação de escrita foi chamada no Achegue-se.
-- UI real do Host mostrou Pages/matriz rev36; catálogo 43/digest `b22875c2…`. Classificação permanece PARCIAL; totais 32 PARCIAL, 10 NÃO TESTADA, 1 BLOQUEADA, zero APROVADA.
-- PR #55, baseado em `d7443bccb61c0ff4ef443d58f009a38f942e0504`, recebeu CI verde 3/3 no run 46012586371 (#191); a atualização posterior registra a suíte completa 53/53.
+- Fixture local cobriu rejeições de schema, título com controle, Markdown UTF-8 acima de 64 KiB, conflito de revisão, atualização sem mudança e vínculo sem confirmação. `orchestrator-service` 53/53, busca/paginação Pages 3/3 e `npm run check` OK.
+- O adaptador expõe códigos fixos e próximos passos; não devolve argumentos ou conteúdo privado. Escritas com resultado incerto mantêm `requiresReconciliation=true`. Nenhuma escrita foi enviada ao Achegue-se.
+- PR #55 integrada na main em `d9e90ef232d992c8bc1586e90cd326d48f623aaa`; CI final #192 (`46013480399`) passou nos três jobs.
+- Host em `127.0.0.1:60821` mostrou Pages e a matriz rev36. Forge MCP: alpha48, 43 ferramentas, digest `b22875c2…`; contador de recibos incertos continuou em 1 sem replay.
+- `forge_project_pages_list` continua PARCIAL; totais da matriz: 32 PARCIAL, 10 NÃO TESTADA, 1 BLOQUEADA, zero APROVADA.
