@@ -20,6 +20,7 @@ const STATIC_FILES = new Map([
   ['/forge-shared-document-ui.mjs',['desktop/forge-shared-document-ui.mjs','text/javascript; charset=utf-8']],
 ['/forge-workbench-panels.mjs',['desktop/forge-workbench-panels.mjs','text/javascript; charset=utf-8']],
   ['/forge-pages-ui.mjs',['desktop/forge-pages-ui.mjs','text/javascript; charset=utf-8']],
+  ['/forge-markdown-view.mjs',['desktop/forge-markdown-view.mjs','text/javascript; charset=utf-8']],
   ['/orchestrator-ui.mjs',['desktop/orchestrator-ui.mjs','text/javascript; charset=utf-8']],
   ['/host-browser-bridge.js',['desktop/host-browser-bridge.js','text/javascript; charset=utf-8']],
   ['/src/product-brand.mjs',['src/product-brand.mjs','text/javascript; charset=utf-8']],

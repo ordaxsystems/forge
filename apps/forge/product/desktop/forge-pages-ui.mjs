@@ -1,5 +1,7 @@
 // Canonical Forge Pages UI. A renderer of the existing Project/Space Store,
 // never a second writer, local replica, provider loop, or repository editor.
+import {renderForgeMarkdown} from './forge-markdown-view.mjs';
+
 const PAGE_SCHEMA='forge.project-page/1';
 const LIST_SCHEMA='forge.project-page-list/1';
 const BYTE_LIMIT=65536;
@@ -119,7 +121,10 @@ export function mountForgePagesUi({invoke,getProjectId,onRefresh}={}){
         const status=element('p','fd-page-notice',message);
         status.setAttribute('role','status');host.append(status);
       }
-      host.append(element('pre','fd-page-markdown',selected.content));
+      const preview=element('article','fd-page-preview fd-markdown');
+      preview.setAttribute('aria-label','Conteúdo da Page');
+      renderForgeMarkdown(preview,selected.content,{omitHeading:selected.title});
+      host.append(preview);
       const linked=element('section','fd-page-linked-tasks');
       linked.append(element('h4','fd-page-title','Tasks relacionadas'));
       if(linksError)note(linked,linksError);

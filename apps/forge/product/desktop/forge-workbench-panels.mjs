@@ -1,5 +1,7 @@
 // One project event feed over the canonical Forge SQLite Store. The only
 // local input is an authenticated UI note; it never sends GPT or edits files.
+import {renderForgeMarkdown} from './forge-markdown-view.mjs';
+
 export function mountForgeWorkbenchPanels({api,getProjectId,onPreviewChange}={}){
   const el=id=>document.getElementById(id);
   const list=el('forgeLiveNarrationList'),status=el('forgeLiveNarrationStatus');
@@ -52,41 +54,6 @@ export function mountForgeWorkbenchPanels({api,getProjectId,onPreviewChange}={})
     return Number.isFinite(date.getTime())
       ?date.toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'}):'';
   };
-  function inline(host,text){
-    for(const part of String(text).split(/(\*\*[^*]+\*\*|`[^`]+`)/g)){
-      if(!part)continue;
-      if(part.startsWith('**')&&part.endsWith('**')){
-        const strong=document.createElement('strong');
-        strong.textContent=part.slice(2,-2);host.append(strong);
-      }else if(part.startsWith('`')&&part.endsWith('`')){
-        const code=document.createElement('code');
-        code.textContent=part.slice(1,-1);host.append(code);
-      }else host.append(document.createTextNode(part));
-    }
-  }
-  function markdown(host,content){
-    let ul=null,code=null;
-    for(const line of String(content).split(/\r?\n/)){
-      if(line.trim().startsWith('```')){
-        if(code){host.append(code);code=null}else code=document.createElement('pre');
-        ul=null;continue;
-      }
-      if(code){code.textContent+=line+'\n';continue;}
-      if(!line.trim()){ul=null;continue;}
-      const heading=/^#{1,3}\s+(.+)$/.exec(line);
-      const bullet=/^[-*]\s+(.+)$/.exec(line);
-      if(heading){ul=null;const h=document.createElement('h4');inline(h,heading[1]);host.append(h);}
-      else if(bullet){
-        if(!ul){ul=document.createElement('ul');host.append(ul);}
-        const li=document.createElement('li');inline(li,bullet[1]);ul.append(li);
-      }else{
-        ul=null;
-        const p=document.createElement(line.trim().startsWith('|')?'pre':'p');
-        inline(p,line);host.append(p);
-      }
-    }
-    if(code)host.append(code);
-  }
   function reset(){
     project=null;previous=[];recent=[];cursor=null;selectedTask=null;historyLoaded=false;pendingCount=0;contextVerified=false;taskTitle=null;
     list.replaceChildren();reportExpansion.clear();status.textContent='Aguardando registros da Task';
@@ -130,7 +97,7 @@ export function mountForgeWorkbenchPanels({api,getProjectId,onPreviewChange}={})
       const stamp=document.createElement('time');stamp.textContent=time(entry.createdAt);
       head.append(actor,label,stamp);
       const body=document.createElement('div');body.className='fd-workbench-markdown';
-      markdown(body,entry.content);
+      renderForgeMarkdown(body,entry.content);
       li.append(head);
       if(!userNote&&entry.kind==='checkpoint'&&entry.content.length>180){
         const detail=document.createElement('details'),summary=document.createElement('summary');

@@ -6,7 +6,8 @@ import {forgePageInput,forgePageReadback,mountForgePagesUi} from '../desktop/for
 test('Page save and conflict notices precede long Markdown and editor fields',()=>{
   const code=readFileSync(new URL('../desktop/forge-pages-ui.mjs',import.meta.url),'utf8');
   assert.match(code,/host\.append\(title\);\s*if\(message\)\{[\s\S]{0,180}host\.append\(status\);[\s\S]{0,70}host\.append\(form\);/);
-  assert.match(code,/host\.append\(actions\);\s*if\(message\)\{[\s\S]{0,180}host\.append\(status\);[\s\S]{0,80}host\.append\(element\('pre','fd-page-markdown'/);
+  assert.match(code,/host\.append\(actions\);\s*if\(message\)\{[\s\S]{0,180}host\.append\(status\);[\s\S]{0,140}element\('article','fd-page-preview fd-markdown'\)/);
+  assert.match(code,/renderForgeMarkdown\(preview,selected\.content,\{omitHeading:selected\.title\}\)/);
 });
 
 test('Page detail renders only verified Task references and keeps writes MCP-only',()=>{

@@ -32,6 +32,10 @@ test('Node Forge Host serves the exact real renderer editor module (no missing-i
   assert.equal(pages.status,200,'Pages editor must load through the canonical Host');
   assert.match(pages.headers.get('content-type'),/^text\/javascript/);
   assert.match(await pages.text(),/mountForgePagesUi/);
+  const markdown=await fetch(origin+'/forge-markdown-view.mjs');
+  assert.equal(markdown.status,200,'Pages and Workbench Markdown renderer must load through the canonical Host');
+  assert.match(markdown.headers.get('content-type'),/^text\/javascript/);
+  assert.match(await markdown.text(),/renderForgeMarkdown/);
   const original=await fetch(origin+'/ui.js');
   assert.equal(original.status,200);
   const unknown=await fetch(origin+'/desktop/forge-shared-document-ui.mjs');

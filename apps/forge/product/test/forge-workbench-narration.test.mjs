@@ -115,7 +115,11 @@ test('Forge workbench is one three-column renderer with safe progress and verifi
   assert.match(previewUi,/file\?\.projectId!==projectId/);
   assert.match(previewUi,/file\?\.path!=='index\.html'/);
   assert.match(previewUi,/frame\.setAttribute\('sandbox',''\)/);
-  assert.match(module,/\.textContent=part\.slice\(2,-2\)/);
+  assert.match(module,/import \{renderForgeMarkdown\} from '\.\/forge-markdown-view\.mjs'/);
+  assert.match(module,/renderForgeMarkdown\(body,entry\.content\)/);
+  const markdown=read('../desktop/forge-markdown-view.mjs');
+  assert.match(markdown,/createTextNode/);
+  assert.doesNotMatch(markdown,/innerHTML\s*=/);
   assert.doesNotMatch(module,/innerHTML\s*=/);
   assert.doesNotMatch(module,/document\.write\(/);
   assert.doesNotMatch(module,/window\.focus\(/);
