@@ -47,6 +47,29 @@
     "electron-builder": "^26.15.3",
     "esbuild": "0.28.2"
   },
+  "overrides": {
+    "app-builder-lib": {
+      "minimatch": "11.0.1"
+    },
+    "@electron/universal": {
+      "minimatch": "11.0.1"
+    },
+    "@electron/asar": {
+      "minimatch": "3.1.5",
+      "glob": {
+        "minimatch": "3.1.5"
+      }
+    },
+    "dir-compare@4.2.0": {
+      "minimatch": "3.1.5"
+    },
+    "filelist@1.0.6": {
+      "minimatch": "5.1.9"
+    },
+    "glob@7.2.3": {
+      "minimatch": "3.1.5"
+    }
+  },
   "engines": {
     "node": ">=22.13.0"
   },
