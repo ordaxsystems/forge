@@ -7,10 +7,11 @@ const SAFE_APP_CAPTURE_ERRORS=Object.freeze({
   forge_app_view_renderer_occluded:'The Forge application renderer is minimized or hidden. For authorized project evidence, use forge_project_view_capture; for an already open Task HTML View, use forge_project_view_live_inspect. Neither requires bringing Forge to the foreground.',
   forge_app_view_capture_timeout:'The Forge application renderer did not return pixels. Inspect forge_app_view_status and use an authorized project preview or live DOM inspection instead of repeating the same capture.'
 });
-// These are fixed workflow contract codes, not exception messages from a
+// These are fixed tool/workflow contract codes, not exception messages from a
 // filesystem, provider, token, project name or user-supplied input. Never
 // forward arbitrary errors or reveal the private draft body.
 const SAFE_WORKFLOW_REJECTION=Object.freeze({
+  orchestrator_invalid_input:'The arguments do not match the Forge tool contract. Recheck the published schema, types, required fields and bounds; reconcile any rejected write before retrying.',
   task_draft_revision_conflict:'Read forge_work_get.draftState and use only the next revision. Preserve any newer draft.',
   orchestrator_work_already_started:'Inspect the existing work, Runs and receipts; never resend or create a duplicate Task.',
   orchestrator_parallel_draft_required:'Inspect each child with forge_work_get; prepare missing drafts with revision compare-and-set.',
@@ -25,6 +26,11 @@ const SAFE_WORKFLOW_REJECTION=Object.freeze({
   forge_page_link_selector_required:'Supply exactly one of pageId or taskId, then retry the read.',
   forge_page_cursor_invalid:'This Page-list cursor is invalid for this project or query. Restart the listing without a cursor.',
   forge_page_query_invalid:'The Page search query is invalid. Use at most 120 characters and one to eight searchable terms, or clear it to list all Pages.',
+  forge_page_title_invalid:'The Page title must be 1-180 characters, without control characters or leading/trailing whitespace.',
+  forge_page_content_invalid:'Page Markdown must be UTF-8 text no larger than 64 KiB.',
+  forge_page_revision_conflict:'The Page changed since expectedRevision. Read its current revision and resolve the conflict before updating; do not overwrite blindly.',
+  forge_page_no_change:'The requested update leaves the Page unchanged. Provide different title or content.',
+  forge_page_link_state_unverified:'The requested Page-to-Task link state could not be confirmed. Read forge_project_page_task_links before considering another write.',
   forge_page_unavailable:'This Page is unavailable in the selected project. Confirm its identity with forge_project_pages_list; no Page data was returned.',
   forge_page_project_unavailable:'The selected project is unavailable. Confirm the project identity with forge_projects_list.',
   forge_page_task_unavailable:'This Task is unavailable in the selected project. Confirm its identity with forge_work_list.',

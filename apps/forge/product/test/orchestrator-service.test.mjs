@@ -1141,6 +1141,64 @@ test('MCP reports safe Page-list cursor and query validation failures',async t=>
   assert.equal(f.store.db.prepare('SELECT COUNT(*) n FROM messages').get().n,0);
 });
 
+test('MCP exposes safe Page argument and CAS diagnostics',async t=>{
+  const f=fixture(t),a=await project(f);
+  const page=f.service.projectPages.create({projectId:a.p,title:'Page fixture',content:'fixture body'});
+  const mcp=createOrchestratorMcp({service:f.service,getContext:()=>f.context});
+  const rpc=(id,name,args)=>mcp.handle({jsonrpc:'2.0',id,method:'tools/call',params:{name,arguments:args}});
+  const initialized=await mcp.handle({jsonrpc:'2.0',id:1,method:'initialize',
+    params:{protocolVersion:'2025-11-25',capabilities:{},clientInfo:{name:'test',version:'1'}}});
+  assert.ok(initialized.result.serverInfo);
+  await mcp.handle({jsonrpc:'2.0',method:'notifications/initialized'});
+
+  const cases=[
+    {name:'forge_project_pages_list',args:{projectId:a.p,limit:0},reason:'orchestrator_invalid_input',
+      recovery:'The arguments do not match the Forge tool contract. Recheck the published schema, types, required fields and bounds; reconcile any rejected write before retrying.',requiresReconciliation:false},
+    {name:'forge_project_page_read',args:{projectId:a.p,pageId:'page_invalid'},reason:'orchestrator_invalid_input',
+      recovery:'The arguments do not match the Forge tool contract. Recheck the published schema, types, required fields and bounds; reconcile any rejected write before retrying.',requiresReconciliation:false},
+    {name:'forge_project_page_task_link_set',args:{requestId:'invalid_link_type',projectId:a.p,
+      pageId:page.pageId,taskId:a.w,linked:'yes'},reason:'orchestrator_invalid_input',
+      recovery:'The arguments do not match the Forge tool contract. Recheck the published schema, types, required fields and bounds; reconcile any rejected write before retrying.',requiresReconciliation:true},
+    {name:'forge_project_page_create',args:{requestId:'invalid_page_title',projectId:a.p,
+      title:'invalid\u0001title',content:''},reason:'forge_page_title_invalid',
+      recovery:'The Page title must be 1-180 characters, without control characters or leading/trailing whitespace.',requiresReconciliation:true},
+    {name:'forge_project_page_create',args:{requestId:'invalid_page_content',projectId:a.p,
+      title:'Oversized UTF-8 content',content:'😀'.repeat(16385)},reason:'forge_page_content_invalid',
+      recovery:'Page Markdown must be UTF-8 text no larger than 64 KiB.',requiresReconciliation:true},
+    {name:'forge_project_page_update',args:{requestId:'stale_page_revision',projectId:a.p,
+      pageId:page.pageId,expectedRevision:2,title:'New title'},reason:'forge_page_revision_conflict',
+      recovery:'The Page changed since expectedRevision. Read its current revision and resolve the conflict before updating; do not overwrite blindly.',requiresReconciliation:true},
+    {name:'forge_project_page_update',args:{requestId:'unchanged_page_revision',projectId:a.p,
+      pageId:page.pageId,expectedRevision:1,title:page.title,content:page.content},reason:'forge_page_no_change',
+      recovery:'The requested update leaves the Page unchanged. Provide different title or content.',requiresReconciliation:true}
+  ];
+  for(let i=0;i<cases.length;i++){
+    const item=cases[i],result=await rpc(i+2,item.name,item.args);
+    assert.equal(result.result.isError,true,item.reason);
+    assert.deepEqual(result.result.structuredContent,{
+      schema:'ordax.forge.mcp-workflow-rejection/1',status:'rejected',
+      reason:item.reason,recovery:item.recovery,
+      requiresReconciliation:item.requiresReconciliation
+    });
+    assert.equal(JSON.stringify(result).includes('oversized UTF-8'),false);
+  }
+
+  f.store.db.exec(`CREATE TRIGGER ignore_page_link_test BEFORE INSERT ON forge_project_page_task_links
+    BEGIN SELECT RAISE(IGNORE); END;`);
+  const uncertain=await rpc(9,'forge_project_page_task_link_set',{
+    requestId:'unverified_page_link',projectId:a.p,pageId:page.pageId,taskId:a.w,linked:true
+  });
+  assert.deepEqual(uncertain.result.structuredContent,{
+    schema:'ordax.forge.mcp-workflow-rejection/1',status:'rejected',
+    reason:'forge_page_link_state_unverified',
+    recovery:'The requested Page-to-Task link state could not be confirmed. Read forge_project_page_task_links before considering another write.',
+    requiresReconciliation:true
+  });
+  assert.equal(f.store.db.prepare('SELECT COUNT(*) n FROM forge_project_pages').get().n,1);
+  assert.equal(f.store.db.prepare('SELECT COUNT(*) n FROM forge_project_page_task_links').get().n,0);
+  assert.equal(f.store.db.prepare('SELECT COUNT(*) n FROM runs').get().n,0);
+  assert.equal(f.store.db.prepare('SELECT COUNT(*) n FROM messages').get().n,0);
+});
 test('Live native View MCP uses SQLite receipts and never replays uncertain clicks',async t=>{
   const f=fixture(t),a=await project(f);
   let calls=0,clicked=0;
