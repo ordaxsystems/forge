@@ -170,6 +170,15 @@ Contrato local inspecionado: `apps/forge/product/src/forge-contract.mjs`; revis�
 - `forge_project_pages_list` continua PARCIAL; totais da matriz: 32 PARCIAL, 10 NÃO TESTADA, 1 BLOQUEADA, zero APROVADA.
 
 
+## Limite UTF-8 das Pages e publicação do contrato MCP — 2026-11-27 18:16 UTC
+
+- A implementação canônica limita Markdown a 65.536 bytes UTF-8 (`Buffer.byteLength`); o schema MCP também permite `maxLength=65.536` caracteres, então texto multibyte pode cumprir o schema e exceder a validação do App. Create e update agora explicam o limite em bytes no tool e no campo `content`; o comportamento de escrita e as autorizações não mudaram.
+- A tentativa de anexar este registro à matriz Achegue-se rev42 não alterou a Page. Cálculo do payload: 65.363 caracteres/66.709 bytes, 1.173 bytes acima do limite. A evidência foi preservada em Page de apoio Forge MCP `page_efd66495-14c6-4018-a01c-382287226771`, rev4, SHA-256 `592d5656ee15f6b97bbcabe65dbab7e908f4162d907884e01c236c19bb0445da`, ligada à Task da missão.
+- Cobertura local: Pages + compatibilidade Runtime 7/7; diagnóstico MCP oversized 1/1; `npm run check` e `git diff --check` passaram. Host Achegue-se reiniciado da revisão local, mesma instância alpha48; catálogo 43, digest `13cd2ea49a3779a2976ea2da1cdca938a3b75e9d4d912aa4d8baf609d052f36b`. `forge_project_page_update` live CAS rev1→rev2 succeeded e readback confirmado; captura física da UI e relatório DOM MCP foram mantidos como evidências separadas.
+- PR #60, criada sobre main `71d08d4e9e022448a396427d8d80c0d55c52733f`, teve o commit de código/teste `4142829c4baa2bcbf161a5f28be4eda23b3ca021` validado pelo workflow `Forge validation` run 202: `forge-app`, `edition-contract` e `forge-git` passaram. Esta anotação entra no mesmo PR; seus checks serão executados novamente. A PR permanece aberta, sem merge.
+- O estado da matriz live continua 32 PARCIAL, 10 NÃO TESTADA, 1 BLOQUEADA e zero APROVADA. Nenhum grant, Run, processo ou dado funcional do Achegue-se foi alterado.
+
+
 ## Reconciliação precisa para rejeições de Page — 2026-11-27 14:21 UTC
 
 - Fixture: `orchestrator_invalid_input`, título/conteúdo inválido, CAS obsoleta e no-op são rejeições sem execução e retornam `requiresReconciliation=false`; UPDATE sem confirmação e vínculo não confirmado preservam `true`.
