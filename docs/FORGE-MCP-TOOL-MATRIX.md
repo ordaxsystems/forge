@@ -70,7 +70,7 @@ Contrato local inspecionado: `apps/forge/product/src/forge-contract.mjs`, revis�
 | `forge_work_failover_prepare` | NÃO TESTADA | Sem chamada live individual | Preparação sem dispatch e verificação de receipt |
 | `forge_command_get` | PARCIAL | Receipt histórico `uncertain` consultado sem replay | IDs ausentes/inválidos e reconciliação segura |
 
-## Registro deste snapshot
+## Registro do snapshot anterior — 2026-11-27 05:28 UTC
 
 - As leituras de descoberta, contexto, repositórios e preflight falharam com `INVALID_ARGUMENT` quando chamadas em um lote amplo; repetidas serialmente, passaram. Um novo par concorrente de `forge_discover` + `forge_project_context` passou em 2026-11-27 05:28 UTC. A causa do resultado anterior segue sem atribuição; não declarar defeito nem repetir receipt incerto.
 - O único projeto continua sem raiz Owner, URL autenticada, grants ou portas de leitura/escrita/processo. `forge_repository_document_*` é dado canônico do Forge Store, não prova efeito em filesystem.
