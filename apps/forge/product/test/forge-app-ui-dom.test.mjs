@@ -26,18 +26,26 @@ function withAppDom(run) {
     {type:'text',name:'api_key',value:'nao-expor-123'});
   const prompt=element('TEXTAREA','coordinatorPrompt',153,'Mensagem');
   prompt.scrollHeight=900;prompt.clientHeight=240;
+  prompt.overflowY='auto';
   const select=element('SELECT','filter',197,'Filtro');
   select.options=[{value:'all',textContent:'Todos'},{value:'active',textContent:'Ativos'}];
   select.value='all';
   const scroller=element('DIV','navigationRail',0,'Navegação');
   scroller.scrollHeight=1200;scroller.clientHeight=300;
+  scroller.overflowY='visible';
   const feed=element('OL','feedList',230,'Atividade');
   feed.scrollHeight=1500;feed.clientHeight=320;
+  feed.overflowY='scroll';
+  const overflowVisible=element('DIV','overflowVisibleCard',270,'Card expandido');
+  overflowVisible.scrollHeight=900;overflowVisible.clientHeight=240;
+  const overflowHidden=element('DIV','overflowHiddenCard',310,'Card recortado');
+  overflowHidden.scrollHeight=900;overflowHidden.clientHeight=240;
+  overflowHidden.overflowY='hidden';
   const heading=element('H1','title',0,'Meus projetos');
   const controls=[button,field,privateInput,prompt,select];
   const doc={title:'Forge',scrollingElement:scroller,
     querySelectorAll:selector=>selector.startsWith('button,')?controls:
-      selector.startsWith('main,')?[scroller,feed,prompt]:
+      selector.startsWith('main,')?[scroller,feed,prompt,overflowVisible,overflowHidden]:
       selector.startsWith('h1,')?[heading]:[],
     elementFromPoint:(_x,y)=>{
       if(underOverlay)return heading;
@@ -47,7 +55,8 @@ function withAppDom(run) {
       })||null;
     }};
   const globals={document:doc,location:{origin:'file:'},
-    getComputedStyle:()=>({display:'block',visibility:'visible',opacity:'1'}),
+    getComputedStyle:element=>({display:'block',visibility:'visible',opacity:'1',
+      overflowY:element.overflowY??'visible'}),
     innerWidth:640,innerHeight:460};
   const original=Object.fromEntries(Object.keys(globals).map(key=>
     [key,Object.getOwnPropertyDescriptor(globalThis,key)]));
@@ -80,6 +89,8 @@ test('real app UI inspector exposes bounded accessible controls but never secret
     assert.equal(observed.state.scrollable[0].id,'navigationRail');
     assert.deepEqual(observed.state.scrollable.slice(1).map(x=>x.id),
       ['feedList','coordinatorPrompt']);
+    assert.equal(observed.state.scrollable.some(x=>
+      ['overflowVisibleCard','overflowHiddenCard'].includes(x.id)),false);
   });
 });
 
