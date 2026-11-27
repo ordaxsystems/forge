@@ -38,11 +38,13 @@ const SAFE_WORKFLOW_REJECTION=Object.freeze({
   orchestrator_work_unavailable:'This Task is unavailable in the selected project. Confirm its identity with forge_work_list.',
   orchestrator_unavailable:'This coordinator is unavailable in the selected project. Confirm its identity with forge_orchestrators_list.',
   orchestrator_project_unavailable:'This project is unavailable in the current Forge session. Confirm its identity with forge_projects_list.',
-  orchestrator_command_unavailable:'This command receipt is unavailable to the current Forge client. Check recorded receipts in forge_project_administrator_snapshot or forge_project_handoff; do not replay the command.'
+  orchestrator_command_unavailable:'This command receipt is unavailable to the current Forge client. Check recorded receipts in forge_project_administrator_snapshot or forge_project_handoff; do not replay the command.',
+  forge_work_claim_not_owned:'This Task claim token or generation is not current. Read forge_work_get and use only the matching live claim; if another chat owns it, wait for release or expiry.'
 });
 const SAFE_NO_EFFECT_WORKFLOW_REJECTIONS=new Set([
   'orchestrator_invalid_input','forge_page_title_invalid',
-  'forge_page_content_invalid','forge_page_revision_conflict','forge_page_no_change'
+  'forge_page_content_invalid','forge_page_revision_conflict','forge_page_no_change',
+  'forge_work_claim_not_owned'
 ]);
 // MCP tools/lifecycle adapter hosted by the App. The host supplies the trusted
 // context on EVERY call. This module opens no port, reads no database and owns
