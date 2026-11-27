@@ -1,6 +1,6 @@
 # Forge MCP — matriz das ferramentas publicadas
 
-- Snapshot live: **2026-11-27 12:43 UTC**
+- Snapshot live: **2026-11-27 13:35 UTC**
 - Instância: **Forge Achegue-se** (`5441123d-00f8-4707-b67d-6720f0e2eb7f`)
 - **0.2.0-alpha.48** · catálogo: **43 ferramentas** · digest: `b22875c2d9031481c4e1f2f8f488bd92b97f4fd236820cdcc0cce1e2073abf2d`
 Contrato local inspecionado: `apps/forge/product/src/forge-contract.mjs`, revisão `9e2222b860716a78f56f6d45db6da3a1cf64d245`.
@@ -33,7 +33,7 @@ Contrato local inspecionado: `apps/forge/product/src/forge-contract.mjs`, revis�
 | `forge_discover` | PARCIAL | Escopo Achegue-se lido; chamada concorrente em par com context passou | Exercitar entradas inválidas e restart |
 | `forge_project_context` | PARCIAL | Projeto e capacidades lidos; nenhuma porta Owner disponível | Exercitar estados de erro e restart |
 | `forge_project_repositories` | BLOQUEADA | 12:29 UTC: `forge_edition_repository_root_not_selected`, catálogo vazio, `checkedOrigin=false`, `mainCommitVerified=false`, `executionAuthorized=false`, `externalGrantsVerified=false` | Somente Owner seleciona a raiz autorizada; depois validar grants reais |
-| `forge_project_pages_list` | PARCIAL | Readback atual e UI: duas Pages — matriz rev33, SHA-256 `bf40951eb6b5f1a807f61da552cc230100b7b82f8667e490a2d9880358307acd`; Integração e Validação rev62, SHA-256 `754adf8daa2c4363f6435ed5be1586a902f665d77778e6026cd07a0205e63984`. | Projeto vazio, falha e paginação |
+| `forge_project_pages_list` | PARCIAL | Readback após restart: matriz rev36 (SHA prefixo `f1aaa3c5ad84`) e Integração e Validação rev62 (SHA-256 `754adf8daa2c4363f6435ed5be1586a902f665d77778e6026cd07a0205e63984`). Cursor e query inválidos foram identificados via `forge_action_status` como `forge_page_cursor_invalid` e `forge_page_query_invalid`, ambos `requiresReconciliation=false`; sem mutação de Page. | Manter PARCIAL; cobrir projeto vazio, paginação, falha e recuperação |
 | `forge_project_page_read` | PARCIAL | Page matriz rev33 relida com SHA-256 `bf40951eb6b5f1a807f61da552cc230100b7b82f8667e490a2d9880358307acd`; Page de integração rev62 com SHA-256 `754adf8daa2c4363f6435ed5be1586a902f665d77778e6026cd07a0205e63984`. | IDs inválidos, CAS concorrente e falha |
 | `forge_project_page_revisions` | PARCIAL | 33 revisões; readback confirma a rev33, SHA-256 `bf40951eb6b5f1a807f61da552cc230100b7b82f8667e490a2d9880358307acd`. ID inválido previamente retornou `INVALID_ARGUMENT`. | Limites de histórico e falhas de leitura |
 | `forge_project_page_task_links` | PARCIAL | Um vínculo Page↔Task; `taskExecutionVerified=false`; seleção conjunta de `pageId` e `taskId` retornou `INVALID_ARGUMENT` | Estados sem vínculo e falhas de leitura |
@@ -152,3 +152,10 @@ Contrato local inspecionado: `apps/forge/product/src/forge-contract.mjs`, revis�
 - Testes locais no checkout Forge: `forge-local-repository-owner-bindings` 12/12, `forge-local-repository-owner-restart` 1/1, `forge-local-repository-owner-ui-contract` 2/2, `forge-repository-owner-read-port` 24/24; `host-browser-server` 13/13, `forge-live-workbench` 6/6 e `npm run check` OK. Todos são resultados locais/fixtures; não aprovam chamada live nem autorizam o projeto Achegue-se.
 - Page `page_1973db4b-1dfd-4e29-b761-d178e8dc4af3` matriz atualizada via Forge MCP para rev35, SHA-256 `475a5c5eb0e0520b853505f6deb19d2e81a1224768972e5358421ca980ddae7c`; memória estável e checkpoint Task relidos. Nenhuma ferramenta foi promovida: 32 PARCIAL, 10 NÃO TESTADA, 1 BLOQUEADA, zero APROVADA.
 - O checkout local permaneceu dirty no branch `codex/forge-live-inspection-20261127`, HEAD `9e2222b860716a78f56f6d45db6da3a1cf64d245`; suas nove alterações preexistentes foram preservadas. GitHub MCP confirmou `main` no commit `681ef18655b60d47228a601fc9b887fba9f54224`. Esta publicação altera apenas estes documentos.
+
+## Diagnóstico seguro de rejeições da listagem Pages — 2026-11-27 13:35 UTC
+
+- No Node Host relançado pelo launcher oficial, a listagem com cursor inválido e a consulta `*` foram rejeitadas sem efeito. A resposta inicial do wrapper permaneceu genérica; `forge_action_status` leu os receipts sem reenvio e expôs `forge_page_cursor_invalid` e `forge_page_query_invalid`, com `requiresReconciliation=false`.
+- O contrato MCP foi ajustado em `orchestrator-mcp.mjs` para retornar recuperação segura sem ecoar argumentos; cobertura local: teste novo 1/1, busca/paginação 3/3, `orchestrator-service` 52/52, sintaxe e diff limpo. Branch baseada na main `269c609ee51381299a66ad68f84f76532ad58e20`; commit de teste/código `71867548030bd12202fba02437192d63ce16c4cf`.
+- Host PID 15644, listener `127.0.0.1:60821`; Forge MCP voltou à mesma instância alpha48/43 e digest `b22875c2d9031481c4e1f2f8f488bd92b97f4fd236820cdcc0cce1e2073abf2d`. Computer Use capturou fisicamente Pages e matriz rev36; integração permanece rev62. Nenhuma alteração de Page, arquivo, grant ou dado funcional do Achegue-se ocorreu.
+- Classificação mantida: `forge_project_pages_list` PARCIAL; totais 32 PARCIAL, 10 NÃO TESTADA, 1 BLOQUEADA, zero APROVADA. A rejeição com detalhe em `forge_action_status` fecha apenas esse cenário de entrada inválida; não conclui os demais gates.
