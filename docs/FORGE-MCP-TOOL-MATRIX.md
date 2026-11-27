@@ -1,6 +1,6 @@
 # Forge MCP — matriz das ferramentas publicadas
 
-- Snapshot live: **2026-11-27 11:24 UTC**
+- Snapshot live: **2026-11-27 11:35 UTC**
 - Instância: **Forge Achegue-se** (`5441123d-00f8-4707-b67d-6720f0e2eb7f`)
 - **0.2.0-alpha.48** · catálogo: **43 ferramentas** · digest: `b22875c2d9031481c4e1f2f8f488bd92b97f4fd236820cdcc0cce1e2073abf2d`
 Contrato local inspecionado: `apps/forge/product/src/forge-contract.mjs`, revisão `9e2222b860716a78f56f6d45db6da3a1cf64d245`.
@@ -28,14 +28,14 @@ Contrato local inspecionado: `apps/forge/product/src/forge-contract.mjs`, revis�
 |---|---|---|---|
 | `forge_status` | PARCIAL | `passive-app`, zero Runs ativos, sem portas Owner de repositório/leitura/escrita/processo | Validar entradas inválidas e restart |
 | `forge_projects_list` | PARCIAL | Um projeto acessível: Achegue-se | Exercitar falha e mudança de escopo |
-| `forge_app_ui_inspect` | PARCIAL | Cliente Chrome independente e fail-closed live registrados; Computer Use também inspecionou Pages em janela 931×1013, releitura da Page rev26 (banner de atualização limpo), maximize 1920×1040 e restore 931×1013. Após restore, Forge MCP reportou DOM rev `ab0e9b6610d0ebd5f3d8454bb6abd338aa68a9ba08ec8aab601581e481793cd5`, viewport 929×981, `truncated=false`, 14 controles/1 scroll pane. MCP não atesta pixels/janela nativa. | Validar desconexão/reconexão física e manter flags físicas falsas até attestation apropriada; manter PARCIAL |
+| `forge_app_ui_inspect` | PARCIAL | Live fail-closed/independent client e maximize/restore físicos já registrados. Navegação física `Pages → Tarefas → Pages` mostrou uma Task ready/claim liberada e duas Pages; após CAS, lista refletiu Page rev29 sem stale banner, e o botão de refresh preservou 2 entradas. Forge MCP list retornou os mesmos IDs/revisões/hashes; DOM rev `a53f180b4d2ea80bc1f4f0a1030a26df3d1056c8ea8667679b07d54e889c156e`, viewport 929×981, 17 controles, zero painéis roláveis. Screenshot físico é evidência separada; flags MCP físicas/nativas permanecem falsas. | Validar desconexão/reconexão física; manter PARCIAL e sem attestation automática de pixels/nativa |
 | `forge_project_preflight` | PARCIAL | Uma Task, zero Runs, `grantVerified=false`, leitura autenticada indisponível; gates externos falsos | Cobrir inválidos/falhas e conferir a semântica de cada gate |
 | `forge_discover` | PARCIAL | Escopo Achegue-se lido; chamada concorrente em par com context passou | Exercitar entradas inválidas e restart |
 | `forge_project_context` | PARCIAL | Projeto e capacidades lidos; nenhuma porta Owner disponível | Exercitar estados de erro e restart |
 | `forge_project_repositories` | BLOQUEADA | Retornou `forge_edition_repository_root_not_selected`, `executionAuthorized=false` | Seleção legítima de raiz Owner e grant de leitura |
-| `forge_project_pages_list` | PARCIAL | Uma Page canônica, revisão 62 | Cobrir projeto vazio, falha e paginação |
-| `forge_project_page_read` | PARCIAL | Page 62 lida; SHA-256 `754adf8daa2c4363f6435ed5be1586a902f665d77778e6026cd07a0205e63984` | IDs inválidos, CAS concorrente e falha |
-| `forge_project_page_revisions` | PARCIAL | 25 revisões; Page rev25 SHA-256 `c0db7ae4aebe6fab40178777c198999212dde3151d68ef209ea0aa938f86e36`; ID inválido retornou `INVALID_ARGUMENT` | Limites de histórico e falhas de leitura |
+| `forge_project_pages_list` | PARCIAL | Duas Pages: matriz rev29/SHA-256 `273a76ccca8f532cb41f4059c9bbf03c875132e9caa542a65b40cae288e491ce`; Integração e Validação rev62/SHA-256 `754adf8daa2c4363f6435ed5be1586a902f665d77778e6026cd07a0205e63984`. UI mostrou as mesmas duas entradas; refresh não duplicou. | Projeto vazio, falha e paginação |
+| `forge_project_page_read` | PARCIAL | Readback da matriz rev29/SHA-256 `273a76ccca8f532cb41f4059c9bbf03c875132e9caa542a65b40cae288e491ce`; Page de Integração rev62/SHA-256 `754adf8daa2c4363f6435ed5be1586a902f665d77778e6026cd07a0205e63984` | IDs inválidos, CAS concorrente e falha |
+| `forge_project_page_revisions` | PARCIAL | 29 revisões; Page rev29 SHA-256 `273a76ccca8f532cb41f4059c9bbf03c875132e9caa542a65b40cae288e491ce`; ID inválido retornou `INVALID_ARGUMENT` | Limites de histórico e falhas de leitura |
 | `forge_project_page_task_links` | PARCIAL | Um vínculo Page↔Task; `taskExecutionVerified=false`; seleção conjunta de `pageId` e `taskId` retornou `INVALID_ARGUMENT` | Estados sem vínculo e falhas de leitura |
 | `forge_project_page_task_link_set` | PARCIAL | Receipt idempotente de vínculo já existente | Desvincular/revincular em dado isolado e recuperar falha |
 | `forge_project_page_create` | PARCIAL | Receipt `command_db8c1f12-d657-45cb-b9c2-c8c8714bb36a` succeeded; Page `page_1973db4b-1dfd-4e29-b761-d178e8dc4af3`, rev1, SHA-256 `90fe11de7b899080f2a7072d2d518f0354129c1ff557f009392e9e54f27d8e30`, readback confirmado | Entrada inválida, falha/recuperação, persistência após restart e concorrência |
