@@ -1165,6 +1165,10 @@ test('MCP exposes safe Page argument and CAS diagnostics',async t=>{
     {name:'forge_project_page_create',args:{requestId:'invalid_page_content',projectId:a.p,
       title:'Oversized UTF-8 content',content:'😀'.repeat(16385)},reason:'forge_page_content_invalid',
       recovery:'Page Markdown must be UTF-8 text no larger than 64 KiB.',requiresReconciliation:false},
+    {name:'forge_project_page_update',args:{requestId:'invalid_page_update_content',projectId:a.p,
+      pageId:page.pageId,expectedRevision:1,title:page.title,content:'😀'.repeat(16385)},
+      reason:'forge_page_content_invalid',
+      recovery:'Page Markdown must be UTF-8 text no larger than 64 KiB.',requiresReconciliation:false},
     {name:'forge_project_page_update',args:{requestId:'stale_page_revision',projectId:a.p,
       pageId:page.pageId,expectedRevision:2,title:'New title'},reason:'forge_page_revision_conflict',
       recovery:'The Page changed since expectedRevision. Read its current revision and resolve the conflict before updating; do not overwrite blindly.',requiresReconciliation:false},
@@ -1182,6 +1186,9 @@ test('MCP exposes safe Page argument and CAS diagnostics',async t=>{
     });
     assert.equal(JSON.stringify(result).includes('oversized UTF-8'),false);
   }
+  const afterRejectedInputs=f.service.projectPages.read({projectId:a.p,pageId:page.pageId});
+  assert.equal(afterRejectedInputs.revision,1);
+  assert.equal(afterRejectedInputs.content,'fixture body');
 
   f.store.db.exec(`CREATE TRIGGER ignore_page_update_test BEFORE UPDATE ON forge_project_pages
     BEGIN SELECT RAISE(IGNORE); END;`);
