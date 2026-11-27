@@ -23,6 +23,8 @@ const SAFE_WORKFLOW_REJECTION=Object.freeze({
   forge_worktree_task_unprepared:'The Task has no active worktree. Review the owner-approved development state.',
   forge_worktree_main_dirty:'The canonical project worktree is dirty. Protect unrelated changes before proceeding.',
   forge_page_link_selector_required:'Supply exactly one of pageId or taskId, then retry the read.',
+  forge_page_cursor_invalid:'This Page-list cursor is invalid for this project or query. Restart the listing without a cursor.',
+  forge_page_query_invalid:'The Page search query is invalid. Use at most 120 characters and one to eight searchable terms, or clear it to list all Pages.',
   forge_page_unavailable:'This Page is unavailable in the selected project. Confirm its identity with forge_project_pages_list; no Page data was returned.',
   forge_page_project_unavailable:'The selected project is unavailable. Confirm the project identity with forge_projects_list.',
   forge_page_task_unavailable:'This Task is unavailable in the selected project. Confirm its identity with forge_work_list.',
@@ -222,3 +224,4 @@ export function createOrchestratorMcp({service,getContext,version='0.2.0-alpha.2
     }
   });
 }
+
