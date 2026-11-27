@@ -1153,24 +1153,24 @@ test('MCP exposes safe Page argument and CAS diagnostics',async t=>{
 
   const cases=[
     {name:'forge_project_pages_list',args:{projectId:a.p,limit:0},reason:'orchestrator_invalid_input',
-      recovery:'The arguments do not match the Forge tool contract. Recheck the published schema, types, required fields and bounds; reconcile any rejected write before retrying.',requiresReconciliation:false},
+      recovery:'The arguments do not match the Forge tool contract. Correct the schema, types, required fields or bounds; validation rejected the call before tool execution.',requiresReconciliation:false},
     {name:'forge_project_page_read',args:{projectId:a.p,pageId:'page_invalid'},reason:'orchestrator_invalid_input',
-      recovery:'The arguments do not match the Forge tool contract. Recheck the published schema, types, required fields and bounds; reconcile any rejected write before retrying.',requiresReconciliation:false},
+      recovery:'The arguments do not match the Forge tool contract. Correct the schema, types, required fields or bounds; validation rejected the call before tool execution.',requiresReconciliation:false},
     {name:'forge_project_page_task_link_set',args:{requestId:'invalid_link_type',projectId:a.p,
       pageId:page.pageId,taskId:a.w,linked:'yes'},reason:'orchestrator_invalid_input',
-      recovery:'The arguments do not match the Forge tool contract. Recheck the published schema, types, required fields and bounds; reconcile any rejected write before retrying.',requiresReconciliation:true},
+      recovery:'The arguments do not match the Forge tool contract. Correct the schema, types, required fields or bounds; validation rejected the call before tool execution.',requiresReconciliation:false},
     {name:'forge_project_page_create',args:{requestId:'invalid_page_title',projectId:a.p,
       title:'invalid\u0001title',content:''},reason:'forge_page_title_invalid',
-      recovery:'The Page title must be 1-180 characters, without control characters or leading/trailing whitespace.',requiresReconciliation:true},
+      recovery:'The Page title must be 1-180 characters, without control characters or leading/trailing whitespace.',requiresReconciliation:false},
     {name:'forge_project_page_create',args:{requestId:'invalid_page_content',projectId:a.p,
       title:'Oversized UTF-8 content',content:'😀'.repeat(16385)},reason:'forge_page_content_invalid',
-      recovery:'Page Markdown must be UTF-8 text no larger than 64 KiB.',requiresReconciliation:true},
+      recovery:'Page Markdown must be UTF-8 text no larger than 64 KiB.',requiresReconciliation:false},
     {name:'forge_project_page_update',args:{requestId:'stale_page_revision',projectId:a.p,
       pageId:page.pageId,expectedRevision:2,title:'New title'},reason:'forge_page_revision_conflict',
-      recovery:'The Page changed since expectedRevision. Read its current revision and resolve the conflict before updating; do not overwrite blindly.',requiresReconciliation:true},
+      recovery:'The Page changed since expectedRevision. Read its current revision and resolve the conflict before updating; do not overwrite blindly.',requiresReconciliation:false},
     {name:'forge_project_page_update',args:{requestId:'unchanged_page_revision',projectId:a.p,
       pageId:page.pageId,expectedRevision:1,title:page.title,content:page.content},reason:'forge_page_no_change',
-      recovery:'The requested update leaves the Page unchanged. Provide different title or content.',requiresReconciliation:true}
+      recovery:'The requested update leaves the Page unchanged. Provide different title or content.',requiresReconciliation:false}
   ];
   for(let i=0;i<cases.length;i++){
     const item=cases[i],result=await rpc(i+2,item.name,item.args);
@@ -1183,9 +1183,23 @@ test('MCP exposes safe Page argument and CAS diagnostics',async t=>{
     assert.equal(JSON.stringify(result).includes('oversized UTF-8'),false);
   }
 
+  f.store.db.exec(`CREATE TRIGGER ignore_page_update_test BEFORE UPDATE ON forge_project_pages
+    BEGIN SELECT RAISE(IGNORE); END;`);
+  const updateUnverified=await rpc(9,'forge_project_page_update',{
+    requestId:'unverified_page_update',projectId:a.p,pageId:page.pageId,
+    expectedRevision:1,title:'Unconfirmed title'
+  });
+  assert.deepEqual(updateUnverified.result.structuredContent,{
+    schema:'ordax.forge.mcp-workflow-rejection/1',status:'rejected',
+    reason:'forge_page_update_unverified',
+    recovery:'The Page compare-and-set did not confirm the update outcome. Read its current revision and content before considering another write.',
+    requiresReconciliation:true
+  });
+  assert.equal(f.service.projectPages.read({projectId:a.p,pageId:page.pageId}).revision,1);
+
   f.store.db.exec(`CREATE TRIGGER ignore_page_link_test BEFORE INSERT ON forge_project_page_task_links
     BEGIN SELECT RAISE(IGNORE); END;`);
-  const uncertain=await rpc(9,'forge_project_page_task_link_set',{
+  const uncertain=await rpc(10,'forge_project_page_task_link_set',{
     requestId:'unverified_page_link',projectId:a.p,pageId:page.pageId,taskId:a.w,linked:true
   });
   assert.deepEqual(uncertain.result.structuredContent,{
