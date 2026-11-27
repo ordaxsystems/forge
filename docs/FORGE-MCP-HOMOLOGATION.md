@@ -464,3 +464,9 @@ R indica contrato read-only; W, operação com efeito ou mutação. sim/— desc
 - Reapresentação por `forge_project_presentation_set`: receipt `command_487bec49-3ec8-41f1-9887-c276c8ea7da1` succeeded, revisão 35, `presentationOnly=true`, sem lease, execução ou foco. `forge_command_get` confirmou esse receipt e o CAS rev3 como succeeded, sem reconciliação.
 - Após reapresentar, `forge_app_ui_inspect` passou com renderer hash `deed45f1366511eef90991f2427fc6817f1ceb1aae52489dc10870a022bd3b3d`, viewport 1920×1017, headings da matriz e `truncated=false`. Captura física separada no Chrome em 1920×1080 mostrou Achegue-se / Pages, matriz rev3 e o conteúdo; o campo do relatório MCP `physicalPixelsVerified` permanece false.
 - Esta captura resolve a verificação visual desta Page; ainda faltam baterias de inválidos/falhas, restart, persistência após restart e concorrência das operações conforme o gate por ferramenta.
+
+## Publicação da matriz e CI — 2026-11-27 06:00:57 UTC
+
+- A revisão documental foi publicada em `main` pelo commit `c4dbb19b083beffd44697097737e7dfa80a0077c`, filho de `9e2222b860716a78f56f6d45db6da3a1cf64d245`. O readback da branch e dos dois blobs bateu com o conteúdo local.
+- O workflow [Forge validation #45948921863](https://github.com/ordaxsystems/forge/actions/runs/45948921863), disparado por esse commit, concluiu com sucesso. Jobs `forge-app`, `forge-git` e `edition-contract` passaram.
+- Este commit altera somente a documentação de homologação; não houve mudança em código ou dados do produto Achegue-se.
