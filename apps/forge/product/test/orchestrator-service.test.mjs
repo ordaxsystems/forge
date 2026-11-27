@@ -1107,6 +1107,40 @@ test('MCP safe workflow rejection returns bounded action diagnosis and never exp
   assert.equal(f.store.db.prepare('SELECT COUNT(*) n FROM messages').get().n,0);
 });
 
+test('MCP reports safe Page-list cursor and query validation failures',async t=>{
+  const f=fixture(t),a=await project(f);
+  const mcp=createOrchestratorMcp({service:f.service,getContext:()=>f.context});
+  const rpc=(id,args)=>mcp.handle({jsonrpc:'2.0',id,method:'tools/call',params:{
+    name:'forge_project_pages_list',arguments:args
+  }});
+  const initialized=await mcp.handle({jsonrpc:'2.0',id:1,method:'initialize',
+    params:{protocolVersion:'2025-11-25',capabilities:{},clientInfo:{name:'test',version:'1'}}});
+  assert.ok(initialized.result.serverInfo);
+  await mcp.handle({jsonrpc:'2.0',method:'notifications/initialized'});
+
+  const invalidCursor=await rpc(2,{projectId:a.p,cursor:'not_a_valid_page_cursor',limit:1});
+  assert.equal(invalidCursor.result.isError,true);
+  assert.deepEqual(invalidCursor.result.structuredContent,{
+    schema:'ordax.forge.mcp-workflow-rejection/1',status:'rejected',
+    reason:'forge_page_cursor_invalid',
+    recovery:'This Page-list cursor is invalid for this project or query. Restart the listing without a cursor.',
+    requiresReconciliation:false
+  });
+  assert.equal(JSON.stringify(invalidCursor).includes('not_a_valid_page_cursor'),false);
+
+  const invalidQuery=await rpc(3,{projectId:a.p,query:'*',limit:1});
+  assert.equal(invalidQuery.result.isError,true);
+  assert.deepEqual(invalidQuery.result.structuredContent,{
+    schema:'ordax.forge.mcp-workflow-rejection/1',status:'rejected',
+    reason:'forge_page_query_invalid',
+    recovery:'The Page search query is invalid. Use at most 120 characters and one to eight searchable terms, or clear it to list all Pages.',
+    requiresReconciliation:false
+  });
+  assert.equal(JSON.stringify(invalidQuery).includes('query":"*'),false);
+  assert.equal(f.store.db.prepare('SELECT COUNT(*) n FROM runs').get().n,0);
+  assert.equal(f.store.db.prepare('SELECT COUNT(*) n FROM messages').get().n,0);
+});
+
 test('Live native View MCP uses SQLite receipts and never replays uncertain clicks',async t=>{
   const f=fixture(t),a=await project(f);
   let calls=0,clicked=0;
@@ -1481,3 +1515,4 @@ test('recovered work receipt reconciliation fails closed when uncertain command 
   assert.equal(f.store.db.prepare("SELECT COUNT(*) n FROM lab_command_receipts WHERE status='uncertain'").get().n,2);
   assert.equal(f.store.db.prepare('PRAGMA quick_check').get().quick_check,'ok');
 });
+
