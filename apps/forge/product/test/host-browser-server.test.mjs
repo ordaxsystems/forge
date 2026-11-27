@@ -326,11 +326,14 @@ test('browser shell inspection is a fresh bounded read tied to one session and o
   };
   let reader,other;
   try{
-    assert.equal(await server.inspectBrowserUi(),null);
+    assert.deepEqual(await server.inspectBrowserUi(),{available:false,
+      reason:'forge_browser_inspection_requires_one_authorized_tab',physicalPixelsVerified:false});
     const cookie=await session(),foreign=await session();
     reader=await open(cookie);
     let result=server.inspectBrowserUi(),request=await event(reader);
-    assert.equal(await server.inspectBrowserUi(),null,'no competing request');
+    assert.deepEqual(await server.inspectBrowserUi(),{available:false,
+      reason:'forge_browser_inspection_already_in_progress',physicalPixelsVerified:false},
+    'no competing request');
     assert.equal((await post(foreign,{id:request.id,available:false})).status,409);
     assert.equal((await post(cookie,{id:request.id,available:false})).status,200);
     assert.equal(await result,null,'browser denied');
@@ -349,10 +352,14 @@ test('browser shell inspection is a fresh bounded read tied to one session and o
     assert.doesNotMatch(JSON.stringify(proof),/SECRET/);
     assert.equal((await post(cookie,{id:request.id,available:true,state})).status,409,'no replay');
     other=await open(foreign);
-    assert.equal(await server.inspectBrowserUi(),null,'ambiguous tab');
+    assert.deepEqual(await server.inspectBrowserUi(),{available:false,
+      reason:'forge_browser_inspection_multiple_authorized_tabs',physicalPixelsVerified:false},
+    'ambiguous tab');
     await other.cancel();other=null;
   }finally{
     await other?.cancel();await reader?.cancel();await server.close();
+    assert.deepEqual(await server.inspectBrowserUi(),{available:false,
+      reason:'forge_browser_inspection_host_closed',physicalPixelsVerified:false});
   }
 });
 

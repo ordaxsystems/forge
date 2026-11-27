@@ -161,6 +161,7 @@ export function createHostBrowserServer({productRoot,assetsRoot,invoke,readAsset
     const current=inspection;if(!current)return;
     inspection=null;clearTimeout(current.timer);current.resolve(value);
   }
+  const inspectionUnavailable=reason=>({available:false,reason,physicalPixelsVerified:false});
   let origin=null,closed=false;
   const sessionCookie=session=>`ordax_host_session=${session}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${SESSION_COOKIE_AGE_SECONDS}`;
   function authenticated(req) {
@@ -355,7 +356,10 @@ export function createHostBrowserServer({productRoot,assetsRoot,invoke,readAsset
   return {
     async inspectBrowserUi(){
       const active=[...streams].filter(client=>sessions.has(client.session)&&!client.res.destroyed);
-      if(closed||active.length!==1||inspection)return null;
+      if(closed)return inspectionUnavailable('forge_browser_inspection_host_closed');
+      if(active.length===0)return inspectionUnavailable('forge_browser_inspection_requires_one_authorized_tab');
+      if(active.length>1)return inspectionUnavailable('forge_browser_inspection_multiple_authorized_tabs');
+      if(inspection)return inspectionUnavailable('forge_browser_inspection_already_in_progress');
       const client=active[0],id=randomUUID();
       return new Promise(resolve=>{
         const timer=setTimeout(()=>finishInspection(null),5000);

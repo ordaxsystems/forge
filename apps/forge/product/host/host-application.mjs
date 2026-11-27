@@ -252,8 +252,9 @@ export function createHostApplication({productRoot,dataRoot,environment=process.
       async ui(operation){
         if(operation!=='app_ui_inspect'||!remoteOwnerTrust.isAppTrusted())
           throw Error('forge_app_ui_unavailable');
-        return await hostServer?.inspectBrowserUi()??{available:false,
-          reason:'forge_browser_inspection_requires_one_authorized_tab',
+        const result=await hostServer?.inspectBrowserUi();
+        return result??{available:false,
+          reason:hostServer?'forge_browser_inspection_unavailable':'forge_browser_host_unavailable',
           physicalPixelsVerified:false};
       }});
   }
