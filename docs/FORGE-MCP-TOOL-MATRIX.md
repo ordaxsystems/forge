@@ -1,6 +1,6 @@
 # Forge MCP — matriz das ferramentas publicadas
 
-- Snapshot live: **2026-11-27 09:06 UTC**
+- Snapshot live: **2026-11-27 09:33 UTC**
 - Instância: **Forge Achegue-se** (`5441123d-00f8-4707-b67d-6720f0e2eb7f`)
 - **0.2.0-alpha.48** · catálogo: **43 ferramentas** · digest: `b22875c2d9031481c4e1f2f8f488bd92b97f4fd236820cdcc0cce1e2073abf2d`
 Contrato local inspecionado: `apps/forge/product/src/forge-contract.mjs`, revisão `9e2222b860716a78f56f6d45db6da3a1cf64d245`.
@@ -108,3 +108,12 @@ Contrato local inspecionado: `apps/forge/product/src/forge-contract.mjs`, revis�
 - `Ctrl+R` recarregou o renderer. A primeira tela mostrou Pages em carregamento; após a recuperação, a apresentação voltou à Page rev11, SHA `fdf4078ec569`. `forge_app_ui_inspect` voltou em DOM revision `ab0e9b6610d0ebd5f3d8454bb6abd338aa68a9ba08ec8aab601581e481793cd5`, 929×981, `truncated=false`. O MCP continuou com `physicalPixelsVerified=false`.
 - Page rev12, SHA-256 `ef65182e0de6f1b6c23862aa0e9de1b2bb8d09981d885bf93112279134f5116f`, foi relida com conteúdo exato; o update receipt foi `command_b23ff13a-f88b-4e1f-8e66-dc7d036c6952`. Checkpoint generation 109 receipt `command_cbb0e969-dcd7-4b81-b83a-0796a250e035` e claim renew receipt `command_d75c959f-83bd-41f5-b680-bd4677d8a5b5` tiveram readback. Lease até 09:35 UTC.
 - Reload do renderer não reiniciou o processo Node Host e não testou múltiplas sessões foreground no Host real. Contagens permanecem 32 PARCIAL, 10 NÃO TESTADA, 1 BLOQUEADA e zero APROVADA; nenhum arquivo, grant, Run, processo ou dado de produto foi alterado.
+
+
+## Shutdown isolado do Node Host — 2026-11-27 09:33 UTC
+
+- Forge MCP manteve a instância Achegue-se alpha48 online, 43 ferramentas, digest `b22875c2d9031481c4e1f2f8f488bd92b97f4fd236820cdcc0cce1e2073abf2d`; não há raiz Owner/grant/porta para o repositório do produto. O receipt `command_fc74627a-d636-4524-8b0c-5a0e46fd4d3e` continua `uncertain`, consultado sem replay.
+- Checkout local de Forge: branch `codex/forge-live-inspection-20261127`, HEAD `9e2222b860716a78f56f6d45db6da3a1cf64d245`, dirty. GitHub MCP confirmou `main` em `0c0cc1483ab37808a3e98fe2aa910fdb6dd38cc2`; os sete arquivos de código inspecionados já coincidem com as fontes de `main` após normalização EOL. O fetch Git local falha por falta de autenticação; não sobrescrevi nem publiquei mudanças do checkout.
+- Host ativo observado sem mutação: PID 13212, `start-host.mjs --forge-owner-core --forge-owner-core-approved --forge-edition=acheguese`, listener `127.0.0.1:55318`. `open-edition-ui.ps1` impõe uma única UI por edição e foca a existente. Por isso não abri outra janela no perfil ativo; sessão foreground múltipla real ainda não foi testada.
+- Teste físico isolado Windows `physical isolated Windows Node owns OAuth, MCP gateway and SQLite without Electron`, com `ORDAX_FORGE_TEST_OWNER_CUTOVER=1`: **1/1 passou**, zero falhas/skips, 10,2 s. Usou perfil temporário e gateway/credenciais sintéticos; verificou bootstrap, sessão browser, shutdown via sessão autenticada, exit code 0, remoção do lock e persistência do perfil sintético. Não reiniciou o Host ativo, não testou relançamento do mesmo perfil e não cobriu concorrência simultânea.
+- Resultado: shutdown isolado aprovado como evidência parcial; restart do Host ativo, reabertura da UI pelo launcher e sessões foreground simultâneas permanecem gates. Nenhuma ferramenta live foi promovida a APROVADA; status continua 32 PARCIAL, 10 NÃO TESTADA, 1 BLOQUEADA. Sem alterações ao Achegue-se.
