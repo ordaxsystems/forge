@@ -209,7 +209,7 @@ export class ForgeProjectPages {
       SET title=?,content=?,sha256=?,revision=?,updated_at=?
       WHERE project_id=? AND id=? AND revision=?`)
       .run(nextTitle,nextContent,hash,revision,now,projectId,pageId,old.revision).changes;
-    if(updated!==1)throw Error('forge_page_revision_conflict');
+    if(updated!==1)throw Error('forge_page_update_unverified');
     this.db.prepare(`INSERT INTO forge_project_page_revisions
       (page_id,revision,title,content_sha256,updated_at) VALUES(?,?,?,?,?)`)
       .run(pageId,revision,nextTitle,hash,now);
