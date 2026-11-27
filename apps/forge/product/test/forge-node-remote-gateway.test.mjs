@@ -15,7 +15,10 @@ const issuer='https://jhfphsjptrpmtnzkpwud.supabase.co/auth/v1';
 const sampleToken='PRIVATE_TEST_SESSION_SENTINEL_DO_NOT_PERSIST';
 const uuids=['00000000-0000-4000-8000-000000000011',
   '00000000-0000-4000-8000-000000000022',
-  '00000000-0000-4000-8000-000000000033'];
+  '00000000-0000-4000-8000-000000000033',
+  '00000000-0000-4000-8000-000000000044',
+  '00000000-0000-4000-8000-000000000055',
+  '00000000-0000-4000-8000-000000000066'];
 
 async function temporaryRoot(){
   return fs.mkdtemp(path.join(os.tmpdir(),'forge-node-gw-'));
@@ -45,9 +48,9 @@ function trustNativeOwner(app,profile){
   });
   return native.trustApp({expectedScopeHash:native.appScopeHash()});
 }
-function job(toolName,argumentsValue,version){
+function job(toolName,argumentsValue,version,uuidOffset=0){
   return {
-    request_id:uuids[0],attempt_id:uuids[1],lease_id:uuids[2],
+    request_id:uuids[uuidOffset],attempt_id:uuids[uuidOffset+1],lease_id:uuids[uuidOffset+2],
     tool_name:toolName,arguments:argumentsValue,
     version
   };
@@ -154,6 +157,24 @@ test('Node Core uses canonical remote MCP for a gateway job, not browser or file
   assert.equal(claimAfterStale.status,'active');
   assert.equal(claimAfterStale.lastProgress,
     'Node Core persists progress through the leased MCP ingress');
+  const invalidPresentationRequestId='node_remote_conflicting_presentation';
+  await app.remoteGateway.executeJob(job('forge_project_presentation_set',{
+    requestId:invalidPresentationRequestId,projectId:created.projectId,view:'pages',
+    pageId:'page_00000000-0000-4000-8000-000000000011',taskId:created.taskId
+  },undefined,3));
+  const presentationReport=calls.filter(c=>c.path==='/v1/forge/instance/report').at(-1).payload;
+  assert.equal(presentationReport.succeeded,false);
+  assert.equal(presentationReport.error_code,'forge_presentation_selector_conflict');
+  assert.deepEqual(presentationReport.result.structuredContent,{
+    schema:'ordax.forge.mcp-workflow-rejection/1',status:'rejected',
+    reason:'forge_presentation_selector_conflict',
+    recovery:'Remove either pageId or taskId, then retry; validation rejected the call before changing the presentation.',
+    requiresReconciliation:false
+  });
+  assert.equal(app.service.projectPresentation.get({projectId:created.projectId}).revision,0,
+    'the rejected remote call must leave the presentation cursor unchanged');
+  assert.equal(app.store.db.prepare('SELECT COUNT(*) n FROM lab_command_receipts WHERE request_id=?')
+    .get(invalidPresentationRequestId).n,0);
   await app.remoteGateway.executeJob(job('forge_work_memory_set',{
     ...shared,requestId:'forge_node_remote_memory_once',
     category:'fact',key:'node-core-continuity',

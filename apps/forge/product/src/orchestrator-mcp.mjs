@@ -24,6 +24,7 @@ const SAFE_WORKFLOW_REJECTION=Object.freeze({
   forge_worktree_task_unprepared:'The Task has no active worktree. Review the owner-approved development state.',
   forge_worktree_main_dirty:'The canonical project worktree is dirty. Protect unrelated changes before proceeding.',
   forge_page_link_selector_required:'Supply exactly one of pageId or taskId, then retry the read.',
+  forge_presentation_selector_conflict:'Remove either pageId or taskId, then retry; validation rejected the call before changing the presentation.',
   forge_page_cursor_invalid:'This Page-list cursor is invalid for this project or query. Restart the listing without a cursor.',
   forge_page_query_invalid:'The Page search query is invalid. Use at most 120 characters and one to eight searchable terms, or clear it to list all Pages.',
   forge_page_title_invalid:'The Page title must be 1-180 characters, without control characters or leading/trailing whitespace.',
@@ -44,7 +45,7 @@ const SAFE_WORKFLOW_REJECTION=Object.freeze({
 const SAFE_NO_EFFECT_WORKFLOW_REJECTIONS=new Set([
   'orchestrator_invalid_input','forge_page_title_invalid',
   'forge_page_content_invalid','forge_page_revision_conflict','forge_page_no_change',
-  'forge_work_claim_not_owned'
+  'forge_presentation_selector_conflict','forge_work_claim_not_owned'
 ]);
 // MCP tools/lifecycle adapter hosted by the App. The host supplies the trusted
 // context on EVERY call. This module opens no port, reads no database and owns
