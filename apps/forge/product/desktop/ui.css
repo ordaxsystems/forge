@@ -2690,7 +2690,7 @@ body.forge-full-height-workspace .fd-workbench #forgeLiveDocumentText{
   body.forge-full-height-workspace .fd-workbench-conversation,
   body.forge-full-height-workspace .fd-workbench-inspector{height:auto}
   body.forge-full-height-workspace .fd-workbench-messages{
-    min-height:180px;max-height:55vh;
+    min-height:180px;max-height:34vh;
   }
   body.forge-full-height-workspace .fd-workbench #forgeLiveDocumentText{
     min-height:260px;max-height:55vh;

@@ -40,6 +40,7 @@ test('Achegue-se has a real live workbench separate from the overview and gated 
   assert.match(css,/@media\(min-width:621px\) and \(max-width:820px\)\{[\s\S]*?body\.forge-dedicated-dashboard\.orchestrator-focus \.app-shell\{[\s\S]*?grid-template-columns:205px minmax\(0,1fr\)!important;[\s\S]*?grid-template-rows:minmax\(0,1fr\);[\s\S]*?body\.forge-dedicated-dashboard\.orchestrator-focus \.chat-column\{[\s\S]*?grid-column:2;grid-row:1;/);
   assert.match(css,/@media\(max-width:620px\)\{\s*body\.forge-dedicated-dashboard \.app-shell,body\.forge-dedicated-dashboard\.orchestrator-focus \.app-shell\{\s*display:flex!important;flex-direction:column\}[\s\S]*?\.fd-nav\{flex-direction:row;overflow:auto;white-space:nowrap\}/);
   assert.match(css,/@media\(max-width:1100px\)\{[\s\S]*?body\.forge-full-height-workspace \.fd-workbench-columns\{[^}]*flex:0 0 auto;display:flex;flex-direction:column;align-items:stretch;[^}]*min-height:0;/);
+  assert.match(css,/@media\(max-width:1100px\)\{[\s\S]*?body\.forge-full-height-workspace \.fd-workbench-messages\{\s*min-height:180px;max-height:34vh;/);
   assert.match(source,/repository_document_events/);
   assert.match(source,/project_administrator_snapshot/);
   assert.doesNotMatch(source,/repository_file_write|process_start|\.click\(/);
