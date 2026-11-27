@@ -25,16 +25,19 @@ function withAppDom(run) {
   const privateInput=element('INPUT','secretField',108,'Token de acesso',
     {type:'text',name:'api_key',value:'nao-expor-123'});
   const prompt=element('TEXTAREA','coordinatorPrompt',153,'Mensagem');
+  prompt.scrollHeight=900;prompt.clientHeight=240;
   const select=element('SELECT','filter',197,'Filtro');
   select.options=[{value:'all',textContent:'Todos'},{value:'active',textContent:'Ativos'}];
   select.value='all';
   const scroller=element('DIV','navigationRail',0,'Navegação');
   scroller.scrollHeight=1200;scroller.clientHeight=300;
+  const feed=element('OL','feedList',230,'Atividade');
+  feed.scrollHeight=1500;feed.clientHeight=320;
   const heading=element('H1','title',0,'Meus projetos');
   const controls=[button,field,privateInput,prompt,select];
   const doc={title:'Forge',scrollingElement:scroller,
     querySelectorAll:selector=>selector.startsWith('button,')?controls:
-      selector.startsWith('main,')?[scroller]:
+      selector.startsWith('main,')?[scroller,feed,prompt]:
       selector.startsWith('h1,')?[heading]:[],
     elementFromPoint:(_x,y)=>{
       if(underOverlay)return heading;
@@ -51,7 +54,7 @@ function withAppDom(run) {
   try{
     for(const [key,value] of Object.entries(globals))
       Object.defineProperty(globalThis,key,{configurable:true,writable:true,value});
-    return run({button,field,privateInput,prompt,select,scroller,doc,events,
+    return run({button,field,privateInput,prompt,select,scroller,feed,doc,events,
       get clicked(){return clicked;},setOverlay:x=>{underOverlay=x;}});
   }finally{
     for(const [key,descriptor] of Object.entries(original)){
@@ -75,6 +78,8 @@ test('real app UI inspector exposes bounded accessible controls but never secret
       {value:'all',label:'Todos'},{value:'active',label:'Ativos'}]);
     assert.doesNotMatch(JSON.stringify(observed),/nao-expor-123|secretField/);
     assert.equal(observed.state.scrollable[0].id,'navigationRail');
+    assert.deepEqual(observed.state.scrollable.slice(1).map(x=>x.id),
+      ['feedList','coordinatorPrompt']);
   });
 });
 
@@ -129,11 +134,21 @@ test('native app text input preserves spacing, blocks sensitive fields and never
 test('native app pane scrolling has an exact state precondition',()=>{
   withAppDom(f=>{
     const first=inspectForgeAppUiDom();
+    assert.deepEqual(first.state.scrollable.map(x=>x.id),
+      ['navigationRail','feedList','coordinatorPrompt']);
     const command={mode:'scroll',scrollIndex:0,deltaY:240,
       expectedState:first.state};
     assert.deepEqual(inspectForgeAppUiDom(command),{applied:true});
     assert.equal(f.scroller.scrollTop,240);
     assert.equal(inspectForgeAppUiDom(command).applied,false);
+    const afterNavigation=inspectForgeAppUiDom();
+    assert.deepEqual(inspectForgeAppUiDom({mode:'scroll',scrollIndex:1,
+      deltaY:170,expectedState:afterNavigation.state}),{applied:true});
+    assert.equal(f.feed.scrollTop,170);
+    const afterFeed=inspectForgeAppUiDom();
+    assert.deepEqual(inspectForgeAppUiDom({mode:'scroll',scrollIndex:2,
+      deltaY:90,expectedState:afterFeed.state}),{applied:true});
+    assert.equal(f.prompt.scrollTop,90);
     assert.equal(inspectForgeAppUiDom({mode:'scroll',
       scrollIndex:0,deltaY:1201,expectedState:inspectForgeAppUiDom().state}).applied,false);
   });
