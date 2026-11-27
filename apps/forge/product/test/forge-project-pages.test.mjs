@@ -26,6 +26,15 @@ function fixture(t){
   }};
 }
 
+test('Page tools disclose their UTF-8 byte limit alongside the character schema limit',()=>{
+  for(const operation of ['project_page_create','project_page_update']){
+    const tool=ORCHESTRATOR_TOOLS.find(item=>item.operation===operation);
+    assert.equal(tool.inputSchema.properties.content.maxLength,65536);
+    assert.match(tool.inputSchema.properties.content.description,/64 KiB of UTF-8 bytes/);
+    assert.match(tool.description,/64 KiB encoded as UTF-8 bytes/);
+  }
+});
+
 test('Page is persisted in canonical Forge project SQLite and survives restart',async t=>{
   const f=fixture(t);
   const projectId=(await f.invoke('project_create',{name:'Achegue-se',objective:'Galeria'})).result.projectId;
