@@ -2295,6 +2295,11 @@ body.forge-dedicated-dashboard .chat-column > :not(#forgeDedicatedDashboard){dis
 .fd-page-editor input,.fd-page-editor textarea{width:100%;box-sizing:border-box;background:#14252b;color:#e2ecec;border:1px solid #465963;border-radius:8px;padding:12px;outline:0}
 .fd-page-editor textarea{font:13px/1.55 ui-monospace,SFMono-Regular,Consolas,monospace;resize:vertical;min-height:280px;max-height:65vh}
 .fd-page-editor input:focus,.fd-page-editor textarea:focus{border-color:#67ae99;box-shadow:0 0 0 2px #245146}
+.fd-page-editor-workspace{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start;gap:14px;min-width:0}
+.fd-page-editor-source,.fd-page-editor-live-preview{display:flex;flex-direction:column;gap:8px;min-width:0}
+.fd-page-editor-subheading{margin:0;color:#dce8e7;font-size:12px;font-weight:650}
+.fd-page-editor-live-preview .fd-page-preview{box-sizing:border-box;min-height:280px;max-height:min(65vh,740px);padding:16px}
+@media(max-width:900px){.fd-page-editor-workspace{grid-template-columns:minmax(0,1fr)}}
 .fd-page-notice{color:#efc97d;font-size:12px;line-height:1.5;overflow-wrap:anywhere}
 .fd-page-linked-tasks{border-top:1px solid #34454d;margin-top:18px;padding-top:12px}
 .fd-page-task-reference{display:flex;flex-direction:column;gap:4px;margin:8px 0;padding:10px 12px;border:1px solid #34454d;border-radius:8px;overflow-wrap:anywhere}
