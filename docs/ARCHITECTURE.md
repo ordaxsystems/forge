@@ -82,7 +82,7 @@ Consultar forge_status, o catálogo e tools/list atual; project_handoff/work_get
 
 ## 8. Estado e aceitação
 
-- Estado live do Forge Achegue-se alpha.48, revalidado em 26/11/2026 23:42 UTC: catálogo com 43 ferramentas; `forge_app_ui_inspect` está publicado e respondeu após reinício do Host. O projeto tem uma Task, zero Runs, nenhum root/Owner repository/read/write/process port e um recibo histórico `uncertain` preservado sem replay. A inspeção UI é read-only; não concede acesso ao produto nem valida pixels nativos por si só.
+- Estado live do Forge Achegue-se alpha.48, revalidado em 27/11/2026 00:07 UTC: catálogo com 43 ferramentas; `forge_app_ui_inspect` está publicado e respondeu após reinício do Host. O projeto tem uma Task, zero Runs, nenhum root/Owner repository/read/write/process port e um recibo histórico `uncertain` preservado sem replay. A inspeção UI é read-only; não concede acesso ao produto nem valida pixels nativos por si só. A revisão de integração do Forge foi publicada na `main` como `aa857db8825be8c98a43c0de1a1b454c544a1c41`; endpoints consultados retornaram zero statuses e zero workflow runs, portanto não se declara CI externo, deploy ou release.
 - Commit b749591: inspeção de componentes Canvas implementada/testada em fixture, ainda precisa ativação e prova operacional.
 - HMR real, interação autônoma mais ampla, captura visual e estabilidade prolongada não homologadas.
 - Pages: API e UI implementadas; ver contrato e gates específicos.
