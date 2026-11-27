@@ -1,8 +1,8 @@
 # Forge MCP — matriz das ferramentas publicadas
 
-- Snapshot live: **2026-11-27 05:28 UTC**
+- Snapshot live: **2026-11-27 08:48 UTC**
 - Instância: **Forge Achegue-se** (`5441123d-00f8-4707-b67d-6720f0e2eb7f`)
-- **0.2.0-alpha.48** · catálogo: **43 ferramentas** · digest: `d004f366302a0a94e6fa0807938e2b47183aaa065869b0affa1be5f4a4b475ba`
+- **0.2.0-alpha.48** · catálogo: **43 ferramentas** · digest: `b22875c2d9031481c4e1f2f8f488bd92b97f4fd236820cdcc0cce1e2073abf2d`
 Contrato local inspecionado: `apps/forge/product/src/forge-contract.mjs`, revisão `9e2222b860716a78f56f6d45db6da3a1cf64d245`.
 
 ## Resultado do diff fonte ↔ live
@@ -28,7 +28,7 @@ Contrato local inspecionado: `apps/forge/product/src/forge-contract.mjs`, revis�
 |---|---|---|---|
 | `forge_status` | PARCIAL | `passive-app`, zero Runs ativos, sem portas Owner de repositório/leitura/escrita/processo | Validar entradas inválidas e restart |
 | `forge_projects_list` | PARCIAL | Um projeto acessível: Achegue-se | Exercitar falha e mudança de escopo |
-| `forge_app_ui_inspect` | PARCIAL | Pós-restart, selecionou a única sessão autorizada que reportou visível e focada; renderer 1920×1017, revisão `deed45f1366511eef90991f2427fc6817f1ceb1aae52489dc10870a022bd3b3d`; captura física separada confirmou a janela; `physicalPixelsVerified=false` no relatório MCP | Estados sem/múltiplas sessões no Host real e attestation física |
+| `forge_app_ui_inspect` | PARCIAL | Com a janela OrdaX Forge foreground, MCP falhou fechado (`forge_browser_inspection_no_focused_authorized_tab`). Após ativar a aba Chrome do Achegue-se, a inspeção DOM voltou em 929×981, sem truncamento; Computer Use confirmou separadamente a Page rev8, SHA `1b6b4885e615`, e o digest live. `physicalPixelsVerified=false` no resultado MCP | Exercitar sessões foreground zero/múltiplas e recovery pós-restart no Host real |
 | `forge_project_preflight` | PARCIAL | Uma Task, zero Runs, `grantVerified=false`, leitura autenticada indisponível; gates externos falsos | Cobrir inválidos/falhas e conferir a semântica de cada gate |
 | `forge_discover` | PARCIAL | Escopo Achegue-se lido; chamada concorrente em par com context passou | Exercitar entradas inválidas e restart |
 | `forge_project_context` | PARCIAL | Projeto e capacidades lidos; nenhuma porta Owner disponível | Exercitar estados de erro e restart |
@@ -39,7 +39,7 @@ Contrato local inspecionado: `apps/forge/product/src/forge-contract.mjs`, revis�
 | `forge_project_page_task_links` | PARCIAL | Um vínculo Page↔Task, `taskExecutionVerified=false` | Seletores inválidos e estados sem vínculo |
 | `forge_project_page_task_link_set` | PARCIAL | Receipt idempotente de vínculo já existente | Desvincular/revincular em dado isolado e recuperar falha |
 | `forge_project_page_create` | PARCIAL | Receipt `command_db8c1f12-d657-45cb-b9c2-c8c8714bb36a` succeeded; Page `page_1973db4b-1dfd-4e29-b761-d178e8dc4af3`, rev1, SHA-256 `90fe11de7b899080f2a7072d2d518f0354129c1ff557f009392e9e54f27d8e30`, readback confirmado | Entrada inválida, falha/recuperação, persistência após restart e concorrência |
-| `forge_project_page_update` | PARCIAL | CAS `expectedRevision=1` succeeded; Page rev2 SHA-256 `4b28b97f32faca72a2d58b812fa39803f1ed2869ec1a195aec266727361d1d62`; readback conferido | CAS conflitante, conteúdo inválido, falha/recuperação e restart |
+| `forge_project_page_update` | PARCIAL | CAS sequenciais até rev8; rev6 corrigida em rev7 após readback identificar linhas de tabela malformadas; rev8 inclui evidência física. Receipt final `command_5a63e8ce-0500-461d-a4c8-ad438500fdad`, SHA-256 `1b6b4885e615b3fa3d686c6be85fbf1402c63b7c7180dde749efdca93548cb83`, readback confirmado | CAS conflitante, conteúdo inválido, falha/recuperação e restart |
 | `forge_project_presentation_set` | PARCIAL | Receipt succeeded, revisão de apresentação 33, `presentationOnly=true` | Falha/reidratação e confirmação física pós-restart |
 | `forge_repository_document_list` | PARCIAL | Cinco rascunhos persistidos no Forge Store, todos `dirty=false` | Autoridade de repo real e UI de documento |
 | `forge_repository_document_snapshot` | PARCIAL | Snapshot SQLite canônico de `vite.config.ts`, revisão 1, `filesystemEffectVerified=false` | Snapshot de arquivo real com Owner autorizado |
@@ -53,8 +53,8 @@ Contrato local inspecionado: `apps/forge/product/src/forge-contract.mjs`, revis�
 | `forge_orchestrator_create` | NÃO TESTADA | Sem chamada live individual | Criar em projeto sandbox e verificar persistência |
 | `forge_orchestrator_pause` | NÃO TESTADA | Sem chamada live individual | Pausar/retomar em sandbox e verificar concorrência |
 | `forge_continuity_status` | PARCIAL | Continuidade disabled lida | Cobrir coordenador inválido, receipts e restart |
-| `forge_work_claim` | PARCIAL | Claim geração 106 liberada e relida | Concorrência de claim, token inválido e restart |
-| `forge_work_progress` | PARCIAL | Progress/checkpoint persistido por receipt em ciclos anteriores | Token/generation inválidos, conflito e readback |
+| `forge_work_claim` | PARCIAL | Claim geração 109 adquirida; receipt `command_4f53a5e3-5295-4c3c-a1ae-ffc723d151ab`; handoff confirma ocupada, lease válida e checkpoint. `chatIdentityVerified=false` | Concorrência de claim, token inválido e restart |
+| `forge_work_progress` | PARCIAL | Checkpoint generation 109 via receipt `command_669a6f40-2e52-429d-8bc6-2881b0881d05`; handoff readback confirmou heartbeat e texto. Sem comprovação de efeito externo | Token/generation inválidos, conflito e readback |
 | `forge_work_memory_set` | PARCIAL | Memória estável atualizada e relida sob claim | Chave nova, CAS/claim expirado e recovery |
 | `forge_work_repositories` | PARCIAL | Metadado `washingtonmsdj/acheguese`; `executionAuthorized=false` | Distinguir metadado de grant com Owner real |
 | `forge_work_repositories_set` | NÃO TESTADA | Sem chamada live individual | Associar repositório sandbox e confirmar readback |
@@ -91,3 +91,11 @@ Contrato local inspecionado: `apps/forge/product/src/forge-contract.mjs`, revis�
 - Cinco suítes locais no worktree Forge, HEAD `9e2222b860716a78f56f6d45db6da3a1cf64d245`: 79/79 aprovados, zero falhas/skips, exit code 0 (228305 ms). Os casos incluem proposta de memória, coordenadores, Work create/batch/draft/dependencies, associação de repositório, rotação e failover.
 - Isto é cobertura de fixture, não teste live. Os status das 43 ferramentas permanecem 32 PARCIAL, 10 NÃO TESTADA e 1 BLOQUEADA; nenhuma aprovada. A instância continua sem raiz/grant/Owner para testes destrutivos ou persistentes em sandbox.
 
+
+## Atualização live — 2026-11-27 08:49 UTC
+
+- Readback autenticado do binding e do catálogo confirmou Forge Achegue-se alpha48, 43 ferramentas, digest `b22875c2d9031481c4e1f2f8f488bd92b97f4fd236820cdcc0cce1e2073abf2d`; OrdaX Forge alpha42 permanece online e não selecionado. A troca de seleção alterou somente o binding deste cliente.
+- Claim da Task generation 109 foi obtida pelo conector autenticado Forge MCP (receipt `command_4f53a5e3-5295-4c3c-a1ae-ffc723d151ab`). Checkpoint após Page rev8 (receipt `command_669a6f40-2e52-429d-8bc6-2881b0881d05`) teve status succeeded e readback no handoff confirmou heartbeat e texto; identidade do chat não é verificada pelo Forge.
+- Inspeção DOM falhou fechada quando a janela não autorizada estava foreground e voltou após foco na aba Achegue-se. Captura física Computer Use confirma rev8 de forma separada. O campo MCP `physicalPixelsVerified=false` é preservado; DOM MCP não é apresentado como prova de pixels.
+- A Page da matriz está em rev8, SHA-256 `1b6b4885e615b3fa3d686c6be85fbf1402c63b7c7180dde749efdca93548cb83`; rev6 foi corrigida após readback e rev7 verificada antes do registro visual final na rev8. Contagens de homologação mantidas: 32 PARCIAL, 10 NÃO TESTADA, 1 BLOQUEADA; zero APROVADA.
+- O alias dispatcher sem correlação de retry autenticada respondeu `forge_mcp_retry_correlation_required` e não produziu efeito; claim/progresso foram registrados pelo conector Forge MCP. O receipt histórico `command_fc74627a-d636-4524-8b0c-5a0e46fd4d3e` permanece uncertain e não foi repetido. Nenhum arquivo, grant, GPT Run, processo ou dado do produto Achegue-se foi alterado.
