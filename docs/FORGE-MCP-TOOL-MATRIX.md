@@ -85,3 +85,9 @@ Contrato local inspecionado: `apps/forge/product/src/forge-contract.mjs`, revis�
 - Apresentação em Pages receipt `command_30318381-d5c0-4d17-80af-501db08241ca` succeeded na revisão 34, `presentationOnly=true`, sem execução/foco.
 - `forge_app_ui_inspect` após o CAS reportou renderer rev `35e1dd3df5a65744fb3290c54a05a6c90279a655a9051b3db4c03a47b4439094`, DOM com título e seção de diff, viewport 1920×1017, sem truncamento; `physicalPixelsVerified=false` e sem captura física nova desta Page.
 - A consulta de vínculos sem `projectId` foi rejeitada por schema; repetir com `projectId` e `pageId` passou. A chamada rejeitada não produziu efeito.
+
+## Resultado local de fixture — 2026-11-27 06:13 UTC
+
+- Cinco suítes locais no worktree Forge, HEAD `9e2222b860716a78f56f6d45db6da3a1cf64d245`: 79/79 aprovados, zero falhas/skips, exit code 0 (228305 ms). Os casos incluem proposta de memória, coordenadores, Work create/batch/draft/dependencies, associação de repositório, rotação e failover.
+- Isto é cobertura de fixture, não teste live. Os status das 43 ferramentas permanecem 32 PARCIAL, 10 NÃO TESTADA e 1 BLOQUEADA; nenhuma aprovada. A instância continua sem raiz/grant/Owner para testes destrutivos ou persistentes em sandbox.
+
