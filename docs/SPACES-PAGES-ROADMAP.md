@@ -15,7 +15,7 @@ Implementação: apps/forge/product/src/forge-project-pages.mjs; schemas em forg
 
 ## UI e continuidade
 
-Pages na sidebar: pesquisar, listar, abrir, editar e salvar por revisão. No editor, fonte e prévia Markdown ficam lado a lado e a prévia acompanha título e conteúdo enquanto são editados; HTML cru e imagens remotas permanecem inertes. Conflito preserva rascunho e exige nova leitura; não sobrescrever texto mais recente. project_presentation_set conduz área, Page/Task/arquivo/rota via cursor existente; project_activity fornece projeção e SSE atualiza a UI. Usuário controla Seguir navegação do GPT. Para o Editor/Canvas, consultar [contrato Canvas](FORGE-CANVAS.md).
+Pages na sidebar: pesquisar, listar, abrir, editar e salvar por revisão. No editor, fonte e prévia Markdown ficam lado a lado e a prévia acompanha título e conteúdo enquanto são editados; HTML cru e imagens remotas permanecem inertes. Tabelas mantêm palavras legíveis dentro das células e rolam horizontalmente quando excedem a largura disponível. Conflito preserva rascunho e exige nova leitura; não sobrescrever texto mais recente. project_presentation_set conduz área, Page/Task/arquivo/rota via cursor existente; project_activity fornece projeção e SSE atualiza a UI. Usuário controla Seguir navegação do GPT. Para o Editor/Canvas, consultar [contrato Canvas](FORGE-CANVAS.md).
 
 Conversa de trabalho: forgeUserNoteCreate registra entrada humana no mesmo SQLite, operação exclusiva da sessão local. GPT lê project_activity e responde com work_progress. replyToSeq somente para kind=result e nota da mesma Task, sem duplicar resposta final. Relato não prova execução e não inicia conversa GPT automaticamente.
 
