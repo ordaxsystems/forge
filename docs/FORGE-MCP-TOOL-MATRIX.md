@@ -1,6 +1,6 @@
 # Forge MCP — matriz das ferramentas publicadas
 
-- Snapshot live: **2026-11-27 12:14 UTC**
+- Snapshot live: **2026-11-27 12:43 UTC**
 - Instância: **Forge Achegue-se** (`5441123d-00f8-4707-b67d-6720f0e2eb7f`)
 - **0.2.0-alpha.48** · catálogo: **43 ferramentas** · digest: `b22875c2d9031481c4e1f2f8f488bd92b97f4fd236820cdcc0cce1e2073abf2d`
 Contrato local inspecionado: `apps/forge/product/src/forge-contract.mjs`, revisão `9e2222b860716a78f56f6d45db6da3a1cf64d245`.
@@ -29,10 +29,10 @@ Contrato local inspecionado: `apps/forge/product/src/forge-contract.mjs`, revis�
 | `forge_status` | PARCIAL | `passive-app`, zero Runs ativos, sem portas Owner de repositório/leitura/escrita/processo | Validar entradas inválidas e restart |
 | `forge_projects_list` | PARCIAL | Um projeto acessível: Achegue-se | Exercitar falha e mudança de escopo |
 | `forge_app_ui_inspect` | PARCIAL | Minimizar a janela dedicada continuou fail-closed; após Ctrl+R, a janela existente mostrou primeiro carregamento e depois recuperou Pages. MCP recuperou renderer `ab0e9b6610d0ebd5f3d8454bb6abd338aa68a9ba08ec8aab601581e481793cd5`, 929×981, `truncated=false`, 14 controles e um painel rolável. Computer Use mostrou a matriz rev32 e, após CAS, rev33. Flags MCP `physicalPixelsVerified=false` e `nativeWindowStateVerified=false` permanecem. | Validar concorrência física de sessões reais e manter PARCIAL |
-| `forge_project_preflight` | PARCIAL | Uma Task, zero Runs, `grantVerified=false`, leitura autenticada indisponível; gates externos falsos | Cobrir inválidos/falhas e conferir a semântica de cada gate |
+| `forge_project_preflight` | PARCIAL | 12:29 UTC: `urlRegistered=false`, `authenticatedRead=unavailable`, `runtime.grantVerified=false`, zero Runs; `blockers=[]` refere-se somente à elegibilidade de análise | Revalidar após raiz/grant Owner e cobrir inválidos/falhas |
 | `forge_discover` | PARCIAL | Escopo Achegue-se lido; chamada concorrente em par com context passou | Exercitar entradas inválidas e restart |
 | `forge_project_context` | PARCIAL | Projeto e capacidades lidos; nenhuma porta Owner disponível | Exercitar estados de erro e restart |
-| `forge_project_repositories` | BLOQUEADA | Retornou `forge_edition_repository_root_not_selected`, `executionAuthorized=false` | Seleção legítima de raiz Owner e grant de leitura |
+| `forge_project_repositories` | BLOQUEADA | 12:29 UTC: `forge_edition_repository_root_not_selected`, catálogo vazio, `checkedOrigin=false`, `mainCommitVerified=false`, `executionAuthorized=false`, `externalGrantsVerified=false` | Somente Owner seleciona a raiz autorizada; depois validar grants reais |
 | `forge_project_pages_list` | PARCIAL | Readback atual e UI: duas Pages — matriz rev33, SHA-256 `bf40951eb6b5f1a807f61da552cc230100b7b82f8667e490a2d9880358307acd`; Integração e Validação rev62, SHA-256 `754adf8daa2c4363f6435ed5be1586a902f665d77778e6026cd07a0205e63984`. | Projeto vazio, falha e paginação |
 | `forge_project_page_read` | PARCIAL | Page matriz rev33 relida com SHA-256 `bf40951eb6b5f1a807f61da552cc230100b7b82f8667e490a2d9880358307acd`; Page de integração rev62 com SHA-256 `754adf8daa2c4363f6435ed5be1586a902f665d77778e6026cd07a0205e63984`. | IDs inválidos, CAS concorrente e falha |
 | `forge_project_page_revisions` | PARCIAL | 33 revisões; readback confirma a rev33, SHA-256 `bf40951eb6b5f1a807f61da552cc230100b7b82f8667e490a2d9880358307acd`. ID inválido previamente retornou `INVALID_ARGUMENT`. | Limites de histórico e falhas de leitura |
@@ -56,7 +56,7 @@ Contrato local inspecionado: `apps/forge/product/src/forge-contract.mjs`, revis�
 | `forge_work_claim` | PARCIAL | Geração 122 adquirida e liberada por Forge MCP; receipts `command_cbce9f28-667b-4325-ab4f-05216831e6ec` e `command_21e4c69f-0dba-4983-ad8b-fabe1f4cd197` succeeded sem reconciliação; `forge_work_get` confirmou `released`, Task `ready`. | Concorrência de claim, token inválido e restart |
 | `forge_work_progress` | PARCIAL | Checkpoint generation 122 via receipt `command_c8e63dc0-f5e1-4f37-96ae-3066dce97214`; receipt succeeded e foi relido. Sem comprovação de efeito externo | Token/generation inválidos, conflito e readback |
 | `forge_work_memory_set` | PARCIAL | Memória estável atualizada e relida em generation 122, receipt `command_e1ee70d2-235b-4f3d-bd2b-e705451c3095`; `externalEffectVerified=false`. | Chave nova, CAS/claim expirado e recovery |
-| `forge_work_repositories` | PARCIAL | Metadado `washingtonmsdj/acheguese`; `executionAuthorized=false` | Distinguir metadado de grant com Owner real |
+| `forge_work_repositories` | PARCIAL | Readback confirmou `washingtonmsdj/acheguese` como assignment metadata-only; `executionAuthorized=false`, `filesystemAccessGranted=false` | Grant Owner independente; metadata não autoriza execução |
 | `forge_work_repositories_set` | NÃO TESTADA | Sem chamada live individual | Associar repositório sandbox e confirmar readback |
 | `forge_work_create` | NÃO TESTADA | Sem chamada live individual | Criar Work isolado e verificar plano/lista |
 | `forge_work_batch_create` | NÃO TESTADA | Sem chamada live individual | Lote atômico em projeto sandbox e rollback |
@@ -68,7 +68,7 @@ Contrato local inspecionado: `apps/forge/product/src/forge-contract.mjs`, revis�
 | `forge_work_messages` | PARCIAL | Leitura retornou zero mensagens | Cursor/página e Task inválida |
 | `forge_conversation_rotate` | NÃO TESTADA | Sem chamada live individual | Rotação em Task sandbox e readback |
 | `forge_work_failover_prepare` | NÃO TESTADA | Sem chamada live individual | Preparação sem dispatch e verificação de receipt |
-| `forge_command_get` | PARCIAL | Receipt histórico `uncertain` consultado sem replay; Page CAS, memória, checkpoint e liberação da geração 122 foram lidos de volta como `succeeded`, sem reconciliação. | IDs ausentes/inválidos e reconciliação segura |
+| `forge_command_get` | PARCIAL | Releu sem replay `command_fc74627a-d636-4524-8b0c-5a0e46fd4d3e`: `repository_process_start` continua `uncertain`, `requiresReconciliation=true`, efeito externo não verificado | Preservar sem replay; reconciliar quando process port autorizado estiver disponível |
 
 ## Registro do snapshot anterior — 2026-11-27 05:28 UTC
 
@@ -142,3 +142,13 @@ Contrato local inspecionado: `apps/forge/product/src/forge-contract.mjs`, revis�
 - Ctrl+R na janela existente mostrou carregamento transitório; após estabilização, a captura Computer Use viu Pages e matriz rev32 em 931×1013. Forge MCP recuperou `forge_app_ui_inspect` (renderer `ab0e9b6610d0ebd5f3d8454bb6abd338aa68a9ba08ec8aab601581e481793cd5`, 929×981, `truncated=false`).
 - Após CAS, a UI física mostrou Page rev33, prefixo SHA `bf40951eb6b5`; `forge_project_page_read` e `forge_project_pages_list` confirmaram o hash completo e a Page de integração rev62. O receipt CAS é `command_c3b1bf67-57ae-4dcc-b986-1ef15116f092`.
 - O reload reiniciou o renderer, não o Node Host. Flags de attestation MCP permanecem false; a ferramenta continua PARCIAL, sem mudança nas contagens live. Memória/progresso e liberação da claim geração 124 foram lidos de volta. Nenhum conteúdo funcional do Achegue-se foi alterado.
+
+
+## Gate Owner e receipt histórico — 2026-11-27 12:43 UTC
+
+- O catálogo Forge Achegue-se continua alpha48, 43 ferramentas, digest `b22875c2d9031481c4e1f2f8f488bd92b97f4fd236820cdcc0cce1e2073abf2d`. `forge_work_repositories` mostra `washingtonmsdj/acheguese`, mas somente como associação de Task; não concede filesystem nem execução.
+- `forge_project_repositories` permanece BLOQUEADA porque falta raiz local selecionada pelo Owner. Não houve alteração de grant. O código local e as fixtures indicam que apenas o seletor nativo do Owner pode criar/revogar essa raiz; Read, Write e Process são permissões distintas.
+- `forge_command_get` consultou `command_fc74627a-d636-4524-8b0c-5a0e46fd4d3e` sem replay. Resultado: `repository_process_start`, `uncertain`, `forge_repository_process_outcome_uncertain`, `externalEffectsVerified=false`; Forge status ainda mostra um comando incerto e zero Runs ativos.
+- Testes locais no checkout Forge: `forge-local-repository-owner-bindings` 12/12, `forge-local-repository-owner-restart` 1/1, `forge-local-repository-owner-ui-contract` 2/2, `forge-repository-owner-read-port` 24/24; `host-browser-server` 13/13, `forge-live-workbench` 6/6 e `npm run check` OK. Todos são resultados locais/fixtures; não aprovam chamada live nem autorizam o projeto Achegue-se.
+- Page `page_1973db4b-1dfd-4e29-b761-d178e8dc4af3` matriz atualizada via Forge MCP para rev35, SHA-256 `475a5c5eb0e0520b853505f6deb19d2e81a1224768972e5358421ca980ddae7c`; memória estável e checkpoint Task relidos. Nenhuma ferramenta foi promovida: 32 PARCIAL, 10 NÃO TESTADA, 1 BLOQUEADA, zero APROVADA.
+- O checkout local permaneceu dirty no branch `codex/forge-live-inspection-20261127`, HEAD `9e2222b860716a78f56f6d45db6da3a1cf64d245`; suas nove alterações preexistentes foram preservadas. GitHub MCP confirmou `main` no commit `681ef18655b60d47228a601fc9b887fba9f54224`. Esta publicação altera apenas estes documentos.
