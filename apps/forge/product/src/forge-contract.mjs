@@ -6,6 +6,7 @@ export const FORGE_INTEGRATION_MAX_PATHS=64;
 const text = (maxLength, minLength = 1) => ({type:'string',minLength,maxLength});
 const id = {...text(180),pattern:'^[A-Za-z0-9_-]+$'};
 const pageId={...text(41,41),pattern:'^page_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'};
+const pageContent={...text(65536,0),description:'Page Markdown is limited to 64 KiB of UTF-8 bytes; multibyte text may reach the byte limit before this character-count maximum.'};
 const requestId = {...text(120),pattern:'^[A-Za-z0-9_-]+$'};
 const claimProof={claimToken:{...text(43),pattern:'^[A-Za-z0-9_-]{43}$'},claimGeneration:{type:'integer',minimum:1,maximum:Number.MAX_SAFE_INTEGER}};
 const definitions = [
@@ -34,8 +35,8 @@ const definitions = [
   ['project_page_revisions','Read the immutable Page revision summaries without rewriting content or tasks.',{projectId:id,pageId},['projectId','pageId'],true],
   ['project_page_task_links','Read authorized Page-to-Work references from the same Forge project. Exactly one selector (pageId or taskId) is required; do not pass both. This does not claim a Task or imply execution evidence.',{projectId:id,pageId,taskId:id},['projectId'],true],
   ['project_page_task_link_set','Link or unlink a Page and existing Work in the same Forge project; durable receipt, no claim, task execution, or repository effects.',{projectId:id,pageId,taskId:id,linked:{type:'boolean'}},['projectId','pageId','taskId','linked'],false],
-  ['project_page_create','Create a Markdown Page in the existing Forge project/Space with a durable idempotent receipt.',{projectId:id,title:text(180),content:text(65536,0)},['projectId','title'],false],
-  ['project_page_update','CAS-update Page Markdown or title in the existing Forge project/Space; rejects stale revision and records immutable hash evidence.',{projectId:id,pageId,expectedRevision:{type:'integer',minimum:1},title:text(180),content:text(65536,0)},['projectId','pageId','expectedRevision'],false],
+  ['project_page_create','Create a Markdown Page in the existing Forge project/Space with a durable idempotent receipt. Content is limited to 64 KiB encoded as UTF-8 bytes.',{projectId:id,title:text(180),content:pageContent},['projectId','title'],false],
+  ['project_page_update','CAS-update Page Markdown or title in the existing Forge project/Space; rejects stale revision and records immutable hash evidence. Content is limited to 64 KiB encoded as UTF-8 bytes.',{projectId:id,pageId,expectedRevision:{type:'integer',minimum:1},title:text(180),content:pageContent},['projectId','pageId','expectedRevision'],false],
   // GPT may request a visible area in the existing Forge app. The request
   // persists in SQLite; only the renderer presents it, never controls OS focus.
   ['project_presentation_set','Ask Forge to show an area, Page, Task or verified live Canvas pathname (previewPath, view preview only). No arbitrary URL, query, file edit, Task claim or OS focus. Idempotent presentation receipt only.',{projectId:id,view:{type:'string',enum:['overview','workbench','pages','tasks','memory','evidence','history','preview']},pageId,taskId:id,previewPath:text(240)},['projectId','view'],false],
