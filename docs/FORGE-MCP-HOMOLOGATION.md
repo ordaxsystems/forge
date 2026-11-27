@@ -1,6 +1,3 @@
-Warning: truncated output (original token count: 23555)
-Total output lines: 480
-
 # Forge MCP — matriz de homologação
 
 Revisão: 27/11/2026. Snapshot validado a partir da `main` remota; o renderer Markdown compartilhado está no commit `8e1a7b81a03ce9d21f245d25bda88540b6437d60`. A matriz acompanha evidências; os contratos executáveis continuam em `forge-contract.mjs`, nas projeções e nos testes.
@@ -190,7 +187,121 @@ R indica contrato read-only; W, operação com efeito ou mutação. sim/— desc
 - Correção no Forge local: `orchestrator-ui.mjs` consulta a apresentação persistida logo após `start()` instalar o listener e inspecionar o projeto. Isso remove a espera de até cinco segundos que deixava o indicador sem Task após cold reload; `forge-mcp-live-presentation-ui.test.mjs` passou 3/3 e `git diff --check` passou.
 - Após recarregar fisicamente a página Forge em 1920×1080, a primeira árvore de acessibilidade e a captura mostraram a revisão de apresentação 28, Task desta missão, 30 registros, nenhuma solicitação pendente e `vite.config.ts` salvo na revisão 1. O cabeçalho de apresentação ficou totalmente legível após ampliar seu espaço até 420px.
 - Forge MCP alpha48: catálogo live 42 ferramentas, digest `d601e02d29d632e6a1978929aacbad33823f5ec77711eb2e96ed08e4ef479f5f`; `forge_status` reportou `passive-app`, zero runs, ports Owner de repositório/leitura/escrita/processo indisponíveis e um comando histórico incerto, mantido sem replay.
-- Isto valida reload do cliente/renderer, não reinício do Host, acesso ao repositório nem efeito físico no Achegue-se. Nenhum arquivo do produto foi alterado; não houve execução nem aceitação da Task. Captura analisada na sessão…5555 tokens truncated…síveis. Captura analisada na sessão, sem imagem durável.
+- Isto valida reload do cliente/renderer, não reinício do Host, acesso ao repositório nem efeito físico no Achegue-se. Nenhum arquivo do produto foi alterado; não houve execução nem aceitação da Task. Captura analisada na sessão, sem artefato de imagem durável.
+
+## Contagem da janela visível de atividade — 26/11/2026 17:17 UTC
+
+- A atualização live do checkpoint novo apareceu na lista sem reload, porém o cabeçalho continuou mostrando “30 registros persistidos”. A API entrega uma página limitada e o Workbench conta os itens renderizados; esse número não é o total do projeto.
+- O texto foi corrigido para “registros exibidos”. `forge-workbench-narration.test.mjs` passou 3/3, `node --check forge-workbench-panels.mjs` e `git diff --check` passaram.
+- Reload físico em 1920×1080 confirmou o novo rótulo, a revisão de apresentação 28, Task selecionada e `vite.config.ts` salvo na revisão 1. A observação não salva screenshot durável. Nenhum arquivo do Achegue-se foi alterado; nenhum Host foi reiniciado nem grant/processo criado.
+
+
+## Paginação live do histórico de atividade — 2026-11-26 17:22:38 UTC
+
+- Pelo botão “Ver histórico anterior”, a interface carregou duas páginas anteriores de `project_activity`: 30 itens, depois 60 e por fim 84. Ao chegar ao cursor final, o botão desapareceu; não foi necessário recarregar a página.
+- A captura física em 1920×1080 mostrou o contador “84 registro(s) exibidos”, o checkpoint mais recente e o estado sem solicitações pendentes. Task desta missão permaneceu selecionada e `vite.config.ts` continuou salvo na revisão 1.
+- A navegação não alterou conteúdo do produto nem disparou execução; a imagem foi analisada na sessão, sem arquivo durável. O Forge MCP segue com os limites Owner descritos acima.
+
+
+## Borda da página recente preservada após expansão — 2026-11-26 17:33:30 UTC
+
+- Causa confirmada no Forge local: após a pessoa carregar histórico antigo, a atualização substituía a página limitada recente e descartava a entrada que saía da borda. O renderer agora guarda os itens conhecidos nessa borda depois que o leitor expande o histórico; a posição e o cursor antigo ficam preservados.
+- Regressão reproduziu 30 itens recentes + 30 anteriores; ao entrar nova página recente, a lista passa a 61 e mantém exatamente uma cópia do registro que cruzou a borda. `forge-canvas-task-drafts.test.mjs` passou 2/2, `node --check forge-workbench-panels.mjs` e `git diff --check` passaram.
+- Prova física: reload e paginação carregaram 85 registros exibidos. Um novo `work_progress` real pelo Forge MCP foi mostrado ao vivo; o contador avançou a 86, a Task continuou selecionada e `vite.config.ts` salvo na revisão 1. Captura 1920×1080 analisada na sessão; sem arquivo de imagem durável.
+- Page canônica atualizada por CAS para revisão 30, SHA-256 `2dab2ed004cc0a4a98a7208295a3079e5348d7d63d3b338c5e877879d7476750`; memória da homologação atualizada pelo Forge MCP. Nenhum arquivo do Achegue-se, Host, grant ou processo foi alterado/criado. A Task continua sem Run e sem aceitação.
+
+
+## Auditoria live de Task e plano — 2026-11-26 17:48:54 UTC
+
+- Catálogo live confirmou `forge_work_list` e `forge_work_plan` como read-only e idempotentes. `work_list` retornou a única Task existente. `work_plan` com `maxParallel=4` retornou 1 trabalho pendente, sem dependências nem bloqueios.
+- A entrada inválida `maxParallel=0` foi rejeitada pela validação de schema do conector (mínimo 1). O `work_get` antes e depois permaneceu `ready`, claim `released`, geração 64. A resposta não prova a validação interna do Core; ambas as ferramentas continuam PARCIAL e nenhuma foi promovida a aprovada.
+- Revalidação do Host: `passive-app`, zero active runs, catálogo alpha48 com 42 tools e digest estável; ports Owner indisponíveis e o recibo antigo `repository_process_start` permanece `uncertain`, sem replay. Nenhuma Task, dependência, grant, processo ou arquivo do Achegue-se foi alterado.
+
+- Page canônica atualizada por CAS para revisão 31, SHA-256 `808a3cf26313bae5a8654671b4744638b1fcee42f8fe3f175c4d5546ca4d6d80`; memória da homologação atualizada pelo Forge MCP.
+
+## Orientação visual alinhada à tools/list live — 26/11/2026 18:02:45 UTC
+
+- Forge MCP alpha48 revalidado: 42 ferramentas, digest `d601e02d29d632e6a1978929aacbad33823f5ec77711eb2e96ed08e4ef479f5f`; `forge_status` permaneceu `passive-app`, zero active runs, um comando histórico incerto e Owner ports de repositório/leitura/escrita/processo indisponíveis. A lista live não inclui `forge_app_ui_*`, `forge_app_view_*` ou `forge_project_view_*`; a chamada estática `forge_app_ui_inspect` retorna `Unknown Forge tool`. A operação segue não homologada.
+- Causa no Forge local: os contextos MCP nomeavam ferramentas visuais sem relacionar cada chamada ao catálogo publicado na conexão. A política de autoridade já filtra pela edição e pelas capacidades do Owner. Corrigimos as instruções compartilhadas para exigir `tools/list` atual e não despachar nomes ausentes; nenhum tool, grant ou caminho paralelo foi adicionado.
+- Verificação local: `forge-executor-context.test.mjs` passou 7/7; `node --check` nos dois arquivos alterados e `git diff --check` passaram. Avisos de CRLF/LF são apenas de line endings. Código e documentação seguem no checkout local, sem commit/push.
+- Evidência física Computer Use, janela Chrome `Forge Achegue-se` em 1920×1080: Workbench em dois painéis; Task correta selecionada; checkpoint live visível; 87 registros exibidos, sem solicitação pendente; `vite.config.ts` salvo na revisão 1. Captura analisada na sessão, sem imagem/recibo durável.
+- Registro canônico pelo Forge MCP: claim da Task geração 66, Page revisada por CAS para revisão 32, SHA-256 `d07e476cb432de72b5c8324b375cf7ffcbea73a76a27114bf0aef07341408b13`, memória estável atualizada e progresso lido de volta; claim liberado. A Task permanece `ready`, sem Run e sem aceitação.
+- Achegue-se não foi alterado. Nenhum arquivo de produto foi lido, nenhum processo/root/grant foi criado e nenhum teste do produto foi executado. O recibo `repository_process_start` permanece `uncertain`, `externalEffectsVerified=false`, sem replay.
+
+## Revalidação após restart do Host — 2026-11-26 18:18 UTC
+
+- O Host local foi reiniciado pelo fluxo oficial e o Forge MCP selecionado permaneceu online em alpha48. `forge_discover` carregou `guidanceRevision=2026-11-26.1`; catálogo live: 42 ferramentas, digest `d601e02d29d632e6a1978929aacbad33823f5ec77711eb2e96ed08e4ef479f5f`. A lista não inclui `forge_app_ui_*`, `forge_app_view_*` nem `forge_project_view_*`; a regra é não despachar esses nomes. `forge_status`: `passive-app`, zero active runs, Owner read/write/process ports indisponíveis e um comando histórico uncertain sem replay.
+- Computer Use na janela reaberta confirmou projeto Achegue-se, Workbench, Task selecionada, 30 registros exibidos com botão de histórico anterior, nenhuma solicitação pendente e `vite.config.ts` salvo na revisão 1. A leitura anterior com 87 registros é histórica; o estado atual após reinício é a página recente de 30. Nenhuma captura durável.
+- Forge MCP atualizou e releu a Page canônica rev33, SHA-256 `5e5d82d6084e8979221b90abaf91c63bdc9ef06f56201d972d6ca29667980831`, e a memória `forge-mcp-live-homologation`. Task segue `ready`, sem Runs, claim geração 67 liberado; o recibo histórico de `repository_process_start` continua uncertain. Nenhum efeito no produto Achegue-se.
+- Forge local: teste `forge-executor-context.test.mjs` 7/7, `node --check` e `git diff --check` aprovados. A alteração permanece local, sem commit/push.
+
+## Auditoria live das 25 ferramentas read-only — 2026-11-26 18:25 UTC
+
+- Reconsultado o catálogo da edição Achegue-se: alpha48, 42 ferramentas e digest `d601e02d29d632e6a1978929aacbad33823f5ec77711eb2e96ed08e4ef479f5f`. As 25 ferramentas live com `readOnlyHint=true` foram chamadas individualmente; 25/25 respostas vieram sem erro de tool/transport. Isso não satisfaz por si só os critérios de aprovação da matriz: permanecem necessárias entradas inválidas, falhas, persistência/recuperação e UI conforme o contrato aplicável; nenhuma foi promovida.
+- Projetos, preflight, discovery/contexto e catálogo de repositórios concordam: apenas Achegue-se, URL/root não registrado, `grantVerified=false`, repositório indisponível por `forge_edition_repository_root_not_selected`, sem autorização de execução. O assignment da Task para `washingtonmsdj/acheguese` é metadado e `executionAuthorized=false`.
+- Páginas/lista/revisões/vínculos concordam em Page rev33 e Task correta antes deste checkpoint. A lista contém cinco documentos; o `vite.config.ts` compartilhado está salvo rev1/`dirty=false`. Snapshot e eventos vêm de `canonical_forge_sqlite`; `filesystemEffectVerified=false`. Memória tem cinco registros; Work/handoff/plano concordam em uma Task ready, zero Runs, claim liberado, sem pendências. Atividade: 40 itens recentes até seq 480; orquestrador ready. `continuity_status` devolveu `disabled/legacy_record_only`, sem envios automáticos.
+- O snapshot administrativo mostrou 12 recibos históricos de escrita (com readback atual não verificado) e uma lista limitada de processos antigos; nenhum foi repetido. `command_get` confirmou novamente `command_fc74627a-d636-4524-8b0c-5a0e46fd4d3e` como `uncertain`, efeito externo não verificado e reconciliação requerida. Nenhum processo ou efeito no produto ocorreu neste ciclo.
+- Page canônica atualizada via Forge MCP para revisão 34, SHA-256 `a070b68d7a1eb46cbf1af71a8494f29a53a8696b40954ebbb7e586c83518b285`; memória estável e checkpoint da Task atualizados/revistos, claim geração 68 liberado. A matriz permanece em 30 PARCIAL, 12 NÃO TESTADA, 22 BLOQUEADA, 27 NÃO PUBLICADA NESTA EDIÇÃO e 7 NÃO PUBLICADA PELO APP; nenhum resultado de fixture substitui a homologação live.
+
+## Contrato de Page ID e falhas live — 2026-11-26 18:43 UTC
+
+- Causa reproduzida no Forge local: o serviço valida Page IDs como `page_<UUID>`, mas o contrato MCP usava o identificador genérico do projeto. Corrigi o schema para `^page_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$` (41 caracteres) em leitura, revisões, vínculos, atualização e apresentação; `project_page_task_links` anuncia `oneOf` e mantém exatamente um seletor. As rejeições seguras para Page/projeto/Task ausentes passaram a incluir orientação limitada.
+- Testes locais: `orchestrator-service.test.mjs` focal passou 1/1; Pages e Page↔Task passaram 6/6, com persistência após restart e asserções do schema; `node --check` e `git diff --check` passaram.
+- Host local reiniciado pelo endpoint de sessão e `open-edition-ui.ps1 -Edition acheguese`. O catálogo Forge MCP permaneceu com 42 ferramentas e novo digest `e6994082b331c1cab07629649733237422f6c504d302d54fe70501c26c04c146`; os seis schemas live confirmam o mesmo formato estrito. ID malformado foi rejeitado no schema (`-32602`). Page ausente e Page↔Task sem seletor/com dois seletores terminaram em estado `failed`, com razões específicas (`forge_page_unavailable` / `forge_page_link_selector_required`) e `requiresReconciliation=false`, conferidas por `forge_action_status`; nenhuma foi repetida como efeito incerto.
+- As leituras válidas com `pageId` e com `taskId` isolados retornaram o mesmo vínculo persistido com `taskExecutionVerified=false`. A Page canônica segue rev34 durante esta inspeção. `forge_status`: `passive-app`, zero Runs e um comando histórico `repository_process_start` ainda uncertain, sem replay; Owner read/write/process ports indisponíveis.
+- Inspeção física Computer Use após o restart: janela maximizada em 1920×1080, Achegue-se/Workbench, Task desta missão, 30 registros exibidos, nenhuma solicitação pendente e `vite.config.ts` salvo rev1; observação sem screenshot durável. A chamada MCP estática `forge_app_ui_inspect` não é publicada e respondeu `Unknown Forge tool`.
+- Nenhum arquivo ou processo do Achegue-se foi tocado; nenhum grant/root foi criado. A classificação da matriz permanece inalterada: os casos de falha acrescentam evidência PARCIAL, mas não bastam para aprovar as ferramentas.
+- Fechamento pelo Forge MCP: Page canônica atualizada e relida em revisão 35, SHA-256 `e0d4484561f811ef9b5d9390af4cf7c5daff0d0da05af9380a1cea79e8eb59d8`; a memória estável e o checkpoint da Task foram atualizados. Claim geração 69 liberado; Task permanece `ready`, sem Runs. A matriz e esta homologação continuam locais, sem commit/push.
+
+## Validação da entrada de projectId em discovery — 2026-11-26 18:50 UTC
+
+- Uma chamada `forge_discover` com o nome `acheguese` no campo `projectId` foi rejeitada como `INVALID_ARGUMENT`; `forge_action_status` confirmou estado terminal `failed`. O teste usou um valor de chamador inválido e não indica defeito do contrato. Com o ID canônico `project_f8aabdcf-fe1c-40b6-8a67-a452ce01ff8e`, discovery retornou o projeto Achegue-se e confirmou Forge MCP exclusivo, sem root/workspace/ports autorizados e sem execução nativa.
+- Page canônica atualizada e relida pelo Forge MCP em revisão 36, SHA-256 `5acc552d71da2585adaeed892941b15075bdd69157b6b70fb858fc80094d06ae`. Memória estável e checkpoint Task atualizados; claim geração 70 liberado. Task `ready`, zero Runs. Nenhum efeito no Achegue-se; matriz permanece inalterada.
+
+## Diagnóstico de Task ausente em snapshots e eventos — 2026-11-26 19:05 UTC
+
+- Falha live reproduzida em `forge_repository_document_snapshot`: um ID sintaticamente válido, mas inexistente no projeto, terminava `failed` com texto genérico. No Forge local, mapeei `orchestrator_work_unavailable` para uma rejeição limitada com `forge_work_list` como recuperação; snapshot e eventos são read-only e retornam `requiresReconciliation=false`. A regressão focal agora cobre `repository_document_snapshot` e `repository_document_events`: 1/1; `node --check` e `git diff --check` passaram (somente avisos de line endings).
+- Host Achegue-se identificado pelo PID/edição, validado via sessão autenticada contra o ID canônico do projeto e encerrado por `/api/shutdown` (HTTP 202, saída confirmada); `open-edition-ui.ps1 -Edition acheguese` abriu a instância local em `127.0.0.1:60047`. Após o restart, o Forge MCP selecionado continuou alpha.48, 42 ferramentas, digest `e6994082b331c1cab07629649733237422f6c504d302d54fe70501c26c04c146`.
+- Leituras negativas live de snapshot e eventos, seguidas por `forge_action_status`, confirmaram o mesmo diagnóstico estruturado `orchestrator_work_unavailable`, recuperação para consultar `forge_work_list` e terminal `failed`, sem reconciliação. Leitura positiva do `vite.config.ts` confirmou rascunho compartilhado salvo na revisão 1, `dirty=false`, `filesystemEffectVerified=false`.
+- A matriz continua PARCIAL para esta leitura; não houve promoção por um único caso de erro. Task permanece `ready`, zero Runs; status `passive-app`, Owner read/write/process indisponíveis e recibo histórico incerto preservado sem replay. Nenhum arquivo do produto Achegue-se foi lido ou alterado fora do Forge MCP; código e documentação do Forge seguem locais, sem commit/push.
+- Registro canônico pelo Forge MCP: Page rev38, SHA-256 `61b9ea7d6d89a7314deb4b6eefddc4867fe047c4109bba45ba8891e527ab70b6`; memória estável relida em 7.814 caracteres; checkpoint Task salvo. Claim geração 72 liberado e relido; Task `ready`, sem Runs.
+
+## Diagnóstico de coordenador ausente em continuity_status — 2026-11-26 19:13 UTC
+
+- `forge_continuity_status` válido confirmou `legacy_record_only`, `disabled` e `automaticGPTSends=false`. Coordenador inexistente terminava em falha genérica; o Forge local agora mapeia `orchestrator_unavailable` para consultar `forge_orchestrators_list`, com `requiresReconciliation=false` por ser leitura.
+- A regressão focal `MCP safe workflow rejection` passou 1/1 cobrindo Task ausente em snapshot/eventos e coordenador ausente em continuidade. `node --check` e `git diff --check` passaram.
+- Host Achegue-se identificado no checkout, validado via sessão autenticada pelo ID canônico, encerrado por `/api/shutdown` (HTTP 202 e saída confirmada) e reaberto por `open-edition-ui.ps1 -Edition acheguese` em `127.0.0.1:64306`.
+- Live após restart: catálogo de 42 ferramentas, digest `e6994082b331c1cab07629649733237422f6c504d302d54fe70501c26c04c146`; coordenador válido continuou disabled; o ausente terminou `failed` e `forge_action_status` confirmou `orchestrator_unavailable`, recuperação `forge_orchestrators_list` e `requiresReconciliation=false`. Matriz continua PARCIAL.
+- Nenhuma escrita no Achegue-se, criação de Task/Run, grant ou replay. Receipt histórico incerto permanece sem reconciliação.
+- Registro pelo Forge MCP: Page rev39, SHA-256 `1b812345b4ad671a5e57be3bf7e61db5f83f2508d13453867684c78bbd8010bb`; memória estável relida com 7.791 caracteres e checkpoint salvo. Claim geração 73 liberado e relido; Task `ready`, zero Runs.
+
+## Rejeição de projectId fora do escopo da edição — 2026-11-26 19:18 UTC
+
+- O Forge local também mapeia `orchestrator_project_unavailable` para consultar `forge_projects_list`; a regressão focal passou 1/1 junto com os diagnósticos anteriores. A causa vem do serviço em contextos não fixados a uma única edição.
+- No Forge MCP live de Achegue-se, `forge_project_context` recebeu um ID válido no formato, porém diferente do projectId autorizado. A camada de escopo rejeitou a chamada com `INVALID_ARGUMENT`; `forge_action_status` confirmou terminal `failed` com resposta genérica. A resposta não demonstra o mapeamento do serviço nessa edição: o bloqueio ocorreu antes do despacho e preserva o escopo fixo.
+- A leitura válida continua retornando Achegue-se; catálogo 42/digest `e6994082b331c1cab07629649733237422f6c504d302d54fe70501c26c04c146`, zero Runs e Owner ports indisponíveis. Nenhum projeto, grant ou dado foi alterado. `project_context` permanece PARCIAL.
+- Registro pelo Forge MCP: Page rev40, SHA-256 `e28a3368a7f959a2273177207d3ed82f7ca9e08f809b1201fc968a4b6d8bd28a`; memória estável relida em 7.770 caracteres e checkpoint atualizado. Claim geração 74 liberado e relido; Task `ready`, sem Runs.
+
+## Diagnóstico de recibo commandId ausente — 2026-11-26 19:30 UTC
+
+- No Forge local, `orchestrator_command_unavailable` agora retorna diagnóstico MCP limitado: consultar recibos em `forge_project_administrator_snapshot` ou `forge_project_handoff`, sem replay. A regressão focal `MCP safe workflow rejection` passou 1/1; `node --check` e `git diff --check` passaram.
+- Host local da edição Achegue-se validado por sessão autenticada e `projects_list` contra o ID canônico; encerrado via `/api/shutdown` (HTTP 202, PID 13548 saiu) e reaberto pelo launcher oficial em `127.0.0.1:52484`.
+- No Forge MCP selecionado, leitura do recibo histórico `command_fc74627a-d636-4524-8b0c-5a0e46fd4d3e` confirmou `uncertain`, `requiresReconciliation=true`, `externalEffectsVerified=false`; nenhuma repetição. `forge_command_get` para ID sintaticamente válido ausente retornou `INVALID_ARGUMENT`; `forge_action_status` registrou `failed` com texto genérico. Assim, a nova mensagem específica não foi observada pela conexão live e o mapeamento local permanece sem homologação nessa edição.
+- Catálogo live permanece alpha48, 42 ferramentas/digest `e6994082b331c1cab07629649733237422f6c504d302d54fe70501c26c04c146`; `passive-app`, zero Runs e Owner ports de repositório/leitura/escrita/processo indisponíveis. Task pronta; matriz permanece PARCIAL. Nenhum efeito no produto Achegue-se, grant, execução ou replay.
+- Checkout e documentação do Forge continuam locais, sem commit/push. Registro canônico será atualizado via Forge MCP sob claim geração 75.
+
+## Rótulo explícito da última apresentação MCP — 2026-11-26 19:44 UTC
+
+- Diagnóstico visual: a navegação manual para Evidências manteve o cursor MCP em Trabalho ao vivo, revisão 28. O comportamento era correto, mas “MCP → ...” podia parecer a tela atualmente aberta.
+- No Forge local, o rótulo acessível agora identifica “Última apresentação solicitada pelo Forge MCP” e o status visível “Última solicitação MCP → ...”. A semântica de seguir novas apresentações e a navegação manual permanecem inalteradas. `forge-mcp-live-presentation-ui.test.mjs`: 3/3; `git diff --check` passou.
+- Homologação física após reload do renderer no Chrome 1920×1080: árvore acessível e captura confirmaram o rótulo novo. Navegação manual para Evidências mostrou heading, processos e recibos; o status ficou claramente como a última solicitação MCP. O aviso do recibo incerto continuou visível e não houve replay.
+- Page canônica atualizada pelo Forge MCP para rev42, SHA-256 `742a6e4d51be98daf0dc8e3bf67c212cb250e40f77eefade3cc1588df845b10e`; memória estável e checkpoint da Task foram atualizados e relidos. Claim geração 76 liberado; Task `ready`, zero Runs.
+- Forge MCP permaneceu alpha48, 42 ferramentas/digest `e6994082b331c1cab07629649733237422f6c504d302d54fe70501c26c04c146`; estado `passive-app`, Owner repository/read/write/process ports indisponíveis. Matriz PARCIAL; receipt histórico `command_fc74627a-d636-4524-8b0c-5a0e46fd4d3e` segue uncertain, sem replay. Nenhum efeito, grant ou execução no Achegue-se. Alteração e documentação do Forge permanecem locais, sem commit/push.
+
+## Apresentação MCP ponta a ponta no Forge — 2026-11-26 19:49 UTC
+
+- O catálogo alpha48 confirmou o contrato de `forge_project_presentation_set`. Pelo Forge MCP foi solicitado o Workbench da Task existente. Receipt `command_b505856f-acc6-4a38-a217-dd28b87169a1` terminou `succeeded`; `forge_command_get` confirmou revisão 29, `presentationOnly=true`, `taskLeaseGranted=false`, `executionVerified=false` e `foregroundFocusChanged=false`. `project_activity` retornou o mesmo cursor canônico.
+- Homologação física no Chrome, 1920×1080: Workbench e Task selecionada visíveis com “Última solicitação MCP → Trabalho ao vivo · Task selecionada · revisão de apresentação 29”. A navegação manual abriu Evidências enquanto o status continuou descrevendo o último destino MCP; recibos e alerta de não reenviar continuaram visíveis. Captura analisada na sessão, sem imagem durável.
 - Forge MCP permaneceu `passive-app`, 42 ferramentas/digest `e6994082b331c1cab07629649733237422f6c504d302d54fe70501c26c04c146`, zero Runs e Owner repository/read/write/process ports indisponíveis. Task `ready`; matriz PARCIAL.
 - Page canônica rev43, SHA-256 `07e457bab5d7f20453dbbdaaba2266d61a94906083fef1512215708abd0e78b6`; memória estável e checkpoint foram atualizados pelo Forge MCP. Claim geração 77 será liberada após readback.
 - Nenhum arquivo, grant, processo ou execução do Achegue-se foi alterado; receipt histórico incerto preservado sem replay. Alterações locais do Forge sem commit/push.
