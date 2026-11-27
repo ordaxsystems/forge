@@ -122,7 +122,7 @@ test('two editions register independent instances on the SAME existing Forge MCP
     if(edition.id==='acheguese'){
       const inspection=await app.service.invoke(app.context,'app_ui_inspect',{});
       assert.deepEqual(inspection,{available:false,
-        reason:'forge_browser_inspection_requires_one_authorized_tab',
+        reason:'forge_browser_host_unavailable',
         physicalPixelsVerified:false});
     }
   }
