@@ -1,6 +1,6 @@
 # Forge MCP — matriz das ferramentas publicadas
 
-- Snapshot live: **2026-11-27 10:11 UTC**
+- Snapshot live: **2026-11-27 11:06 UTC**
 - Instância: **Forge Achegue-se** (`5441123d-00f8-4707-b67d-6720f0e2eb7f`)
 - **0.2.0-alpha.48** · catálogo: **43 ferramentas** · digest: `b22875c2d9031481c4e1f2f8f488bd92b97f4fd236820cdcc0cce1e2073abf2d`
 Contrato local inspecionado: `apps/forge/product/src/forge-contract.mjs`, revisão `9e2222b860716a78f56f6d45db6da3a1cf64d245`.
@@ -28,15 +28,15 @@ Contrato local inspecionado: `apps/forge/product/src/forge-contract.mjs`, revis�
 |---|---|---|---|
 | `forge_status` | PARCIAL | `passive-app`, zero Runs ativos, sem portas Owner de repositório/leitura/escrita/processo | Validar entradas inválidas e restart |
 | `forge_projects_list` | PARCIAL | Um projeto acessível: Achegue-se | Exercitar falha e mudança de escopo |
-| `forge_app_ui_inspect` | PARCIAL | Após restart real do Host (PID 15328, `127.0.0.1:57416`), OrdaX Forge foreground causou fail-closed `forge_browser_inspection_no_focused_authorized_tab`; ao ativar Chrome Achegue-se, DOM rev `ab0e9b6610d0ebd5f3d8454bb6abd338aa68a9ba08ec8aab601581e481793cd5`, viewport 929×981, `truncated=false`. Computer Use confirmou Page rev19/hash `6148d439124a`; MCP mantém `physicalPixelsVerified=false` e `nativeWindowStateVerified=false`. Fixture local `host-browser-server.test.mjs`: 1/1 passou, seleção foreground única e fail-closed para duas/nenhuma; não é prova live de vários clientes. | Testar múltiplos clientes live autorizados e recovery após desconexão; manter PARCIAL |
+| `forge_app_ui_inspect` | PARCIAL | Cliente Chrome isolado: `/api/session` e `/api/events` HTTP 200, `visible=true`, foco nativo `false`; com cliente extra, inspeção falhou fechado `forge_browser_inspection_multiple_authorized_tabs` sem DOM. Após restauração, DOM rev `888360e93f6dcc492c2dd8335aac9ba70103f2936e2937ecb0baf02638e2d28a`, viewport 929×981, `truncated=false`. Flag física/nativa continua `false`; 19/19 regressões locais passaram. | Duas janelas físicas simultaneamente foreground e recovery após desconexão; manter PARCIAL |
 | `forge_project_preflight` | PARCIAL | Uma Task, zero Runs, `grantVerified=false`, leitura autenticada indisponível; gates externos falsos | Cobrir inválidos/falhas e conferir a semântica de cada gate |
 | `forge_discover` | PARCIAL | Escopo Achegue-se lido; chamada concorrente em par com context passou | Exercitar entradas inválidas e restart |
 | `forge_project_context` | PARCIAL | Projeto e capacidades lidos; nenhuma porta Owner disponível | Exercitar estados de erro e restart |
 | `forge_project_repositories` | BLOQUEADA | Retornou `forge_edition_repository_root_not_selected`, `executionAuthorized=false` | Seleção legítima de raiz Owner e grant de leitura |
 | `forge_project_pages_list` | PARCIAL | Uma Page canônica, revisão 62 | Cobrir projeto vazio, falha e paginação |
 | `forge_project_page_read` | PARCIAL | Page 62 lida; SHA-256 `754adf8daa2c4363f6435ed5be1586a902f665d77778e6026cd07a0205e63984` | IDs inválidos, CAS concorrente e falha |
-| `forge_project_page_revisions` | PARCIAL | 62 revisões, readback da revisão corrente | IDs inválidos e limites de histórico |
-| `forge_project_page_task_links` | PARCIAL | Um vínculo Page↔Task, `taskExecutionVerified=false` | Seletores inválidos e estados sem vínculo |
+| `forge_project_page_revisions` | PARCIAL | 25 revisões; Page rev25 SHA-256 `c0db7ae4aebe6fab40178777c198999212dde3151d68ef209ea0aa938f86e36`; ID inválido retornou `INVALID_ARGUMENT` | Limites de histórico e falhas de leitura |
+| `forge_project_page_task_links` | PARCIAL | Um vínculo Page↔Task; `taskExecutionVerified=false`; seleção conjunta de `pageId` e `taskId` retornou `INVALID_ARGUMENT` | Estados sem vínculo e falhas de leitura |
 | `forge_project_page_task_link_set` | PARCIAL | Receipt idempotente de vínculo já existente | Desvincular/revincular em dado isolado e recuperar falha |
 | `forge_project_page_create` | PARCIAL | Receipt `command_db8c1f12-d657-45cb-b9c2-c8c8714bb36a` succeeded; Page `page_1973db4b-1dfd-4e29-b761-d178e8dc4af3`, rev1, SHA-256 `90fe11de7b899080f2a7072d2d518f0354129c1ff557f009392e9e54f27d8e30`, readback confirmado | Entrada inválida, falha/recuperação, persistência após restart e concorrência |
 | `forge_project_page_update` | PARCIAL | CAS sequenciais até rev8; rev6 corrigida em rev7 após readback identificar linhas de tabela malformadas; rev8 inclui evidência física. Receipt final `command_5a63e8ce-0500-461d-a4c8-ad438500fdad`, SHA-256 `1b6b4885e615b3fa3d686c6be85fbf1402c63b7c7180dde749efdca93548cb83`, readback confirmado | CAS conflitante, conteúdo inválido, falha/recuperação e restart |
