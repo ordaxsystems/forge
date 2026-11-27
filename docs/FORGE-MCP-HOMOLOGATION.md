@@ -486,3 +486,12 @@ R indica contrato read-only; W, operação com efeito ou mutação. sim/— desc
 - O menu de sistema confirmou a janela não maximizada; `Alt+Space`, `x` maximizou-a e `Alt+Space`, `r` restaurou-a. A captura final voltou à dimensão visual anterior (sem medição exata de pixels) e a árvore AX confirmou o mesmo painel e estado. Isto valida somente maximizar/restaurar a janela, não navegação, editor, Canvas ou execução.
 - `getScreenshot()` inicialmente devolveu pixels da aba Chrome Achegue-se apesar da seleção AX de OrdaX Forge. `getAXStateAndScreenshot` forneceu a captura consistente usada para verificar maximização e restauração; a divergência foi atribuída à captura Computer Use, sem inferir defeito no Forge.
 - Nenhum código, configuração, Task, permissão ou dado do Achegue-se foi alterado.
+
+
+## Correção da sobreposição no Workbench responsivo — 2026-11-27
+
+- A inspeção do Workbench real do projeto Achegue-se em viewport estreito reproduziu a sobreposição entre o botão “Registrar na Task” e o editor. A causa estava no fluxo vertical de `.fd-workbench-columns`: o layout mudava para uma coluna, mas mantinha `flex:1`, `height:100%` e a altura mínima do workspace.
+- Em `apps/forge/product/desktop/ui.css`, o breakpoint `max-width:1100px` agora usa uma pilha flexível de altura de conteúdo (`flex:0 0 auto`, `display:flex`, `flex-direction:column`, `min-height:0`). `forge-live-workbench.test.mjs` protege esse contrato.
+- O teste focado passou: 6/6, sem falhas ou skips. A verificação visual via Computer Use repetiu o fluxo em viewport overrides 390×844 e 768×900. O renderer reportou 433×937 e 853×1000; nos dois tamanhos, o formulário ficou dentro do cartão da conversa, o cartão terminou antes do inspetor e o botão não intersectou a área do editor.
+- O Host existente serviu a revisão local corrigida, sem reiniciar ou iniciar outro Core. A apresentação original voltou a Pages, “Seguir GPT” foi restaurado e o viewport temporário foi resetado. O Forge MCP continuou online em Achegue-se alpha48, catálogo 43, digest `d004f366302a0a94e6fa0807938e2b47183aaa065869b0affa1be5f4a4b475ba`.
+- Nenhum arquivo, grant, Task, Run, processo ou conteúdo do produto Achegue-se foi alterado. A Page do Forge também não foi escrita neste ciclo: a sessão MCP disponível não forneceu o marcador autêntico de retry GPT exigido pela rota de escrita; o gate não foi contornado. A evidência fica nesta documentação canônica até a rota de registro pelo Forge MCP estar disponível.
