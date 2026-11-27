@@ -200,3 +200,9 @@ Contrato local inspecionado: `apps/forge/product/src/forge-contract.mjs`; revis�
 - Cobertura local direcionada: `forge-workbench-narration.test.mjs` e `forge-live-workbench.test.mjs`, 10/10; `npm run check` e `git diff --check` passaram. No Forge Achegue-se aberto, setas percorreram Editor → Canvas → Evidências → Editor (wrap); End e Home focaram a última e a primeira aba. O Canvas continuou informando que o preview está indisponível neste escopo.
 - O workflow `Forge validation` run 207 (`46052960987`) passou nos três jobs: `forge-app`, `edition-contract` e `forge-git`. PR #62 foi squash-merged em `97fc0e261ea6820cda52654671220e8a1c774402`; o checkout local `main` foi fast-forwarded ao mesmo commit.
 - Nenhum arquivo, grant, Run, processo ou dado funcional do Achegue-se foi alterado. Permanecem o comando histórico `command_fc74627a-d636-4524-8b0c-5a0e46fd4d3e` incerto (sem replay), ausência das portas Owner de repositório/processo e os 11 cenários que exigem projeto/Task sandbox isolado.
+
+## Editor do workbench em janela estreita — 2026-11-27 19:13 UTC
+
+- No breakpoint de 1100 px, o limite da lista de relatos foi reduzido para 34vh (mínimo 180 px) e continua com rolagem interna. Isso aproxima as abas e o Editor sem remover o histórico.
+- Teste Computer Use em janela de 931×1013 após recarga: abas e título do Editor ficaram visíveis no primeiro viewport; ArrowRight moveu o foco/seleção do Editor para Canvas. O Canvas continuou indicando preview indisponível neste escopo.
+- Regressões forge-live-workbench.test.mjs + forge-workbench-narration.test.mjs: 10/10; npm run check e git diff --check passaram. Nenhum dado funcional do Achegue-se foi alterado.
