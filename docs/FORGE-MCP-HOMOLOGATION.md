@@ -478,3 +478,11 @@ R indica contrato read-only; W, operação com efeito ou mutação. sim/— desc
 - Mantêm-se 32 PARCIAL, 10 NÃO TESTADA, 23 BLOQUEADA, 26 NÃO PUBLICADA NESTA EDIÇÃO e 7 NÃO PUBLICADA PELO APP; zero APROVADA. A classificação das dez operações continua NÃO TESTADA live até haver chamadas MCP individuais e os demais gates.
 - Nenhum código foi alterado por esta bateria. Nenhum arquivo, grant, processo, Run ou conteúdo do produto Achegue-se foi alterado.
 
+
+
+## Verificação física da janela nativa — 2026-11-27 06:49:19 UTC
+
+- O Computer Use selecionou a janela nativa “OrdaX Forge” (`OrdaX OS`). A árvore de acessibilidade mostrou o painel Visão geral com 1 Task em Revisar, 0 em andamento, 4 repositórios no catálogo e a indicação de que o App acompanha dados persistidos pelo Forge MCP.
+- O menu de sistema confirmou a janela não maximizada; `Alt+Space`, `x` maximizou-a e `Alt+Space`, `r` restaurou-a. A captura final voltou à dimensão visual anterior (sem medição exata de pixels) e a árvore AX confirmou o mesmo painel e estado. Isto valida somente maximizar/restaurar a janela, não navegação, editor, Canvas ou execução.
+- `getScreenshot()` inicialmente devolveu pixels da aba Chrome Achegue-se apesar da seleção AX de OrdaX Forge. `getAXStateAndScreenshot` forneceu a captura consistente usada para verificar maximização e restauração; a divergência foi atribuída à captura Computer Use, sem inferir defeito no Forge.
+- Nenhum código, configuração, Task, permissão ou dado do Achegue-se foi alterado.
