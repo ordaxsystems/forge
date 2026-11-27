@@ -1,6 +1,6 @@
 # Forge MCP — matriz das ferramentas publicadas
 
-- Snapshot live: **2026-11-27 11:06 UTC**
+- Snapshot live: **2026-11-27 11:24 UTC**
 - Instância: **Forge Achegue-se** (`5441123d-00f8-4707-b67d-6720f0e2eb7f`)
 - **0.2.0-alpha.48** · catálogo: **43 ferramentas** · digest: `b22875c2d9031481c4e1f2f8f488bd92b97f4fd236820cdcc0cce1e2073abf2d`
 Contrato local inspecionado: `apps/forge/product/src/forge-contract.mjs`, revisão `9e2222b860716a78f56f6d45db6da3a1cf64d245`.
@@ -28,7 +28,7 @@ Contrato local inspecionado: `apps/forge/product/src/forge-contract.mjs`, revis�
 |---|---|---|---|
 | `forge_status` | PARCIAL | `passive-app`, zero Runs ativos, sem portas Owner de repositório/leitura/escrita/processo | Validar entradas inválidas e restart |
 | `forge_projects_list` | PARCIAL | Um projeto acessível: Achegue-se | Exercitar falha e mudança de escopo |
-| `forge_app_ui_inspect` | PARCIAL | Cliente Chrome isolado: `/api/session` e `/api/events` HTTP 200, `visible=true`, foco nativo `false`; com cliente extra, inspeção falhou fechado `forge_browser_inspection_multiple_authorized_tabs` sem DOM. Após restauração, DOM rev `888360e93f6dcc492c2dd8335aac9ba70103f2936e2937ecb0baf02638e2d28a`, viewport 929×981, `truncated=false`. Flag física/nativa continua `false`; 19/19 regressões locais passaram. | Duas janelas físicas simultaneamente foreground e recovery após desconexão; manter PARCIAL |
+| `forge_app_ui_inspect` | PARCIAL | Cliente Chrome independente e fail-closed live registrados; Computer Use também inspecionou Pages em janela 931×1013, releitura da Page rev26 (banner de atualização limpo), maximize 1920×1040 e restore 931×1013. Após restore, Forge MCP reportou DOM rev `ab0e9b6610d0ebd5f3d8454bb6abd338aa68a9ba08ec8aab601581e481793cd5`, viewport 929×981, `truncated=false`, 14 controles/1 scroll pane. MCP não atesta pixels/janela nativa. | Validar desconexão/reconexão física e manter flags físicas falsas até attestation apropriada; manter PARCIAL |
 | `forge_project_preflight` | PARCIAL | Uma Task, zero Runs, `grantVerified=false`, leitura autenticada indisponível; gates externos falsos | Cobrir inválidos/falhas e conferir a semântica de cada gate |
 | `forge_discover` | PARCIAL | Escopo Achegue-se lido; chamada concorrente em par com context passou | Exercitar entradas inválidas e restart |
 | `forge_project_context` | PARCIAL | Projeto e capacidades lidos; nenhuma porta Owner disponível | Exercitar estados de erro e restart |
