@@ -418,6 +418,7 @@ R indica contrato read-only; W, operação com efeito ou mutação. sim/— desc
 - Validação local: `node --test apps/forge/product/test/forge-app-ui-dom.test.mjs` passou 4/4; `node apps/forge/product/scripts/check-source.mjs` passou; `git diff --check` passou. A suíte completa não foi repetida.
 - Depois do restart autenticado do Host e do launcher oficial, o Forge MCP permaneceu online em alpha48, catálogo 43 e digest `d004f366302a0a94e6fa0807938e2b47183aaa065869b0affa1be5f4a4b475ba`. A inspeção atual (`15cee06d65b879919701129421e645cc26bc654797e5e49625ea86a9ecc53cfc`) reporta `forgeLiveNarrationList` e `forgeLiveDocumentText`; a captura Computer Use em 1920×1017 confirmou visualmente as barras do feed e do editor. O relatório MCP é do renderer e declara `physicalPixelsVerified=false`; a captura é a evidência física separada.
 - Estado live: `passive-app`, zero Runs, um comando histórico `uncertain` preservado sem replay; root/grants e portas Owner de repositório/leitura/escrita/processo continuam indisponíveis. Nenhum arquivo, permissão, processo, Run ou conteúdo do Achegue-se foi alterado. `forge_app_ui_inspect` continua PARCIAL, sem homologar a ferramenta inteira.
+
 ## Motivos explícitos para indisponibilidade da inspeção do navegador — 2026-11-27
 
 - `inspectBrowserUi()` agora distingue ausência de aba autorizada, múltiplas abas, inspeção já em andamento e Host fechado. `host-application` separa Host indisponível de inspeção sem resultado; o comportamento continua fail-closed e `physicalPixelsVerified` permanece `false`.
