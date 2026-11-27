@@ -137,6 +137,23 @@ test('Node Core uses canonical remote MCP for a gateway job, not browser or file
     ...shared,requestId:'forge_node_remote_checkpoint_once',
     kind:'checkpoint',summary:'Node Core persists progress through the leased MCP ingress'
   }));
+  await app.remoteGateway.executeJob(job('forge_work_progress',{
+    ...shared,generation:shared.generation+1,requestId:'forge_node_remote_stale_generation',
+    kind:'checkpoint',summary:'must not be persisted'
+  }));
+  const staleReport=calls.filter(c=>c.path==='/v1/forge/instance/report').at(-1).payload;
+  assert.equal(staleReport.succeeded,false);
+  assert.equal(staleReport.error_code,'forge_work_claim_not_owned');
+  assert.equal(staleReport.result.structuredContent.reason,'forge_work_claim_not_owned');
+  assert.equal(staleReport.result.structuredContent.requiresReconciliation,false);
+  assert.equal(JSON.stringify(staleReport).includes(shared.claimToken),false);
+  const claimAfterStale=app.store.db.prepare(
+    'SELECT generation,status,last_progress AS lastProgress FROM lab_work_claims WHERE task_id=?'
+  ).get(created.taskId);
+  assert.equal(claimAfterStale.generation,shared.generation);
+  assert.equal(claimAfterStale.status,'active');
+  assert.equal(claimAfterStale.lastProgress,
+    'Node Core persists progress through the leased MCP ingress');
   await app.remoteGateway.executeJob(job('forge_work_memory_set',{
     ...shared,requestId:'forge_node_remote_memory_once',
     category:'fact',key:'node-core-continuity',

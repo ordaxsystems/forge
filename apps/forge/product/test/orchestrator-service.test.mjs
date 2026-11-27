@@ -1103,6 +1103,26 @@ test('MCP safe workflow rejection returns bounded action diagnosis and never exp
     recovery:'Supply exactly one of pageId or taskId, then retry the read.',
     requiresReconciliation:false
   });
+  const claim=await f.call('work_claim',{projectId:a.p,taskId:a.w,
+    action:'acquire',chatLabel:'stale generation test'});
+  assert.equal(claim.result.status,'acquired');
+  const staleGeneration=await rpc(12,'work_progress',{projectId:a.p,taskId:a.w,
+    requestId:'stale_generation_test',
+    claimToken:claim.result.claimToken,generation:claim.result.claim.generation+1,
+    kind:'checkpoint',summary:'must not be persisted'});
+  assert.equal(staleGeneration.result.isError,true);
+  assert.deepEqual(staleGeneration.result.structuredContent,{
+    schema:'ordax.forge.mcp-workflow-rejection/1',status:'rejected',
+    reason:'forge_work_claim_not_owned',
+    recovery:'This Task claim token or generation is not current. Read forge_work_get and use only the matching live claim; if another chat owns it, wait for release or expiry.',
+    requiresReconciliation:false
+  });
+  assert.equal(JSON.stringify(staleGeneration).includes(claim.result.claimToken),false);
+  const claimRow=f.store.db.prepare('SELECT generation,status,last_progress AS lastProgress FROM lab_work_claims WHERE task_id=?').get(a.w);
+  assert.equal(claimRow.generation,claim.result.claim.generation);
+  assert.equal(claimRow.status,'active');
+  assert.equal(claimRow.lastProgress,null);
+  assert.equal(f.store.db.prepare("SELECT COUNT(*) AS n FROM events WHERE task_id=? AND kind='forge.work_progress.recorded'").get(a.w).n,0);
   assert.equal(f.store.db.prepare('SELECT COUNT(*) n FROM runs').get().n,0);
   assert.equal(f.store.db.prepare('SELECT COUNT(*) n FROM messages').get().n,0);
 });

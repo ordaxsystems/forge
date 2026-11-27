@@ -5,6 +5,15 @@ export const FORGE_REMOTE_GATEWAY_ORIGIN='https://forge-mcp.ordax.com.br';
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const TOOL=/^forge_[a-z0-9_]{2,112}$/;
 const TERMINAL_ERROR='forge_remote_gateway_unavailable';
+const SAFE_REMOTE_REJECTION_CODES=new Set(['forge_work_claim_not_owned']);
+
+function safeRemoteRejectionCode(result){
+  const diagnostic=result?.structuredContent;
+  if(result?.isError!==true||diagnostic?.schema!=='ordax.forge.mcp-workflow-rejection/1'||
+     diagnostic.status!=='rejected'||diagnostic.requiresReconciliation!==false||
+     !SAFE_REMOTE_REJECTION_CODES.has(diagnostic.reason))return null;
+  return diagnostic.reason;
+}
 
 function canonical(value){
   if(Array.isArray(value))return value.map(canonical);
@@ -251,7 +260,7 @@ export class ForgeRemoteGatewayClient {
           structuredContent:{ok:false,error:'forge_remote_result_too_large',
             local_tool_completed:succeeded,requires_readback:true,do_not_retry:true}}
         :localResult;
-      if(!succeeded)errorCode='forge_action_rejected';
+      if(!succeeded)errorCode=safeRemoteRejectionCode(localResult)||'forge_action_rejected';
     }catch(error){
       succeeded=false;errorCode=/^[a-z][a-z0-9_]{1,119}$/i.test(String(error?.message||''))
         ?String(error.message):'forge_action_failed';
