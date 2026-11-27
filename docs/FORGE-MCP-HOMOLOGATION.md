@@ -1,0 +1,390 @@
+# Forge MCP — matriz de homologação
+
+Revisão: 26/11/2026. Snapshot do checkout `dev/forge-canvas-local`, base `4b7887ce`. A matriz acompanha evidências; os contratos executáveis continuam em `forge-contract.mjs`, nas projeções e nos testes.
+
+## Estado do ciclo
+
+- Em 26/11/2026 23:42 UTC, a instância selecionada `Forge Achegue-se` (`5441123d-00f8-4707-b67d-6720f0e2ebf7`, `0.2.0-alpha.48`) respondeu com 43 ferramentas e digest `d004f366302a0a94e6fa0807938e2b47183aaa065869b0affa1be5f4a4b475ba`, incluindo `forge_app_ui_inspect`.
+- O usuário esclareceu em 26/11/2026 que OrdaX MCP é opcional para desenvolver/testar o Forge; checkout local ou outro canal DEV autorizado também é válido. Para operar ou alterar o produto Achegue-se, Forge MCP continua sendo o canal exclusivo. A matriz e as instruções locais refletem essa fronteira.
+- Revalidação live atual: `passive-app`, zero Runs, um receipt histórico incerto e Owner repository/read/write/process ports indisponíveis. Task geral `ready`, claim geração 87 liberado, Page canônica rev53. Nenhuma alteração de escopo/grant.
+- O runtime anuncia 43 ferramentas, incluindo `forge_app_ui_inspect` read-only, agora disponível sem checkout Owner. A inspeção retornou o shell Achegue-se e dados do renderer; Computer Use confirmou visualmente a janela. As 22 ferramentas condicionadas a Owner/root/grants continuam ausentes. O catálogo não concede grants.
+- `OrdaX Forge` `0.2.0-alpha.42` é outra instância. Ao resolver uma divergência entre conectores, seu status e uma consulta de lista read-only foram inspecionados; a consulta com projectId do Achegue-se foi rejeitada, sem escrita. Operações/readbacks do laboratório e registros do Achegue-se usaram o binding `Forge Achegue-se` acima.
+- Estado atual das 98 linhas: 32 PARCIAL (chamada live observada, sem cumprir todos os critérios de aceite), 11 NÃO TESTADA, 22 BLOQUEADA por capabilities/Owner ausentes, 26 NÃO PUBLICADA NESTA EDIÇÃO e 7 NÃO PUBLICADA pelo App. Nenhuma operação foi aprovada.
+- Leituras live de status/catálogo, Pages, Page↔Task, Tasks, atividade/memória e rascunho compartilhado responderam conforme os contratos; `forge_work_claim`, `forge_work_progress`, `forge_work_memory_set` e `forge_project_page_update` também foram exercitados na Task/Page existentes. `forge_project_page_task_links` exige exatamente um seletor; pedidos sem seletor ou com ambos foram rejeitados como esperado. Consultas com `pageId` isolado e `taskId` isolado retornaram o mesmo vínculo persistido. O schema agora declara a exclusividade via `oneOf`.
+- As 11 ferramentas live ainda não testadas são operações de escrita. `forge_projects_list` confirmou que a instância Achegue-se contém somente o projeto Achegue-se; `project_create` não está publicado nesta edição. Como não há alvo isolado e várias operações geram registros duráveis ou bindings imutáveis, seus testes live ficam adiados até existir um projeto sandbox autorizado. Os testes abaixo usam fixtures locais e não mudam a classificação live.
+- `forge_repository_document_snapshot` e `forge_repository_document_events` retornaram o rascunho compartilhado já listado na Task atribuída: snapshot na revisão salva 1 e um evento persistido até a revisão 1, ambos da fonte `canonical_forge_sqlite`. São evidências de leitura do Forge Store; `filesystemEffectVerified` permaneceu falso e nenhum arquivo do Achegue-se foi alterado.
+- Revalidação live em 15:43 UTC: preflight mantém `runtime.grantVerified=false`, `work.registered=1`, `work.started=0`, `repository.urlRegistered=false` e `repository.authenticatedRead=unavailable`; o catálogo de repositórios continua indisponível por `forge_edition_repository_root_not_selected`, com `executionAuthorized=false`. `forge_command_get` confirmou o comando histórico em estado `uncertain`, sem efeito externo verificado e com reconciliação requerida. Nenhum grant, root ou efeito foi criado.
+- `forge_app_ui_inspect` foi publicado após reinício do Host, retornou shell Achegue-se e viewport renderer 1920×1017. Computer Use verificou a janela reaberta em captura física; a imagem foi analisada na sessão, sem arquivo durável. O inspetor não fornece pixels nativos e não homologa resize/navegação de forma abrangente.
+- Inspeção física adicional: Pages abriu e mostrou a Page canônica na revisão 17; o retorno ao Workbench manteve Task/editor. Maximizar/restaurar revelou layout empilhado a 931×1013 e retornou às duas colunas; tentativa de reduzir para 768px não teve efeito. Tablet estreito/mobile e outros painéis continuam sem prova.
+- Correção e homologação física do viewport tablet (26/11/2026 16:05 UTC): a janela foi de fato redimensionada para 768×1013 (viewport 767×981). DevTools mediu `.app-shell` em 205px + 562px, mas a regra genérica `orchestrator-focus` mantinha `.chat-column` na primeira coluna (`grid-row:2`), deixando `.fd-dashboard` com 205px e a segunda coluna vazia. `ui.css` agora, entre 621px e 820px, fixa o trilho lateral e move `.chat-column` para a segunda coluna na linha de altura integral. Depois de recarregar e aguardar a hidratação MCP, a captura física mostrou navegação à esquerda e dashboard/workbench na área principal; Atividade e Editor empilham sem sobreposição visível, Task selecionada e `vite.config.ts` salvo na revisão 1. A recarga não alterou o Achegue-se; nenhum recibo ou screenshot durável foi salvo. Quatro suítes dirigidas passaram 19/19, `check-source.mjs` e `git diff --check` passaram. A regressão valida a regra responsiva no CSS. Mobile até 620px, Canvas do produto, resize do painel e reconexão seguem sem prova física.
+- Homologação física mobile (26/11/2026 16:20 UTC): janela Chrome de 768×1013, zoom do navegador em 150%, viewport CSS medido pelo DevTools em 511×654 e `matchMedia(max-width:620px)=true`. `.app-shell`, trilho e dashboard ocuparam 511px; `documentElement.scrollWidth` e `body.scrollWidth` foram ambos 511px. Inspeção visual confirmou Workbench em uma coluna e navegação interna rolável; não havia overflow horizontal do documento. Task, editor salvo na revisão 1 e 30 registros persistidos continuaram visíveis. Zoom foi restaurado a 100% e DevTools fechado. Teste de regressão dedicado para as regras mobile; nenhuma escrita no Achegue-se.
+- Foco e resize físico do Workbench (26/11/2026): janela maximizada em 1920×1080. `Expandir` virou `Restaurar` e deixou o editor ocupar a superfície; a restauração devolveu os dois painéis. O slider acessível `Largura do Canvas em porcentagem` passou de 60% para 68%, alterando visivelmente a divisão, e retornou a 60%. Task, `vite.config.ts` na revisão salva 1 e o conteúdo permaneceram intactos. Inspeção somente visual/local, sem screenshot/recibo durável e sem alteração do Achegue-se.
+- Auditoria live renovada em 26/11/2026 16:20 UTC: instância `5441123d-00f8-4707-b67d-6720f0e2ebf7`, Forge `0.2.0-alpha.48`, catálogo com 42 ferramentas, digest `d601e02d29d632e6a1978929aacbad33823f5ec77711eb2e96ed08e4ef479f5f`. `forge_status` informa motor `passive-app`, zero active runs, `repositoryPortAvailable=false`, `repositoryReadPortAvailable=false`, `repositoryWritePortAvailable=false`, `repositoryProcessPortAvailable=false` e um comando incerto no projeto. A matriz live não muda por causa do teste CSS. Sem grant/root novo e sem replay do comando incerto; ainda faltam Canvas do produto, resize de painel e reconexão.
+- Canvas mostrou “Aguardando o servidor DEV”/preview indisponível no escopo; rechecagem não abriu processo. Evidências apresentou eventos persistidos e classificou o último relato como não verificado. Retorno à aba Editor manteve o draft salvo na revisão 1. Nenhuma escrita no produto foi feita.
+- Um comando histórico `repository_process_start` continua `uncertain` e exige reconciliação; `forge_command_get` confirmou `externalEffectsVerified:false`. O status e o catálogo não anunciam ferramentas de inspeção de processo. Não houve replay nem alteração de arquivo do Achegue-se.
+- As 7 operações ausentes da projeção App são internas e NÃO PUBLICADAS pelo MCP App. A existência no contrato não as torna públicas.
+
+## Projeções calculadas do código
+
+| Camada | Operações | Significado |
+| --- | ---: | --- |
+| Contrato canônico | 98 | ORCHESTRATOR_TOOLS: nomes, argumentos e readOnly. |
+| Forge App | 91 | Projeção App antes dos filtros por autoridade e runtime. |
+| Loopback local | 90 | Projeção local; exclui mission_create. |
+| Node remoto | 47 | SQLite/API remota sem Owner nativo. |
+| Node remoto da edição | 65 | Projeção da edição, incluindo inspeção UI independente de checkout e Owner ports condicionados a grants. |
+| Node nativo remoto | 73 | Projeção nativa com serviços disponíveis. |
+
+Esses totais são limites de código-fonte, não catálogo efetivamente anunciado. orchestrator-mcp.mjs recalcula allowedOperations e service.requireAccess na descoberta e na execução; project_command_run também depende de modo development. Grants, projeto, Owner ports e estado da instância reduzem o catálogo live.
+
+## Matriz ferramenta a ferramenta
+
+R indica contrato read-only; W, operação com efeito ou mutação. sim/— descreve somente presença estática na projeção de código. Refs fixture conta arquivos .test.mjs que mencionam literalmente o nome ou a operação; não mede profundidade, resultado atual, persistência, recuperação nem UI. Status live não pode ser aprovado com base em fixture.
+
+| Tool | Operação | R/W | App | Local | Node | Edição | Nativo | Argumentos obrigatórios | Refs fixture | Status live |
+| --- | --- | :---: | :---: | :---: | :---: | :---: | :---: | --- | ---: | --- |
+| `forge_status` | `status` | R | sim | sim | sim | sim | sim | — | 21 | PARCIAL |
+| `forge_projects_list` | `projects_list` | R | sim | sim | sim | sim | sim | — | 16 | PARCIAL |
+| `forge_app_view_status` | `app_view_status` | R | sim | sim | — | — | — | — | 2 | NÃO PUBLICADA NESTA EDIÇÃO |
+| `forge_app_view_capture` | `app_view_capture` | R | sim | sim | — | — | — | — | 2 | NÃO PUBLICADA NESTA EDIÇÃO |
+| `forge_app_ui_inspect` | `app_ui_inspect` | R | sim | sim | — | — | sim | — | 3 | PARCIAL |
+| `forge_app_ui_click` | `app_ui_click` | W | sim | sim | — | — | — | `requestId`, `expectedRevision`, `controlIndex`, `expectedLabel` | 5 | NÃO PUBLICADA NESTA EDIÇÃO |
+| `forge_app_ui_fill` | `app_ui_fill` | W | sim | sim | — | — | — | `requestId`, `expectedRevision`, `controlIndex`, `expectedLabel`, `value` | 2 | NÃO PUBLICADA NESTA EDIÇÃO |
+| `forge_app_ui_scroll` | `app_ui_scroll` | W | sim | sim | — | — | — | `requestId`, `expectedRevision`, `scrollIndex`, `deltaY` | 2 | NÃO PUBLICADA NESTA EDIÇÃO |
+| `forge_project_view_capture` | `project_view_capture` | R | sim | sim | — | — | — | `projectId`, `target` | 1 | NÃO PUBLICADA NESTA EDIÇÃO |
+| `forge_project_view_probe` | `project_view_probe` | R | sim | sim | — | — | — | `projectId`, `target`, `expectedSha256`, `controlIndex`, `expectedLabel` | 1 | NÃO PUBLICADA NESTA EDIÇÃO |
+| `forge_project_view_live_inspect` | `project_view_live_inspect` | R | sim | sim | — | — | — | `projectId`, `taskId`, `assetId` | 2 | NÃO PUBLICADA NESTA EDIÇÃO |
+| `forge_project_view_live_click` | `project_view_live_click` | W | sim | sim | — | — | — | `requestId`, `projectId`, `taskId`, `assetId`, `expectedRevision`, `controlIndex`, `expectedLabel` | 2 | NÃO PUBLICADA NESTA EDIÇÃO |
+| `forge_project_view_live_fill` | `project_view_live_fill` | W | sim | sim | — | — | — | `requestId`, `projectId`, `taskId`, `assetId`, `expectedRevision`, `controlIndex`, `expectedLabel`, `value` | 2 | NÃO PUBLICADA NESTA EDIÇÃO |
+| `forge_project_preflight` | `project_preflight` | R | sim | sim | sim | sim | sim | `projectId`, `orchestratorId` | 2 | PARCIAL |
+| `forge_discover` | `forge_discover` | R | sim | sim | sim | sim | sim | `projectId` | 11 | PARCIAL |
+| `forge_project_context` | `project_context` | R | sim | sim | sim | sim | sim | `projectId` | 6 | PARCIAL |
+| `forge_project_repositories` | `project_repositories` | R | sim | sim | sim | sim | sim | `projectId` | 2 | PARCIAL |
+| `forge_project_pages_list` | `project_pages_list` | R | sim | sim | sim | sim | sim | `projectId` | 4 | PARCIAL |
+| `forge_project_page_read` | `project_page_read` | R | sim | sim | sim | sim | sim | `projectId`, `pageId` | 3 | PARCIAL |
+| `forge_project_page_revisions` | `project_page_revisions` | R | sim | sim | sim | sim | sim | `projectId`, `pageId` | 1 | PARCIAL |
+| `forge_project_page_task_links` | `project_page_task_links` | R | sim | sim | sim | sim | sim | `projectId` | 2 | PARCIAL |
+| `forge_project_page_task_link_set` | `project_page_task_link_set` | W | sim | sim | sim | sim | sim | `requestId`, `projectId`, `pageId`, `taskId`, `linked` | 3 | PARCIAL |
+| `forge_project_page_create` | `project_page_create` | W | sim | sim | sim | sim | sim | `requestId`, `projectId`, `title` | 5 | NÃO TESTADA |
+| `forge_project_page_update` | `project_page_update` | W | sim | sim | sim | sim | sim | `requestId`, `projectId`, `pageId`, `expectedRevision` | 3 | PARCIAL |
+| `forge_project_presentation_set` | `project_presentation_set` | W | sim | sim | sim | sim | sim | `requestId`, `projectId`, `view` | 1 | PARCIAL |
+| `forge_repository_inspect` | `repository_inspect` | R | sim | sim | — | sim | sim | `projectId`, `taskId`, `claimToken`, `claimGeneration`, `repository` | 3 | BLOQUEADA |
+| `forge_repository_files_list` | `repository_files_list` | R | sim | sim | — | sim | sim | `projectId`, `taskId`, `claimToken`, `claimGeneration`, `repository` | 3 | BLOQUEADA |
+| `forge_repository_file_read` | `repository_file_read` | R | sim | sim | — | sim | sim | `projectId`, `taskId`, `claimToken`, `claimGeneration`, `repository`, `path` | 7 | BLOQUEADA |
+| `forge_repository_git_status` | `repository_git_status` | R | sim | sim | — | sim | sim | `projectId`, `taskId`, `claimToken`, `claimGeneration`, `repository` | 1 | BLOQUEADA |
+| `forge_repository_git_diff` | `repository_git_diff` | R | sim | sim | — | sim | sim | `projectId`, `taskId`, `claimToken`, `claimGeneration`, `repository` | 1 | BLOQUEADA |
+| `forge_repository_git_log` | `repository_git_log` | R | sim | sim | — | sim | sim | `projectId`, `taskId`, `claimToken`, `claimGeneration`, `repository` | 1 | BLOQUEADA |
+| `forge_repository_git_branches` | `repository_git_branches` | R | sim | sim | — | sim | sim | `projectId`, `taskId`, `claimToken`, `claimGeneration`, `repository` | 1 | BLOQUEADA |
+| `forge_repository_process_start` | `repository_process_start` | W | sim | sim | — | sim | sim | `requestId`, `projectId`, `taskId`, `claimToken`, `claimGeneration`, `repository`, `expectedHeadSha`, `argv` | 5 | BLOQUEADA |
+| `forge_repository_process_status` | `repository_process_status` | R | sim | sim | — | sim | sim | `projectId`, `taskId`, `claimToken`, `claimGeneration`, `repository`, `processId` | 2 | BLOQUEADA |
+| `forge_repository_process_logs` | `repository_process_logs` | R | sim | sim | — | sim | sim | `projectId`, `taskId`, `claimToken`, `claimGeneration`, `repository`, `processId` | 1 | BLOQUEADA |
+| `forge_repository_process_list` | `repository_process_list` | R | sim | sim | — | sim | sim | `projectId`, `taskId`, `claimToken`, `claimGeneration`, `repository` | 1 | BLOQUEADA |
+| `forge_repository_process_stop` | `repository_process_stop` | W | sim | sim | — | sim | sim | `requestId`, `projectId`, `taskId`, `claimToken`, `claimGeneration`, `repository`, `processId` | 2 | BLOQUEADA |
+| `forge_repository_file_write` | `repository_file_write` | W | sim | sim | — | sim | sim | `requestId`, `projectId`, `taskId`, `claimToken`, `claimGeneration`, `repository`, `path`, `content`, `expectedHeadSha` | 10 | BLOQUEADA |
+| `forge_repository_document_open` | `repository_document_open` | W | sim | sim | — | sim | sim | `requestId`, `projectId`, `taskId`, `claimToken`, `claimGeneration`, `repository`, `path` | 3 | BLOQUEADA |
+| `forge_repository_document_apply` | `repository_document_apply` | W | sim | sim | — | sim | sim | `requestId`, `projectId`, `taskId`, `claimToken`, `claimGeneration`, `repository`, `path`, `expectedRevision`, `start`, `end`, `text` | 3 | BLOQUEADA |
+| `forge_repository_document_list` | `repository_document_list` | R | sim | sim | sim | sim | sim | `projectId` | 2 | PARCIAL |
+| `forge_repository_document_snapshot` | `repository_document_snapshot` | R | sim | sim | sim | sim | sim | `projectId`, `taskId`, `repository`, `path` | 4 | PARCIAL |
+| `forge_repository_document_events` | `repository_document_events` | R | sim | sim | sim | sim | sim | `projectId`, `taskId`, `repository`, `path` | 3 | PARCIAL |
+| `forge_repository_document_save` | `repository_document_save` | W | sim | sim | — | sim | sim | `requestId`, `projectId`, `taskId`, `claimToken`, `claimGeneration`, `repository`, `path`, `expectedRevision` | 5 | BLOQUEADA |
+| `forge_ordax_devices` | `ordax_devices` | R | sim | sim | sim | sim | sim | `projectId` | 3 | BLOQUEADA |
+| `forge_ordax_native_session_open` | `ordax_native_session_open` | W | sim | sim | sim | sim | sim | `requestId`, `projectId`, `taskId`, `claimToken`, `claimGeneration` | 1 | BLOQUEADA |
+| `forge_ordax_repository_probe` | `ordax_repository_probe` | W | sim | sim | sim | sim | sim | `requestId`, `projectId`, `taskId`, `repository`, `action`, `claimToken`, `claimGeneration` | 1 | BLOQUEADA |
+| `forge_ordax_execution_preflight` | `ordax_execution_preflight` | R | sim | sim | sim | sim | sim | `projectId`, `taskId`, `repository`, `deviceId`, `action` | 1 | BLOQUEADA |
+| `forge_project_memory` | `project_memory` | R | sim | sim | sim | sim | sim | `projectId` | 8 | PARCIAL |
+| `forge_project_memory_propose` | `project_memory_propose` | W | sim | sim | sim | sim | sim | `requestId`, `projectId`, `taskId`, `sourceMessageId`, `category`, `key`, `content`, `evidence` | 6 | NÃO TESTADA |
+| `forge_project_administrator_snapshot` | `project_administrator_snapshot` | R | sim | sim | sim | sim | sim | `projectId` | 5 | PARCIAL |
+| `forge_project_handoff` | `project_handoff` | R | sim | sim | sim | sim | sim | `projectId` | 11 | PARCIAL |
+| `forge_project_activity` | `project_activity` | R | sim | sim | sim | sim | sim | `projectId` | 11 | PARCIAL |
+| `forge_project_files_status` | `project_files_status` | R | sim | sim | — | — | sim | `projectId` | 5 | NÃO PUBLICADA NESTA EDIÇÃO |
+| `forge_project_development_status` | `project_development_status` | R | sim | sim | — | — | sim | `projectId` | 3 | NÃO PUBLICADA NESTA EDIÇÃO |
+| `forge_project_worktree_prepare` | `project_worktree_prepare` | W | sim | sim | — | — | sim | `requestId`, `projectId`, `taskId` | 5 | NÃO PUBLICADA NESTA EDIÇÃO |
+| `forge_project_worktree_review` | `project_worktree_review` | R | sim | sim | — | — | sim | `projectId`, `taskId` | 4 | NÃO PUBLICADA NESTA EDIÇÃO |
+| `forge_project_worktree_verify` | `project_worktree_verify` | W | sim | sim | — | — | sim | `requestId`, `projectId`, `taskId`, `command` | 6 | NÃO PUBLICADA NESTA EDIÇÃO |
+| `forge_project_worktree_integrate` | `project_worktree_integrate` | W | sim | sim | — | — | sim | `requestId`, `projectId`, `taskId`, `expectedBranchHeadSha`, `expectedMainHeadSha`, `verificationReceiptIds` | 6 | NÃO PUBLICADA NESTA EDIÇÃO |
+| `forge_work_accept` | `work_accept` | W | sim | sim | — | sim | — | `requestId`, `projectId`, `taskId` | 8 | BLOQUEADA |
+| `forge_project_command_run` | `project_command_run` | W | sim | sim | — | — | sim | `requestId`, `projectId`, `command` | 14 | NÃO PUBLICADA NESTA EDIÇÃO |
+| `forge_project_files_list` | `project_files_list` | R | sim | sim | — | — | sim | `projectId` | 7 | NÃO PUBLICADA NESTA EDIÇÃO |
+| `forge_project_file_read` | `project_file_read` | R | sim | sim | — | — | sim | `projectId`, `path` | 10 | NÃO PUBLICADA NESTA EDIÇÃO |
+| `forge_project_file_write` | `project_file_write` | W | sim | sim | — | — | sim | `requestId`, `projectId`, `path`, `content` | 13 | NÃO PUBLICADA NESTA EDIÇÃO |
+| `forge_repository_observe` | `repository_observe` | R | sim | sim | — | — | — | `projectId` | 3 | NÃO PUBLICADA NESTA EDIÇÃO |
+| `forge_workspace_status` | `workspace_status` | R | sim | sim | — | — | — | `projectId` | 3 | NÃO PUBLICADA NESTA EDIÇÃO |
+| `forge_workspace_snapshot` | `workspace_snapshot` | R | sim | sim | — | — | — | `projectId`, `bindingId` | 2 | NÃO PUBLICADA NESTA EDIÇÃO |
+| `forge_workspace_bind` | `workspace_bind` | W | sim | sim | — | — | — | `requestId`, `projectId`, `deviceId`, `resourceId` | 5 | NÃO PUBLICADA NESTA EDIÇÃO |
+| `forge_project_create` | `project_create` | W | — | — | — | — | — | `requestId`, `name` | 18 | NÃO PUBLICADA |
+| `forge_project_quick_create` | `project_quick_create` | W | — | — | — | — | — | `requestId`, `creationNonce` | 19 | NÃO PUBLICADA |
+| `forge_project_auto_title` | `project_auto_title` | W | — | — | — | — | — | `requestId`, `projectId` | 3 | NÃO PUBLICADA |
+| `forge_mission_create` | `mission_create` | W | sim | — | sim | sim | sim | `requestId`, `mission` | 17 | BLOQUEADA |
+| `forge_project_rename` | `project_rename` | W | — | — | — | — | — | `requestId`, `projectId`, `name` | 5 | NÃO PUBLICADA |
+| `forge_project_delete` | `project_delete` | W | sim | sim | — | — | — | `requestId`, `projectId`, `confirmName` | 11 | NÃO PUBLICADA NESTA EDIÇÃO |
+| `forge_project_observation_set` | `project_observation_set` | W | — | — | — | — | — | `requestId`, `projectId`, `enabled` | 3 | NÃO PUBLICADA |
+| `forge_project_repository_set` | `project_repository_set` | W | — | — | — | — | — | `requestId`, `projectId`, `repositoryUrl` | 3 | NÃO PUBLICADA |
+| `forge_orchestrators_list` | `orchestrators_list` | R | sim | sim | sim | sim | sim | `projectId` | 14 | PARCIAL |
+| `forge_orchestrator_create` | `orchestrator_create` | W | sim | sim | sim | sim | sim | `requestId`, `projectId`, `name`, `mission` | 12 | NÃO TESTADA |
+| `forge_orchestrator_pause` | `orchestrator_pause` | W | sim | sim | sim | sim | sim | `requestId`, `projectId`, `orchestratorId`, `paused` | 3 | NÃO TESTADA |
+| `forge_continuity_status` | `continuity_status` | R | sim | sim | sim | sim | sim | `projectId`, `orchestratorId` | 3 | PARCIAL |
+| `forge_autonomous_dialogue_status` | `autonomous_dialogue_status` | R | — | — | — | — | — | `projectId`, `orchestratorId` | 2 | NÃO PUBLICADA |
+| `forge_work_claim` | `work_claim` | W | sim | sim | sim | sim | sim | `requestId`, `projectId`, `taskId`, `action` | 24 | PARCIAL |
+| `forge_work_progress` | `work_progress` | W | sim | sim | sim | sim | sim | `requestId`, `projectId`, `taskId`, `claimToken`, `generation`, `kind`, `summary` | 12 | PARCIAL |
+| `forge_work_memory_set` | `work_memory_set` | W | sim | sim | sim | sim | sim | `requestId`, `projectId`, `taskId`, `claimToken`, `generation`, `category`, `key`, `content` | 7 | PARCIAL |
+| `forge_work_repositories` | `work_repositories` | R | sim | sim | sim | sim | sim | `projectId`, `taskId` | 3 | PARCIAL |
+| `forge_work_repositories_set` | `work_repositories_set` | W | sim | sim | sim | sim | sim | `requestId`, `projectId`, `taskId`, `claimToken`, `claimGeneration`, `repositories` | 7 | NÃO TESTADA |
+| `forge_work_create` | `work_create` | W | sim | sim | sim | sim | sim | `requestId`, `projectId`, `orchestratorId`, `title` | 31 | NÃO TESTADA |
+| `forge_work_batch_create` | `work_batch_create` | W | sim | sim | sim | sim | sim | `requestId`, `projectId`, `orchestratorId`, `titles` | 4 | NÃO TESTADA |
+| `forge_work_draft_set` | `work_draft_set` | W | sim | sim | sim | sim | sim | `requestId`, `projectId`, `taskId`, `content`, `draftRevision` | 5 | NÃO TESTADA |
+| `forge_work_dependency_set` | `work_dependency_set` | W | sim | sim | sim | sim | sim | `requestId`, `projectId`, `taskId`, `dependsOn` | 9 | NÃO TESTADA |
+| `forge_work_list` | `work_list` | R | sim | sim | sim | sim | sim | `projectId` | 12 | PARCIAL |
+| `forge_work_plan` | `work_plan` | R | sim | sim | sim | sim | sim | `projectId` | 10 | PARCIAL |
+| `forge_work_get` | `work_get` | R | sim | sim | sim | sim | sim | `projectId`, `taskId` | 7 | PARCIAL |
+| `forge_work_messages` | `work_messages` | R | sim | sim | sim | sim | sim | `projectId`, `taskId` | 7 | PARCIAL |
+| `forge_conversation_rotate` | `conversation_rotate` | W | sim | sim | sim | sim | sim | `requestId`, `projectId`, `taskId` | 2 | NÃO TESTADA |
+| `forge_work_failover_prepare` | `work_failover_prepare` | W | sim | sim | sim | sim | sim | `requestId`, `projectId`, `taskId` | 2 | NÃO TESTADA |
+| `forge_proposals_list` | `proposals_list` | R | sim | sim | — | — | — | `projectId`, `orchestratorId` | 3 | NÃO PUBLICADA NESTA EDIÇÃO |
+| `forge_command_get` | `command_get` | R | sim | sim | sim | sim | sim | `commandId` | 5 | PARCIAL |
+
+## Critério de atualização
+
+- APROVADA: ferramenta chamada individualmente no catálogo live correto, com contrato/argumentos, autoridade, resultado persistido, recibo, UI, falha/entrada inválida e recuperação verificados conforme aplicável.
+- REPROVADA: falha reproduzível com evidência e causa atribuída; não é sinônimo de indisponibilidade.
+- BLOQUEADA: operação presente na projeção estática desta edição, mas não anunciada porque falta uma pré-condição externa como grant ou serviço Owner.
+- NÃO PUBLICADA NESTA EDIÇÃO: operação que o App oferece em outros modos, mas que não pertence à projeção da edição selecionada.
+- PARCIAL: chamada live observada, com resultado registrado, mas sem a bateria completa necessária para aprovação.
+- FALHA OBSERVADA: a chamada falhou de modo reproduzível; causa ainda não atribuída, portanto não equivale a REPROVADA.
+- NÃO TESTADA: não há evidência executável suficiente, mesmo que exista código ou referência em teste.
+- Não reutilizar um resultado de fixture para aprovar uma chamada live, nem o catálogo de outra instância para o Achegue-se.
+
+### Registros desta revisão
+
+- Testes de UI/workbench anteriores: 13/13 e Canvas: 7/7, além de check-source.mjs com código 0; esses resultados não homologam individualmente operações MCP.
+- Regressão MCP em 9 arquivos: primeira execução 85/86 passou; falhou somente a expectativa antiga de que project_rename era pública. O contrato já a excluía como interna. O teste passou a conferir as exclusões atuais e o rerun dirigido passou 1/1. A suíte inteira não foi repetida após essa correção.
+- O launcher físico foi revalidado depois da correção de seleção do executável Node; evidência, respostas HTTP e limite da captura visual estão em FORGE-CANVAS.md.
+- Fixtures locais Forge: Pages/Page↔Task, apresentação e proposta de memória passaram 13/13; atribuição de repositório em projeto temporário 1/1 e planejamento/lotes/dependências 4/4. A correção da asserção stale de `orchestrator-service.test.mjs` passou no caso dirigido; em seguida, três suítes de host/runtime/service passaram 71/71, e quatro suítes de workbench/Page-Task/layout/desenvolvimento passaram 19/19. `check-source.mjs` e `git diff --check` passaram. A bateria mista anterior de 89 testes não foi repetida integralmente; fixtures não substituem homologação live das 13 escritas ainda não testadas.
+
+
+
+## Reidratação após recarregamento e inspeção do Canvas — 26/11/2026
+
+- Às 2026-11-26 16:39:36 UTC, após recarregar a página da janela Chrome dedicada do Forge (`http://127.0.0.1:60058/`), a UI voltou ao Workbench com a Task desta missão, 30 registros persistidos, nenhuma solicitação pendente e `vite.config.ts` na revisão salva 1. A leitura do documento pelo Forge MCP confirmou revisão salva 1 e conteúdo já persistido no Store (`filesystemEffectVerified=false`); isto valida reidratação do cliente e do rascunho canônico, não reinicialização do Host nem escrita física no repositório.
+- A aba Canvas exibiu “Aguardando o servidor DEV” e “Preview indisponível no escopo deste projeto”. O estado do projeto continua sem root/runtime/ports de repositório autorizados; nenhum processo foi iniciado e nenhum grant foi alterado. O Editor foi restaurado ao fim da inspeção.
+- Evidência: observação física Computer Use nesta sessão, sem screenshot/recibo visual durável; leitura/readback do Store pelo Forge MCP. O Achegue-se não foi modificado. A Task geral permanece aberta, sem Run ou aceitação.
+
+
+## Canvas com estados de indisponibilidade contextualizados — 26/11/2026 2026-11-26 16:53:56 UTC
+
+- A inspeção da UI real mostrou a divergência: o motivo do Host era `forge_preview_scope_unavailable`, mas o título ainda dizia “Aguardando o servidor DEV”. Agora o cartão mostra um título e uma explicação associados ao motivo, cobrindo ausência/ambiguidade de processo, estado de processo/porta, vínculo alterado, escopo indisponível, falha do Host e razão desconhecida.
+- A atualização preserva o fechamento por padrão: só abre o Canvas se a prova do Host pertencer ao projeto e trouxer `verified=true`, identidade de processo válida e porta válida. Não exibe reason codes desconhecidos ao usuário.
+- Regressão focal `forge-project-workspace-preview.test.mjs`: 9/9; `node --check apps/forge/product/desktop/ui.js`: passou; `git diff --check`: exit 0, apenas avisos de line endings LF/CRLF.
+- Homologação física na janela Chrome maximizada em 1920×1080: reload da UI local aplicou o novo título “Preview indisponível neste escopo”, explicação e status. “Verificar conexão do preview” exibiu brevemente o estado de consulta e voltou ao mesmo bloqueio; depois, o Editor foi restaurado com Task, 30 registros e `vite.config.ts` salvo na revisão 1.
+- Nenhum processo, root ou grant foi iniciado/criado; nenhum arquivo do Achegue-se foi alterado. Não foi salvo screenshot durável e esta sequência não executou a suíte completa.
+
+## Reidratação imediata da apresentação MCP — 26/11/2026 17:14 UTC
+
+- Correção no Forge local: `orchestrator-ui.mjs` consulta a apresentação persistida logo após `start()` instalar o listener e inspecionar o projeto. Isso remove a espera de até cinco segundos que deixava o indicador sem Task após cold reload; `forge-mcp-live-presentation-ui.test.mjs` passou 3/3 e `git diff --check` passou.
+- Após recarregar fisicamente a página Forge em 1920×1080, a primeira árvore de acessibilidade e a captura mostraram a revisão de apresentação 28, Task desta missão, 30 registros, nenhuma solicitação pendente e `vite.config.ts` salvo na revisão 1. O cabeçalho de apresentação ficou totalmente legível após ampliar seu espaço até 420px.
+- Forge MCP alpha48: catálogo live 42 ferramentas, digest `d601e02d29d632e6a1978929aacbad33823f5ec77711eb2e96ed08e4ef479f5f`; `forge_status` reportou `passive-app`, zero runs, ports Owner de repositório/leitura/escrita/processo indisponíveis e um comando histórico incerto, mantido sem replay.
+- Isto valida reload do cliente/renderer, não reinício do Host, acesso ao repositório nem efeito físico no Achegue-se. Nenhum arquivo do produto foi alterado; não houve execução nem aceitação da Task. Captura analisada na sessão, sem artefato de imagem durável.
+
+## Contagem da janela visível de atividade — 26/11/2026 17:17 UTC
+
+- A atualização live do checkpoint novo apareceu na lista sem reload, porém o cabeçalho continuou mostrando “30 registros persistidos”. A API entrega uma página limitada e o Workbench conta os itens renderizados; esse número não é o total do projeto.
+- O texto foi corrigido para “registros exibidos”. `forge-workbench-narration.test.mjs` passou 3/3, `node --check forge-workbench-panels.mjs` e `git diff --check` passaram.
+- Reload físico em 1920×1080 confirmou o novo rótulo, a revisão de apresentação 28, Task selecionada e `vite.config.ts` salvo na revisão 1. A observação não salva screenshot durável. Nenhum arquivo do Achegue-se foi alterado; nenhum Host foi reiniciado nem grant/processo criado.
+
+
+## Paginação live do histórico de atividade — 2026-11-26 17:22:38 UTC
+
+- Pelo botão “Ver histórico anterior”, a interface carregou duas páginas anteriores de `project_activity`: 30 itens, depois 60 e por fim 84. Ao chegar ao cursor final, o botão desapareceu; não foi necessário recarregar a página.
+- A captura física em 1920×1080 mostrou o contador “84 registro(s) exibidos”, o checkpoint mais recente e o estado sem solicitações pendentes. Task desta missão permaneceu selecionada e `vite.config.ts` continuou salvo na revisão 1.
+- A navegação não alterou conteúdo do produto nem disparou execução; a imagem foi analisada na sessão, sem arquivo durável. O Forge MCP segue com os limites Owner descritos acima.
+
+
+## Borda da página recente preservada após expansão — 2026-11-26 17:33:30 UTC
+
+- Causa confirmada no Forge local: após a pessoa carregar histórico antigo, a atualização substituía a página limitada recente e descartava a entrada que saía da borda. O renderer agora guarda os itens conhecidos nessa borda depois que o leitor expande o histórico; a posição e o cursor antigo ficam preservados.
+- Regressão reproduziu 30 itens recentes + 30 anteriores; ao entrar nova página recente, a lista passa a 61 e mantém exatamente uma cópia do registro que cruzou a borda. `forge-canvas-task-drafts.test.mjs` passou 2/2, `node --check forge-workbench-panels.mjs` e `git diff --check` passaram.
+- Prova física: reload e paginação carregaram 85 registros exibidos. Um novo `work_progress` real pelo Forge MCP foi mostrado ao vivo; o contador avançou a 86, a Task continuou selecionada e `vite.config.ts` salvo na revisão 1. Captura 1920×1080 analisada na sessão; sem arquivo de imagem durável.
+- Page canônica atualizada por CAS para revisão 30, SHA-256 `2dab2ed004cc0a4a98a7208295a3079e5348d7d63d3b338c5e877879d7476750`; memória da homologação atualizada pelo Forge MCP. Nenhum arquivo do Achegue-se, Host, grant ou processo foi alterado/criado. A Task continua sem Run e sem aceitação.
+
+
+## Auditoria live de Task e plano — 2026-11-26 17:48:54 UTC
+
+- Catálogo live confirmou `forge_work_list` e `forge_work_plan` como read-only e idempotentes. `work_list` retornou a única Task existente. `work_plan` com `maxParallel=4` retornou 1 trabalho pendente, sem dependências nem bloqueios.
+- A entrada inválida `maxParallel=0` foi rejeitada pela validação de schema do conector (mínimo 1). O `work_get` antes e depois permaneceu `ready`, claim `released`, geração 64. A resposta não prova a validação interna do Core; ambas as ferramentas continuam PARCIAL e nenhuma foi promovida a aprovada.
+- Revalidação do Host: `passive-app`, zero active runs, catálogo alpha48 com 42 tools e digest estável; ports Owner indisponíveis e o recibo antigo `repository_process_start` permanece `uncertain`, sem replay. Nenhuma Task, dependência, grant, processo ou arquivo do Achegue-se foi alterado.
+
+- Page canônica atualizada por CAS para revisão 31, SHA-256 `808a3cf26313bae5a8654671b4744638b1fcee42f8fe3f175c4d5546ca4d6d80`; memória da homologação atualizada pelo Forge MCP.
+
+## Orientação visual alinhada à tools/list live — 26/11/2026 18:02:45 UTC
+
+- Forge MCP alpha48 revalidado: 42 ferramentas, digest `d601e02d29d632e6a1978929aacbad33823f5ec77711eb2e96ed08e4ef479f5f`; `forge_status` permaneceu `passive-app`, zero active runs, um comando histórico incerto e Owner ports de repositório/leitura/escrita/processo indisponíveis. A lista live não inclui `forge_app_ui_*`, `forge_app_view_*` ou `forge_project_view_*`; a chamada estática `forge_app_ui_inspect` retorna `Unknown Forge tool`. A operação segue não homologada.
+- Causa no Forge local: os contextos MCP nomeavam ferramentas visuais sem relacionar cada chamada ao catálogo publicado na conexão. A política de autoridade já filtra pela edição e pelas capacidades do Owner. Corrigimos as instruções compartilhadas para exigir `tools/list` atual e não despachar nomes ausentes; nenhum tool, grant ou caminho paralelo foi adicionado.
+- Verificação local: `forge-executor-context.test.mjs` passou 7/7; `node --check` nos dois arquivos alterados e `git diff --check` passaram. Avisos de CRLF/LF são apenas de line endings. Código e documentação seguem no checkout local, sem commit/push.
+- Evidência física Computer Use, janela Chrome `Forge Achegue-se` em 1920×1080: Workbench em dois painéis; Task correta selecionada; checkpoint live visível; 87 registros exibidos, sem solicitação pendente; `vite.config.ts` salvo na revisão 1. Captura analisada na sessão, sem imagem/recibo durável.
+- Registro canônico pelo Forge MCP: claim da Task geração 66, Page revisada por CAS para revisão 32, SHA-256 `d07e476cb432de72b5c8324b375cf7ffcbea73a76a27114bf0aef07341408b13`, memória estável atualizada e progresso lido de volta; claim liberado. A Task permanece `ready`, sem Run e sem aceitação.
+- Achegue-se não foi alterado. Nenhum arquivo de produto foi lido, nenhum processo/root/grant foi criado e nenhum teste do produto foi executado. O recibo `repository_process_start` permanece `uncertain`, `externalEffectsVerified=false`, sem replay.
+
+## Revalidação após restart do Host — 2026-11-26 18:18 UTC
+
+- O Host local foi reiniciado pelo fluxo oficial e o Forge MCP selecionado permaneceu online em alpha48. `forge_discover` carregou `guidanceRevision=2026-11-26.1`; catálogo live: 42 ferramentas, digest `d601e02d29d632e6a1978929aacbad33823f5ec77711eb2e96ed08e4ef479f5f`. A lista não inclui `forge_app_ui_*`, `forge_app_view_*` nem `forge_project_view_*`; a regra é não despachar esses nomes. `forge_status`: `passive-app`, zero active runs, Owner read/write/process ports indisponíveis e um comando histórico uncertain sem replay.
+- Computer Use na janela reaberta confirmou projeto Achegue-se, Workbench, Task selecionada, 30 registros exibidos com botão de histórico anterior, nenhuma solicitação pendente e `vite.config.ts` salvo na revisão 1. A leitura anterior com 87 registros é histórica; o estado atual após reinício é a página recente de 30. Nenhuma captura durável.
+- Forge MCP atualizou e releu a Page canônica rev33, SHA-256 `5e5d82d6084e8979221b90abaf91c63bdc9ef06f56201d972d6ca29667980831`, e a memória `forge-mcp-live-homologation`. Task segue `ready`, sem Runs, claim geração 67 liberado; o recibo histórico de `repository_process_start` continua uncertain. Nenhum efeito no produto Achegue-se.
+- Forge local: teste `forge-executor-context.test.mjs` 7/7, `node --check` e `git diff --check` aprovados. A alteração permanece local, sem commit/push.
+
+## Auditoria live das 25 ferramentas read-only — 2026-11-26 18:25 UTC
+
+- Reconsultado o catálogo da edição Achegue-se: alpha48, 42 ferramentas e digest `d601e02d29d632e6a1978929aacbad33823f5ec77711eb2e96ed08e4ef479f5f`. As 25 ferramentas live com `readOnlyHint=true` foram chamadas individualmente; 25/25 respostas vieram sem erro de tool/transport. Isso não satisfaz por si só os critérios de aprovação da matriz: permanecem necessárias entradas inválidas, falhas, persistência/recuperação e UI conforme o contrato aplicável; nenhuma foi promovida.
+- Projetos, preflight, discovery/contexto e catálogo de repositórios concordam: apenas Achegue-se, URL/root não registrado, `grantVerified=false`, repositório indisponível por `forge_edition_repository_root_not_selected`, sem autorização de execução. O assignment da Task para `washingtonmsdj/acheguese` é metadado e `executionAuthorized=false`.
+- Páginas/lista/revisões/vínculos concordam em Page rev33 e Task correta antes deste checkpoint. A lista contém cinco documentos; o `vite.config.ts` compartilhado está salvo rev1/`dirty=false`. Snapshot e eventos vêm de `canonical_forge_sqlite`; `filesystemEffectVerified=false`. Memória tem cinco registros; Work/handoff/plano concordam em uma Task ready, zero Runs, claim liberado, sem pendências. Atividade: 40 itens recentes até seq 480; orquestrador ready. `continuity_status` devolveu `disabled/legacy_record_only`, sem envios automáticos.
+- O snapshot administrativo mostrou 12 recibos históricos de escrita (com readback atual não verificado) e uma lista limitada de processos antigos; nenhum foi repetido. `command_get` confirmou novamente `command_fc74627a-d636-4524-8b0c-5a0e46fd4d3e` como `uncertain`, efeito externo não verificado e reconciliação requerida. Nenhum processo ou efeito no produto ocorreu neste ciclo.
+- Page canônica atualizada via Forge MCP para revisão 34, SHA-256 `a070b68d7a1eb46cbf1af71a8494f29a53a8696b40954ebbb7e586c83518b285`; memória estável e checkpoint da Task atualizados/revistos, claim geração 68 liberado. A matriz permanece em 30 PARCIAL, 12 NÃO TESTADA, 22 BLOQUEADA, 27 NÃO PUBLICADA NESTA EDIÇÃO e 7 NÃO PUBLICADA PELO APP; nenhum resultado de fixture substitui a homologação live.
+
+## Contrato de Page ID e falhas live — 2026-11-26 18:43 UTC
+
+- Causa reproduzida no Forge local: o serviço valida Page IDs como `page_<UUID>`, mas o contrato MCP usava o identificador genérico do projeto. Corrigi o schema para `^page_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$` (41 caracteres) em leitura, revisões, vínculos, atualização e apresentação; `project_page_task_links` anuncia `oneOf` e mantém exatamente um seletor. As rejeições seguras para Page/projeto/Task ausentes passaram a incluir orientação limitada.
+- Testes locais: `orchestrator-service.test.mjs` focal passou 1/1; Pages e Page↔Task passaram 6/6, com persistência após restart e asserções do schema; `node --check` e `git diff --check` passaram.
+- Host local reiniciado pelo endpoint de sessão e `open-edition-ui.ps1 -Edition acheguese`. O catálogo Forge MCP permaneceu com 42 ferramentas e novo digest `e6994082b331c1cab07629649733237422f6c504d302d54fe70501c26c04c146`; os seis schemas live confirmam o mesmo formato estrito. ID malformado foi rejeitado no schema (`-32602`). Page ausente e Page↔Task sem seletor/com dois seletores terminaram em estado `failed`, com razões específicas (`forge_page_unavailable` / `forge_page_link_selector_required`) e `requiresReconciliation=false`, conferidas por `forge_action_status`; nenhuma foi repetida como efeito incerto.
+- As leituras válidas com `pageId` e com `taskId` isolados retornaram o mesmo vínculo persistido com `taskExecutionVerified=false`. A Page canônica segue rev34 durante esta inspeção. `forge_status`: `passive-app`, zero Runs e um comando histórico `repository_process_start` ainda uncertain, sem replay; Owner read/write/process ports indisponíveis.
+- Inspeção física Computer Use após o restart: janela maximizada em 1920×1080, Achegue-se/Workbench, Task desta missão, 30 registros exibidos, nenhuma solicitação pendente e `vite.config.ts` salvo rev1; observação sem screenshot durável. A chamada MCP estática `forge_app_ui_inspect` não é publicada e respondeu `Unknown Forge tool`.
+- Nenhum arquivo ou processo do Achegue-se foi tocado; nenhum grant/root foi criado. A classificação da matriz permanece inalterada: os casos de falha acrescentam evidência PARCIAL, mas não bastam para aprovar as ferramentas.
+- Fechamento pelo Forge MCP: Page canônica atualizada e relida em revisão 35, SHA-256 `e0d4484561f811ef9b5d9390af4cf7c5daff0d0da05af9380a1cea79e8eb59d8`; a memória estável e o checkpoint da Task foram atualizados. Claim geração 69 liberado; Task permanece `ready`, sem Runs. A matriz e esta homologação continuam locais, sem commit/push.
+
+## Validação da entrada de projectId em discovery — 2026-11-26 18:50 UTC
+
+- Uma chamada `forge_discover` com o nome `acheguese` no campo `projectId` foi rejeitada como `INVALID_ARGUMENT`; `forge_action_status` confirmou estado terminal `failed`. O teste usou um valor de chamador inválido e não indica defeito do contrato. Com o ID canônico `project_f8aabdcf-fe1c-40b6-8a67-a452ce01ff8e`, discovery retornou o projeto Achegue-se e confirmou Forge MCP exclusivo, sem root/workspace/ports autorizados e sem execução nativa.
+- Page canônica atualizada e relida pelo Forge MCP em revisão 36, SHA-256 `5acc552d71da2585adaeed892941b15075bdd69157b6b70fb858fc80094d06ae`. Memória estável e checkpoint Task atualizados; claim geração 70 liberado. Task `ready`, zero Runs. Nenhum efeito no Achegue-se; matriz permanece inalterada.
+
+## Diagnóstico de Task ausente em snapshots e eventos — 2026-11-26 19:05 UTC
+
+- Falha live reproduzida em `forge_repository_document_snapshot`: um ID sintaticamente válido, mas inexistente no projeto, terminava `failed` com texto genérico. No Forge local, mapeei `orchestrator_work_unavailable` para uma rejeição limitada com `forge_work_list` como recuperação; snapshot e eventos são read-only e retornam `requiresReconciliation=false`. A regressão focal agora cobre `repository_document_snapshot` e `repository_document_events`: 1/1; `node --check` e `git diff --check` passaram (somente avisos de line endings).
+- Host Achegue-se identificado pelo PID/edição, validado via sessão autenticada contra o ID canônico do projeto e encerrado por `/api/shutdown` (HTTP 202, saída confirmada); `open-edition-ui.ps1 -Edition acheguese` abriu a instância local em `127.0.0.1:60047`. Após o restart, o Forge MCP selecionado continuou alpha.48, 42 ferramentas, digest `e6994082b331c1cab07629649733237422f6c504d302d54fe70501c26c04c146`.
+- Leituras negativas live de snapshot e eventos, seguidas por `forge_action_status`, confirmaram o mesmo diagnóstico estruturado `orchestrator_work_unavailable`, recuperação para consultar `forge_work_list` e terminal `failed`, sem reconciliação. Leitura positiva do `vite.config.ts` confirmou rascunho compartilhado salvo na revisão 1, `dirty=false`, `filesystemEffectVerified=false`.
+- A matriz continua PARCIAL para esta leitura; não houve promoção por um único caso de erro. Task permanece `ready`, zero Runs; status `passive-app`, Owner read/write/process indisponíveis e recibo histórico incerto preservado sem replay. Nenhum arquivo do produto Achegue-se foi lido ou alterado fora do Forge MCP; código e documentação do Forge seguem locais, sem commit/push.
+- Registro canônico pelo Forge MCP: Page rev38, SHA-256 `61b9ea7d6d89a7314deb4b6eefddc4867fe047c4109bba45ba8891e527ab70b6`; memória estável relida em 7.814 caracteres; checkpoint Task salvo. Claim geração 72 liberado e relido; Task `ready`, sem Runs.
+
+## Diagnóstico de coordenador ausente em continuity_status — 2026-11-26 19:13 UTC
+
+- `forge_continuity_status` válido confirmou `legacy_record_only`, `disabled` e `automaticGPTSends=false`. Coordenador inexistente terminava em falha genérica; o Forge local agora mapeia `orchestrator_unavailable` para consultar `forge_orchestrators_list`, com `requiresReconciliation=false` por ser leitura.
+- A regressão focal `MCP safe workflow rejection` passou 1/1 cobrindo Task ausente em snapshot/eventos e coordenador ausente em continuidade. `node --check` e `git diff --check` passaram.
+- Host Achegue-se identificado no checkout, validado via sessão autenticada pelo ID canônico, encerrado por `/api/shutdown` (HTTP 202 e saída confirmada) e reaberto por `open-edition-ui.ps1 -Edition acheguese` em `127.0.0.1:64306`.
+- Live após restart: catálogo de 42 ferramentas, digest `e6994082b331c1cab07629649733237422f6c504d302d54fe70501c26c04c146`; coordenador válido continuou disabled; o ausente terminou `failed` e `forge_action_status` confirmou `orchestrator_unavailable`, recuperação `forge_orchestrators_list` e `requiresReconciliation=false`. Matriz continua PARCIAL.
+- Nenhuma escrita no Achegue-se, criação de Task/Run, grant ou replay. Receipt histórico incerto permanece sem reconciliação.
+- Registro pelo Forge MCP: Page rev39, SHA-256 `1b812345b4ad671a5e57be3bf7e61db5f83f2508d13453867684c78bbd8010bb`; memória estável relida com 7.791 caracteres e checkpoint salvo. Claim geração 73 liberado e relido; Task `ready`, zero Runs.
+
+## Rejeição de projectId fora do escopo da edição — 2026-11-26 19:18 UTC
+
+- O Forge local também mapeia `orchestrator_project_unavailable` para consultar `forge_projects_list`; a regressão focal passou 1/1 junto com os diagnósticos anteriores. A causa vem do serviço em contextos não fixados a uma única edição.
+- No Forge MCP live de Achegue-se, `forge_project_context` recebeu um ID válido no formato, porém diferente do projectId autorizado. A camada de escopo rejeitou a chamada com `INVALID_ARGUMENT`; `forge_action_status` confirmou terminal `failed` com resposta genérica. A resposta não demonstra o mapeamento do serviço nessa edição: o bloqueio ocorreu antes do despacho e preserva o escopo fixo.
+- A leitura válida continua retornando Achegue-se; catálogo 42/digest `e6994082b331c1cab07629649733237422f6c504d302d54fe70501c26c04c146`, zero Runs e Owner ports indisponíveis. Nenhum projeto, grant ou dado foi alterado. `project_context` permanece PARCIAL.
+- Registro pelo Forge MCP: Page rev40, SHA-256 `e28a3368a7f959a2273177207d3ed82f7ca9e08f809b1201fc968a4b6d8bd28a`; memória estável relida em 7.770 caracteres e checkpoint atualizado. Claim geração 74 liberado e relido; Task `ready`, sem Runs.
+
+## Diagnóstico de recibo commandId ausente — 2026-11-26 19:30 UTC
+
+- No Forge local, `orchestrator_command_unavailable` agora retorna diagnóstico MCP limitado: consultar recibos em `forge_project_administrator_snapshot` ou `forge_project_handoff`, sem replay. A regressão focal `MCP safe workflow rejection` passou 1/1; `node --check` e `git diff --check` passaram.
+- Host local da edição Achegue-se validado por sessão autenticada e `projects_list` contra o ID canônico; encerrado via `/api/shutdown` (HTTP 202, PID 13548 saiu) e reaberto pelo launcher oficial em `127.0.0.1:52484`.
+- No Forge MCP selecionado, leitura do recibo histórico `command_fc74627a-d636-4524-8b0c-5a0e46fd4d3e` confirmou `uncertain`, `requiresReconciliation=true`, `externalEffectsVerified=false`; nenhuma repetição. `forge_command_get` para ID sintaticamente válido ausente retornou `INVALID_ARGUMENT`; `forge_action_status` registrou `failed` com texto genérico. Assim, a nova mensagem específica não foi observada pela conexão live e o mapeamento local permanece sem homologação nessa edição.
+- Catálogo live permanece alpha48, 42 ferramentas/digest `e6994082b331c1cab07629649733237422f6c504d302d54fe70501c26c04c146`; `passive-app`, zero Runs e Owner ports de repositório/leitura/escrita/processo indisponíveis. Task pronta; matriz permanece PARCIAL. Nenhum efeito no produto Achegue-se, grant, execução ou replay.
+- Checkout e documentação do Forge continuam locais, sem commit/push. Registro canônico será atualizado via Forge MCP sob claim geração 75.
+
+## Rótulo explícito da última apresentação MCP — 2026-11-26 19:44 UTC
+
+- Diagnóstico visual: a navegação manual para Evidências manteve o cursor MCP em Trabalho ao vivo, revisão 28. O comportamento era correto, mas “MCP → ...” podia parecer a tela atualmente aberta.
+- No Forge local, o rótulo acessível agora identifica “Última apresentação solicitada pelo Forge MCP” e o status visível “Última solicitação MCP → ...”. A semântica de seguir novas apresentações e a navegação manual permanecem inalteradas. `forge-mcp-live-presentation-ui.test.mjs`: 3/3; `git diff --check` passou.
+- Homologação física após reload do renderer no Chrome 1920×1080: árvore acessível e captura confirmaram o rótulo novo. Navegação manual para Evidências mostrou heading, processos e recibos; o status ficou claramente como a última solicitação MCP. O aviso do recibo incerto continuou visível e não houve replay.
+- Page canônica atualizada pelo Forge MCP para rev42, SHA-256 `742a6e4d51be98daf0dc8e3bf67c212cb250e40f77eefade3cc1588df845b10e`; memória estável e checkpoint da Task foram atualizados e relidos. Claim geração 76 liberado; Task `ready`, zero Runs.
+- Forge MCP permaneceu alpha48, 42 ferramentas/digest `e6994082b331c1cab07629649733237422f6c504d302d54fe70501c26c04c146`; estado `passive-app`, Owner repository/read/write/process ports indisponíveis. Matriz PARCIAL; receipt histórico `command_fc74627a-d636-4524-8b0c-5a0e46fd4d3e` segue uncertain, sem replay. Nenhum efeito, grant ou execução no Achegue-se. Alteração e documentação do Forge permanecem locais, sem commit/push.
+
+## Apresentação MCP ponta a ponta no Forge — 2026-11-26 19:49 UTC
+
+- O catálogo alpha48 confirmou o contrato de `forge_project_presentation_set`. Pelo Forge MCP foi solicitado o Workbench da Task existente. Receipt `command_b505856f-acc6-4a38-a217-dd28b87169a1` terminou `succeeded`; `forge_command_get` confirmou revisão 29, `presentationOnly=true`, `taskLeaseGranted=false`, `executionVerified=false` e `foregroundFocusChanged=false`. `project_activity` retornou o mesmo cursor canônico.
+- Homologação física no Chrome, 1920×1080: Workbench e Task selecionada visíveis com “Última solicitação MCP → Trabalho ao vivo · Task selecionada · revisão de apresentação 29”. A navegação manual abriu Evidências enquanto o status continuou descrevendo o último destino MCP; recibos e alerta de não reenviar continuaram visíveis. Captura analisada na sessão, sem imagem durável.
+- Forge MCP permaneceu `passive-app`, 42 ferramentas/digest `e6994082b331c1cab07629649733237422f6c504d302d54fe70501c26c04c146`, zero Runs e Owner repository/read/write/process ports indisponíveis. Task `ready`; matriz PARCIAL.
+- Page canônica rev43, SHA-256 `07e457bab5d7f20453dbbdaaba2266d61a94906083fef1512215708abd0e78b6`; memória estável e checkpoint foram atualizados pelo Forge MCP. Claim geração 77 será liberada após readback.
+- Nenhum arquivo, grant, processo ou execução do Achegue-se foi alterado; receipt histórico incerto preservado sem replay. Alterações locais do Forge sem commit/push.
+
+## Vínculo Page–Task idempotente e releitura física — 26/11/2026
+
+- O catálogo live alpha48 anunciou `forge_project_page_task_link_set` como idempotente, sem lease, execução de Task ou efeito de repositório. Reapliquei pelo Forge MCP o vínculo existente entre a Page canônica e a Task desta missão. Receipt `command_daba85e0-96d1-4db4-b07c-6bc70a15e742` terminou `succeeded`, com `unchanged=true`; `linkedAt=2026-11-24T01:59:20.071Z` foi preservado.
+- `forge_command_get` confirmou o receipt; a releitura de `forge_project_page_task_links` retornou um único vínculo do SQLite canônico e `taskExecutionVerified=false`.
+- A apresentação da Page pelo Forge MCP gerou receipt `command_6a3ce37a-ddb9-4c07-869b-470e6d3bccbd`, `succeeded`, revisão de apresentação 30, `presentationOnly=true`, sem lease, execução ou mudança de foco. `forge_command_get` confirmou o resultado.
+- Inspeção física da janela Forge/Chrome em 1920×1080 mostrou a Page na revisão 43, SHA-256 `07e457bab5d7f20453dbbdaaba2266d61a94906083fef1512215708abd0e78b6`, e a Task relacionada rotulada “referência, não prova de execução”. A ação de reler revisão e vínculos manteve a associação visível.
+- A Page foi atualizada por CAS e relida na revisão 44, SHA-256 `6ab33641c9ccc65964332ea0bd32a40b98f22e824bb96f664dc59b03ff7037ab`. Memória estável e checkpoint foram atualizados pelo Forge MCP; claim geração 78 liberado. Task segue `ready`, zero Runs.
+- O estado valida reiteração idempotente, receipts/readbacks e apresentação, não execução ou alteração de arquivos. Forge live permanece `passive-app`, com zero Runs e sem Owner ports de repositório/leitura/escrita/processo; matriz PARCIAL. Nenhum arquivo do produto, grant, processo ou Run foi alterado e o comando histórico incerto não foi repetido.
+
+## Releitura da Page rev45 e reconciliação da matriz — 26/11/2026 20:08 UTC
+
+- O MCP confirmou Page rev45, SHA-256 `0bc5770fdb15908564104c31237272ce2939c183c6d18cba2e3a485948bcaddb`. A inspeção física anterior continua válida: Page rev44 na UI, apresentação MCP rev30, vínculo da Task identificado como referência sem prova de execução; o aviso de atualização externa desapareceu após reabrir a Page e não reproduziu um defeito.
+- `forge_work_get` confirmou Task `ready`, zero Runs e claim geração 79 `released`. A memória canônica `forge-mcp-live-homologation` contém o mesmo checkpoint e marca efeitos externos como não verificados.
+- Reconciliei `forge_project_page_task_link_set` de NÃO TESTADA para PARCIAL: receipt real `command_daba85e0-96d1-4db4-b07c-6bc70a15e742` terminou `succeeded`, `unchanged=true`, preservando `linkedAt`; `command_get` e leitura de vínculos confirmaram o único vínculo persistido. O resultado comprova idempotência e readback, mas não satisfaz todos os critérios de aceitação. Totais: 31 PARCIAL, 11 NÃO TESTADA, 22 BLOQUEADA, 27 NÃO PUBLICADA NESTA EDIÇÃO, 7 NÃO PUBLICADA PELO APP; zero aprovadas.
+- Forge MCP selecionado permanece alpha48, 42 ferramentas/digest `e6994082b331c1cab07629649733237422f6c504d302d54fe70501c26c04c146`, `passive-app`, zero Runs e sem Owner repository/read/write/process ports; um receipt histórico permanece uncertain e não foi repetido. Nenhum efeito no Achegue-se. Esta matriz é documentação local do Forge, ainda sem commit/push.
+
+## Validação do lote local após suíte completa — 26/11/2026 20:32 UTC
+
+- `npm run check` passou (`Lab-owned source syntax OK`) e `git diff --check` passou. `npm test` terminou com exit code 1; não é uma validação verde do checkout. O runner executou os testes, mas várias asserções de lifecycle/UI falharam e uma suíte não carregou `@electron/asar`.
+- Reexecução dirigida de cinco arquivos retornou 15 aprovados e 2 falhos. `forge-live-workbench.test.mjs`, `forge-canvas-task-drafts.test.mjs` e testes de `forge-project-development.test.mjs` passaram. `static-html-preview.test.mjs` ainda exige no `orchestrator-ui.mjs` uma chamada a `onArtifactPreviewTask` com o antigo formato de `job`; a função existe apenas como parâmetro e a asserção diverge do código. A intenção funcional ainda precisa ser decidida antes de alterar o teste ou restaurar um callback.
+- `worker-preload-bundle.test.mjs` falhou antes dos seus casos porque `esbuild` não está instalado em `apps/forge/product/node_modules`; `packaged-asar-attestation.test.mjs` encontrou a mesma ausência de `@electron/asar`. Ambos são dependências declaradas no package.json. Nenhum lockfile, dependência ou teste foi alterado nesta investigação.
+- Branch `dev/forge-canvas-local` e o conjunto de mudanças preexistentes permaneceram intactos. O estado do teste não altera as classificações live da matriz: 31 PARCIAL, 11 NÃO TESTADA, 22 BLOQUEADA, 27 NÃO PUBLICADA NESTA EDIÇÃO e 7 NÃO PUBLICADA PELO APP; zero aprovadas. Forge MCP do Achegue-se segue `passive-app`, sem Owner ports e sem operação no produto.
+- Próximo passo técnico: verificar se a prévia de artefatos de Work continua sendo uma capacidade ativa no renderer passivo; alinhar a implementação/teste à arquitetura atual e então rodar os casos dirigidos. Instalar dependências somente em preparação para uma validação que necessite do bundle, sem atualizar package manifests.
+
+## Rota explícita de preview da Task — 2026-11-26 20:45 UTC
+
+- Defeito confirmado no Forge local: `onArtifactPreviewTask` era passado ao renderer, mas seu único acionamento vinha de um callback antigo de revisão de job que não ocorre no fluxo passivo. Entrar no painel Preview não priorizava o artefato verificado da Task selecionada.
+- `selectRightPane('preview')` agora consulta `refreshVerifiedWorkSurface(currentTaskId)`, confirma que Preview e Task continuam selecionados após a espera e usa o preview live supervisionado apenas quando o artefato da Task não foi verificado. Removi o parâmetro e o callback sem uso do Orchestrator. Regressões em `static-html-preview.test.mjs` e `interactive-html-preview.test.mjs`: 7/7 aprovadas, incluindo prioridade/fallback; harness legado do histórico de versões foi corrigido para montar o estado `#previewStateCard` e evitar executar handlers de Canvas fora do escopo do caso.
+- `npm run check` e `git diff --check` passaram. A suíte completa anterior permanece exit 1, com falhas alheias ainda sem isolamento e dependências locais ausentes (`esbuild`, `@electron/asar`); não a tratei como verde nem instalei pacotes.
+- Inspeção física Computer Use em `127.0.0.1:52484`: Workbench reidratado, 30 registros recentes, rascunho `vite.config.ts` salvo na revisão 1 e nenhuma Task selecionada. Canvas manteve o estado fail-closed “Preview indisponível neste escopo”. Task sem Run/artefato e Owner read/write/process indisponíveis; a nova rota de artefato foi validada pelo harness, não por um HTML real na UI. Em seguida, a UI de Pages exibiu e abriu a Page canônica rev47, SHA-256 prefixo `afa7715f72c7`.
+- Forge MCP Achegue-se releu catálogo alpha48/42 ferramentas (`e6994082b331c1cab07629649733237422f6c504d302d54fe70501c26c04c146`), Task `ready`, zero Runs, claim geração 81 liberada após checkpoint, e Page canônica rev47, SHA-256 `afa7715f72c783548f7661ec3494eb7c7ad5048cde3786d2bb654ffb88cf7d1e`. A memória estável foi atualizada e relida. Nenhum arquivo, grant, processo, Run ou conteúdo do produto Achegue-se foi alterado; o receipt histórico uncertain permaneceu sem replay.
+- Reafirmação do usuário registrada como regra ativa: OrdaX MCP é opcional para desenvolvimento do Forge; checkout local/outro canal DEV autorizado é válido. Todo trabalho no Achegue-se continua exclusivamente via Forge MCP. Checkout local `dev/forge-canvas-local`, sem commit/push.
+- Próximo gate: carregar uma Task com HTML verificável em ambiente Owner autorizado e confirmar prioridade do artefato na UI; não executar produto até existir grant/Task/claim compatíveis.
+
+
+## Regressões direcionadas e estado live — 2026-11-26 21:34 UTC
+
+- Após instalar as dependências já declaradas pelo lockfile, as 12 suítes afetadas pelas falhas anteriores foram validadas: 112/112 testes aprovados. O grupo inicial isolou um stub obsoleto em `forge-provider-session-readiness.test.mjs`; a correção passou na releitura dedicada, 8/8.
+- Os testes agora correspondem ao renderer passivo e às rotas atuais: inicialização independente de line endings, lifecycle sem scheduler, status MCP separado da sessão GPT, histórico vazio condicionado a eventos canônicos, criação rápida sem auto-título e recuperação de shutdown do Core único. A fixture de Owner passou a publicar `origin/main` no repositório temporário; a prova de reinício validou read/write persistidos sem usar o Achegue-se.
+- `npm run check` retornou `Lab-owned source syntax OK`; `git diff --check` passou, com apenas avisos Git de conversão LF/CRLF. A suíte completa não foi repetida; não há declaração de suite-wide green.
+- Forge local permanece em `dev/forge-canvas-local`, base `4b7887ce3c2b318ebcf86ae646524bf6285971d9`; mudanças preexistentes preservadas, sem commit/push.
+- Readback pelo Forge MCP: instância Achegue-se alpha.48, 42 ferramentas, digest `e6994082b331c1cab07629649733237422f6c504d302d54fe70501c26c04c146`; `passive-app`, zero Runs ativos, um comando histórico uncertain e Owner repository/read/write/process indisponíveis. Task da missão `ready`, sem Runs. Page canônica estava na rev47, SHA-256 `afa7715f72c783548f7661ec3494eb7c7ad5048cde3786d2bb654ffb88cf7d1e` antes deste checkpoint.
+- Nenhum arquivo, grant, processo, Run ou estado de produto do Achegue-se foi alterado. O receipt histórico incerto não foi repetido. A matriz permanece 31 PARCIAL, 11 NÃO TESTADA, 22 BLOQUEADA, 27 NÃO PUBLICADA NESTA EDIÇÃO e 7 NÃO PUBLICADA PELO APP; zero aprovadas.
+- Limite visual permanece: a rota de Preview por artefato da Task foi coberta pelo harness, mas a UI não tem Task selecionada nem HTML real para confirmação física. Próximo gate: artefato HTML verificável em Task e escopo Owner legítimos; manter o preview fail-closed até essa prova.
+
+## Contratos passivos do provedor e regressão direcionada — 26/11/2026 22:39 UTC
+
+- A suíte completa do checkout local terminou com exit code 1: 1.195 testes, 1.183 aprovados e 8 falhas. As falhas eram asserções estáticas em sete arquivos que ainda exigiam o caminho antigo de envio direto pelo ChatGPT, commits de reply, picker MCP, captura provisional ou vínculo Run/worker. A implementação canônica cria o WebContents do provedor com `allowSend:false`; o estado de MCP é uma inspeção read-only e o handler de stream rejeita mensagens sem worker registrado e Run vinculado.
+- Atualizei apenas os contratos de teste obsoletos para validar o limite `passive-app`, preservando os testes unitários das rotinas históricas. Regressão direcionada nos sete arquivos: 54/54 aprovados. Não alterei runtime ou produto nesta correção. A suíte completa não foi repetida após essa atualização somente de testes; não declaro novo resultado suite-wide green.
+- `git diff --check` passou, com avisos Git de conversão LF/CRLF em arquivos sujos preexistentes. Checkout Forge `dev/forge-canvas-local`, base `4b7887ce3c2b318ebcf86ae646524bf6285971d9`; alterações existentes preservadas, sem commit/push.
+- Forge MCP atualizou a Page canônica por CAS para rev49, SHA-256 `cf01eddefe6d188dd23baf50e24ef4ca693defed72448cf76d14a14985d662a0`, receipt `command_edfb08a5-05b5-4d5e-9bfd-0f568c377883`; readback confirmou o checkpoint. Memória estável relida após update, receipt `command_f9090990-5d02-4fb4-8ad4-1bc166a2ddca`. Progresso persistido, receipt `command_5a9f8d34-9e5d-46c3-a6f9-b50313055268`. Claim geração 83 liberada e relida como `released`, receipt `command_1a379f0a-349a-4b05-969e-1dfb93fd90ce`. Todas as operações MCP terminaram `succeeded`, sem reconciliação.
+- Live continua alpha48, catálogo 42, digest `e6994082b331c1cab07629649733237422f6c504d302d54fe70501c26c04c146`; `passive-app`, zero Runs, um receipt histórico uncertain e sem Owner repository/read/write/process ports. Task `ready`, sem Runs. Matriz: 31 PARCIAL, 11 NÃO TESTADA, 22 BLOQUEADA, 27 NÃO PUBLICADA NESTA EDIÇÃO, 7 NÃO PUBLICADA PELO APP e zero aprovadas.
+- Nenhum arquivo, grant, processo, Run ou conteúdo do produto Achegue-se foi alterado; receipt incerto não repetido. Próximo gate: validar Preview na UI com um HTML real vinculado à Task e grant Owner legítimo, mantendo o preview fail-closed até essa evidência.
+
+## Publicação independente da inspeção da casca do Forge — 26/11/2026
+
+- A causa da ausência de `forge_app_ui_inspect` no catálogo live foi localizada em `host-application.mjs`: a edição Achegue-se só publicava o conjunto MCP da edição e instalava o `viewPort.ui` quando existia `editionOwnerRoots`, que depende de checkout local. A inspeção da casca é uma leitura do Host/browser autenticado e não exige root de repositório.
+- O Node Host agora mantém `app_ui_inspect` disponível para a edição Achegue-se com sessão Owner confiável, independentemente de checkout; operações de repositório continuam filtradas pelos ports/grants reais. Clique, preenchimento, scroll, captura de pixels e conteúdo do produto seguem fora do catálogo dessa edição.
+- `forge-edition-remote-owner.test.mjs` cobre a edição sem checkout: exige a inspeção read-only, nega as demais ferramentas de UI e confirma ausência de ferramentas de leitura/escrita/processo de repositório. Sem uma aba autorizada, a chamada retorna indisponível, sem pixels ou efeito.
+- Regressão Node do owner remoto + servidor browser: 16/16 aprovados. `npm run check`: `Lab-owned source syntax OK`. A suíte completa não foi repetida após esta correção focada.
+- Inspeção física Computer Use: a janela Chrome “Forge Achegue-se” exibiu a Page canônica rev49; o conteúdo visível e a árvore acessível confirmaram a edição Achegue-se e o mesmo app shell. A janela desktop “OrdaX Forge” está em outro perfil (OrdaX OS), portanto não foi tratada como a instância Achegue-se. A imagem foi analisada na sessão, sem arquivo de captura durável.
+- A correção é somente do checkout local `dev/forge-canvas-local`, base `4b7887ce3c2b318ebcf86ae646524bf6285971d9`; sem commit/push ou reinicialização da instância live. Forge MCP continua alpha48, 42 ferramentas, digest `e6994082b331c1cab07629649733237422f6c504d302d54fe70501c26c04c146`; o catálogo live ainda não anuncia `forge_app_ui_inspect` até atualizar o Host. Matriz sem mudança: 31 PARCIAL, 11 NÃO TESTADA, 22 BLOQUEADA, 27 NÃO PUBLICADA NESTA EDIÇÃO, 7 NÃO PUBLICADA PELO APP; zero aprovadas.
+- Task da missão segue `ready`, sem Runs; claim geração 84 adquirida para este registro. Nenhum arquivo, grant, processo, Run ou conteúdo do produto Achegue-se foi alterado. Receipt histórico uncertain preservado, sem replay. Próximo gate: validar o catálogo após atualização legítima do Host sem conceder grant; manter o Preview do produto fail-closed até artefato HTML real e escopo Owner autorizado.
+
+### Revisão final do escopo e readbacks — 26/11/2026
+
+- A revisão final restringiu o catálogo de edição sem checkout especificamente a Achegue-se; outras edições preservam a escolha de catálogo anterior. Reexecução após esse ajuste: 16/16 testes, `npm run check` OK e `git diff --check` OK (avisos apenas LF/CRLF).
+- Page canônica confirmada na rev51, SHA-256 `766982da83917744349345b35fb551d92d7e085436f3cfca47efdf3add9d2151`, receipt CAS `command_d6132c03-7706-49b6-821d-c9012ba2fd58`; readback confirmou o conteúdo final. Memória estável atualizada/relida, receipt `command_2609679d-4d06-4faf-8e35-89d3aa62e918`; checkpoint da Task atualizado, receipt `command_9e3567a7-c3ed-4521-9384-01f17dfd5409`.
+- Claim geração85 liberada e relida como `released`, receipt `command_25f31e24-b933-4196-8bc7-c1a2c34d3ae8`; Task permanece `ready`, zero Runs. Não houve alteração no Achegue-se; instância live não atualizada, operação visual continua ausente no catálogo alpha48 atual.
+
+## Suíte completa e integração pendente na main — 26/11/2026 23:28 UTC
+
+- `npm test` concluiu com exit code 0: **1.195 total, 1.191 aprovados, 0 falhas e 4 skipped**, duração do runner 18m08.8s. Os quatro skips são cenários físicos do Windows condicionados ao Owner/ambiente. `npm run check` e `git diff --check` passaram; os avisos restantes são normalização LF/CRLF em arquivos já alterados.
+- Resultado cobre o checkout completo `dev/forge-canvas-local` em HEAD `4b7887ce3c2b318ebcf86ae646524bf6285971d9` mais suas alterações locais, incluindo a publicação independente de `forge_app_ui_inspect` para Achegue-se e sua regressão sem checkout Owner. Não houve teste físico do catálogo atualizado porque o Host conectado não foi reiniciado.
+- O branch contém 44 commits além da `main` remota `edcf710868548ba158d574154fa6b16590341634`, além do diff local acumulado. `git fetch origin main` falhou com “Repository not found”; o GitHub MCP read-only confirmou a `main` remota em `edcf710` e acesso administrativo à `ordaxsystems/forge`. Nenhum commit, PR, ref remoto ou branch `main` foi alterado neste checkpoint.
+- Forge MCP Achegue-se permanece alpha48, 43 ferramentas, digest `d004f366302a0a94e6fa0807938e2b47183aaa065869b0affa1be5f4a4b475ba`, zero Runs e um receipt histórico uncertain; Owner read/write/process ports indisponíveis. Task `ready`, claim geração87 liberada; Page canônica rev53, SHA-256 `b146835147f354f96a6699682fd531d2bd09383c44a3e9406b91b1df79a728f5`.
+- Nenhum arquivo, grant, processo, Run ou conteúdo do produto Achegue-se foi alterado. Receipt uncertain não foi repetido. Próximo gate: preparar a revisão validada como commit de integração baseado na `main` remota atual e verificar a publicação sem sobrescrever refs concorrentes; manter o Host live sem atualização até a mesma revisão ser construída e testada fisicamente.
+
+## Host atualizado e inspeção MCP validada — 26/11/2026 23:42 UTC
+
+- `npm test`: 1.195 testes, 1.191 aprovados, zero falhas e quatro skips condicionais; `npm run check` e `git diff --check` passaram. A suíte cobre o checkout Forge em `dev/forge-canvas-local`, HEAD `4b7887ce3c2b318ebcf86ae646524bf6285971d9` mais o worktree atual.
+- O Host Achegue-se foi encerrado por sessão autenticada, confirmado como parado, e reaberto pelo launcher oficial. Processo único PID 9916, `127.0.0.1:58717`; a janela Chrome dedicada reutilizou o perfil existente. O MCP manteve a instância alpha48.
+- Catálogo live: 43 ferramentas, digest `d004f366302a0a94e6fa0807938e2b47183aaa065869b0affa1be5f4a4b475ba`. `forge_app_ui_inspect` respondeu com `source=forge_browser_renderer_reported`, título `Forge Achegue-se`, viewport 1920×1017, sem valores de input nem pixels nativos. Computer Use verificou separadamente a captura física da janela, identidade Achegue-se e Page rev52.
+- `forge_status`: `passive-app`, zero Runs, sem Owner repository/read/write/process ports, um receipt histórico uncertain mantido sem replay. Não houve alteração de arquivos, grants, processo, execução ou dados do produto Achegue-se.
+- Page canônica atualizada pelo Forge MCP para rev53, SHA-256 `b146835147f354f96a6699682fd531d2bd09383c44a3e9406b91b1df79a728f5`; receipt CAS `command_59bfbf1a-c9ed-489b-91d4-17490c8f2aac`, readback exato. Memória atualizada e relida, receipt `command_212b6547-1b39-4b59-ad89-a436d7574abc`; checkpoint da Task `command_7f6ed736-9da6-418e-9958-5422a28d6b46`; claim geração87 liberada com receipt `command_c2150495-a879-47ec-b70e-9b71a83f4d58`.
+- Usuário esclareceu que OrdaX MCP é opcional para desenvolver o Forge; checkout local ou outro canal DEV autorizado é válido. Achegue-se continua exclusivamente pelo Forge MCP.
+- GitHub MCP confirmou `main` remota em `edcf710868548ba158d574154fa6b16590341634`. O checkout local tem 44 commits além dessa base e alterações não commitadas; nenhum commit, branch, PR ou ref remoto foi criado. Próximo gate: preparar o snapshot final baseado na `main` remota e atualizá-la com proteção contra concorrência.

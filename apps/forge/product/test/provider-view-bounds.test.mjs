@@ -30,16 +30,12 @@ test('hidden or minimized Forge never re-parents the provider to its invisible U
   assert.equal(providerAppPanelUsable(),false);
 });
 
-test('MCP picker reasserts the one canonical native view layout without bypassing hit-testing',()=>{
+test('passive provider view uses canonical bounds without opening an MCP picker',()=>{
   const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
   const host=fs.readFileSync(path.join(root,'desktop','main.mjs'),'utf8');
   const worker=fs.readFileSync(path.join(root,'desktop','embedded-worker.mjs'),'utf8');
-  assert.match(host,/ensureRunPresentation:layoutViews/);
   assert.match(host,/const panelUsable=providerAppPanelUsable\(/);
-  assert.match(worker,/if\(typeof ensureRunPresentation==='function'\)ensureRunPresentation\(\)/);
-  assert.match(worker,/if\(trigger\?\.selectable===true\)break/);
-  assert.match(worker,/const triggerAvailable=trigger\?\.selectable===true/);
-  assert.match(worker,/if\(triggerAvailable\)\{/);
-  assert.match(worker,/prepareProviderMcpMentionSearch\.toString\(\)/);
-  assert.match(worker,/requireSelectedMcpForPrompt\(/);
+  assert.match(host,/worker=new EmbeddedChatWorker\(\{id:'primary',allowSend:false\}\)/);
+  assert.doesNotMatch(host,/prepareMcpPrompt\(|ensureRunPresentation:layoutViews/);
+  assert.match(worker,/provider_send_disabled_for_passive_app/);
 });

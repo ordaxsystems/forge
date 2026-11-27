@@ -1,3 +1,5 @@
+> **Snapshot historico de 23/11/2026.** Estado atual: [arquitetura](ARCHITECTURE.md), [Canvas](FORGE-CANVAS.md) e handoff vivo do MCP.
+
 # Forge Achegue-se — checkpoint de implementação 2026-11-23
 
 Autoridade: [Forge-Achegue-se-Arquitetura.md](https://chatgpt.com/library?file_id=libfile_f2956a15ea288191b7fc9def11dd0a36&account_id=personal), subordinado aos contratos de Owner, Tasks e Forge MCP existentes.

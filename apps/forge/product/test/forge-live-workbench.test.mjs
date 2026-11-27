@@ -27,6 +27,7 @@ test('Achegue-se has a real live workbench separate from the overview and gated 
   const html=read('desktop/ui.html');
   const ui=read('desktop/orchestrator-ui.mjs');
   const source=read('desktop/forge-shared-document-ui.mjs');
+  const css=read('desktop/ui.css');
   const launcher=read('scripts/open-edition-ui.ps1');
   assert.ok(html.indexOf('data-fd-view="workbench"')<html.indexOf('data-fd-view="overview"'));
   assert.ok(html.indexOf('id="forgeLiveWorkbench"')<html.indexOf('id="fdKpis"'));
@@ -36,6 +37,8 @@ test('Achegue-se has a real live workbench separate from the overview and gated 
   assert.match(ui,/dedicatedScope\?\.editionId==='acheguese'/);
   assert.match(ui,/fdView=dedicatedScope\?\.editionId==='acheguese'\?'workbench':'overview'/);
   assert.match(ui,/forge:document:edited/);
+  assert.match(css,/@media\(min-width:621px\) and \(max-width:820px\)\{[\s\S]*?body\.forge-dedicated-dashboard\.orchestrator-focus \.app-shell\{[\s\S]*?grid-template-columns:205px minmax\(0,1fr\)!important;[\s\S]*?grid-template-rows:minmax\(0,1fr\);[\s\S]*?body\.forge-dedicated-dashboard\.orchestrator-focus \.chat-column\{[\s\S]*?grid-column:2;grid-row:1;/);
+  assert.match(css,/@media\(max-width:620px\)\{\s*body\.forge-dedicated-dashboard \.app-shell,body\.forge-dedicated-dashboard\.orchestrator-focus \.app-shell\{\s*display:flex!important;flex-direction:column\}[\s\S]*?\.fd-nav\{flex-direction:row;overflow:auto;white-space:nowrap\}/);
   assert.match(source,/repository_document_events/);
   assert.match(source,/project_administrator_snapshot/);
   assert.doesNotMatch(source,/repository_file_write|process_start|\.click\(/);
@@ -132,6 +135,73 @@ test('live workbench renders actual SQLite edit batches and never fabricates a f
       else delete globalThis[key];
     }
   }
+});
+
+test('Task presentation survives initial hydration and manual file pinning',async t=>{
+  const ids=['forgeLiveDocuments','forgeLiveWorkbench','forgeLiveDocumentSelect','forgeLiveDocumentText',
+    'forgeLiveDocumentStatus','forgeLiveDocumentEvidence','forgeLiveActivityList','forgeLiveActivityStatus','forgeLiveFollow',
+    'forgeLiveTaskContext','forgeLiveDocumentScope','forgeLiveNarrationList','forgeLiveNarrationStatus','forgeLiveNarrationOlder','forgeLiveUserNoteForm','forgeLiveUserNoteText','forgeLiveUserNoteStatus','forgeLiveUserNoteSend',
+    'fdInspectorEditorTab','forgeLiveEditorPane','fdInspectorPreviewTab','forgeLivePreviewPane','fdInspectorEvidenceTab','forgeLiveEvidencePane'];
+  const nodes=new Map(ids.map(id=>[id,element(id.includes('Select')?'select':'div',id)]));
+  const get=id=>nodes.get(id);
+  const patch=node=>Object.assign(node,{classList:{toggle(){}},setAttribute(){},querySelectorAll(){return []},focus(){},dataset:{}});
+  for(const node of nodes.values())patch(node);
+  get('forgeLiveFollow').checked=true;
+  const taskB='task_other',fileB='src/Other.tsx';
+  const rows=[{taskId,repository,path:file,revision:0,savedRevision:0,dirty:false,updatedAt:'2026-11-23T15:00:00Z'},
+    {taskId:taskB,repository,path:fileB,revision:0,savedRevision:0,dirty:false,updatedAt:'2026-11-23T15:01:00Z'}];
+  const handlers=new Map();
+  const prior={document:Object.getOwnPropertyDescriptor(globalThis,'document'),setInterval:Object.getOwnPropertyDescriptor(globalThis,'setInterval')};
+  t.after(()=>{for(const [k,d] of Object.entries(prior)){if(d)Object.defineProperty(globalThis,k,d);else delete globalThis[k];}});
+  Object.defineProperty(globalThis,'document',{configurable:true,value:{hidden:false,getElementById:get,createElement:tag=>patch(element(tag)),createTextNode:x=>x,
+    addEventListener:(name,cb)=>handlers.set(name,cb),dispatchEvent:()=>true}});
+  Object.defineProperty(globalThis,'setInterval',{configurable:true,value:()=>1});
+  const api={forgeUserNoteCreate:async()=>{throw Error('not submitted')},orchestratorInvoke:async(name,input)=>{
+    if(name==='repository_document_list')return {schema:'forge.shared-document-list/1',projectId,documents:[...rows]};
+    if(name==='repository_document_snapshot')return {schema:'forge.shared-document/1',projectId,...rows.find(r=>r.taskId===input.taskId),content:input.path,baseSha256:'a'.repeat(64)};
+    if(name==='repository_document_events')return {events:[]};
+    if(name==='project_administrator_snapshot')return {schema:'ordax.forge.project-administrator/1',project:{id:projectId},recentRepositoryProcesses:[]};
+    if(name==='project_activity')return {schema:'ordax.forge.project-activity/1',project:{id:projectId},workUpdates:{schema:'forge.work-updates/1',projectId,entries:[],hasEarlier:false},userNoteInbox:{schema:'forge.user-note-inbox/1',projectId,pendingCount:0}};
+  }};
+  const view=mountSharedDocumentViewer({api,getProjectId:()=>projectId,onPreviewChange(){}});
+  const settle=()=>new Promise(resolve=>setImmediate(resolve));
+  const present=id=>handlers.get('forge:presentation:task')({detail:{projectId,taskId:id}});
+  const stage=id=>view.stageCanvasSelection({projectId,taskId:id,selection:{path:'/ba/salvador',tag:'h1',source:'src/Example.tsx',line:1}});
+  present(taskId);await settle();
+  assert.equal(get('forgeLiveDocumentText').value,file);
+  assert.equal(stage(taskId),true);assert.equal(stage(taskB),false);
+  const note=get('forgeLiveUserNoteText').value;
+  get('forgeLiveDocumentSelect').value=JSON.stringify([taskB,repository,fileB]);
+  get('forgeLiveDocumentSelect').trigger('change');await settle();
+  assert.equal(get('forgeLiveDocumentText').value,fileB);
+  assert.equal(get('forgeLiveUserNoteText').value,note);
+  assert.equal(get('forgeLiveDocumentScope').hidden,false);
+  assert.match(get('forgeLiveDocumentScope').textContent,/outra Task/);
+  assert.match(get('forgeLiveTaskContext').textContent,new RegExp(taskId));
+  assert.equal(get('forgeLiveFollow').checked,false);
+  assert.equal(stage(taskB),false);assert.equal(stage(taskId),true);
+  present(taskB);await settle();
+  assert.equal(get('forgeLiveDocumentScope').hidden,true);
+  assert.match(get('forgeLiveTaskContext').textContent,/task_other/);
+  assert.equal(get('forgeLiveDocumentText').value,fileB);
+  assert.equal(get('forgeLiveUserNoteText').value,'');
+  assert.equal(stage(taskId),false);assert.equal(stage(taskB),true);
+  get('forgeLiveFollow').checked=true;get('forgeLiveFollow').trigger('change');await settle();
+  assert.equal(get('forgeLiveDocumentText').value,fileB);
+  assert.equal(stage(taskB),true);
+  present(null);await settle();assert.equal(stage(taskB),false);assert.equal(stage(taskId),false);
+});
+
+test('edition launcher distinguishes an existing booting Core from a missing Core',()=>{
+  const source=read('scripts/open-edition-ui.ps1');
+  assert.match(source,/\$nodeCommands = @\(Get-Command node\.exe -CommandType Application -ErrorAction Stop\)/);
+  assert.match(source,/\$nodeExecutable = \[string\]\$nodeCommands\[0\]\.Source/);
+  assert.match(source,/function Get-ForgeEditionHostProcesses/);
+  assert.match(source,/\$pending = @\(Get-ForgeEditionHostProcesses\)/);
+  assert.match(source,/if \(\$pending\.Count -eq 0\) \{\s*\$started = Start-Process -FilePath \$nodeExecutable[^\n]*-WindowStyle Hidden/);
+  assert.match(source,/\$started\.HasExited/);
+  assert.match(source,/forge_edition_host_start_exited:/);
+  assert.match(source,/\$nodes\.Count -gt 1/);
 });
 
 

@@ -84,6 +84,7 @@ test('quick project UI opens chat immediately and never requests name or goal',(
   assert.match(js,/\$\('quickNewProject'\)\.addEventListener\('click',\(\)=>void createBlankProject\(\)\)/);
   assert.match(js,/command\('project_quick_create',\{creationNonce:crypto\.randomUUID\(\)\}\)/);
   assert.match(js,/await refreshProjects\(\);await refreshOrchestrators\(\);\s*await showCoordinator\(\)/);
-  assert.match(js,/command\('project_auto_title',\{projectId:p\}\)/);
+  assert.doesNotMatch(js,/project_auto_title/,
+    'the quick-create route opens the blank coordinator without auto-naming from a nonexistent first prompt');
   assert.match(js,/\$\('renameProjectButton'\)\.addEventListener/);
 });

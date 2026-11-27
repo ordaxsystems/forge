@@ -35,6 +35,11 @@ test('Page is persisted in canonical Forge project SQLite and survives restart',
   const page=created.result;
   assert.equal(page.revision,1);
   assert.match(page.pageId,/^page_/);
+  const pageIdSchema=ORCHESTRATOR_TOOLS.find(tool=>tool.operation==='project_page_read').inputSchema.properties.pageId;
+  assert.equal(pageIdSchema.minLength,41);
+  assert.equal(pageIdSchema.maxLength,41);
+  assert.match(page.pageId,new RegExp(pageIdSchema.pattern));
+  assert.equal(new RegExp(pageIdSchema.pattern).test('page_malformed'),false);
   assert.equal((await f.invoke('project_pages_list',{projectId})).pages[0].title,page.title);
   assert.equal((await f.invoke('project_page_read',{projectId,pageId:page.pageId})).content,page.content);
   assert.equal(f.store.db.prepare('PRAGMA quick_check').get().quick_check,'ok');

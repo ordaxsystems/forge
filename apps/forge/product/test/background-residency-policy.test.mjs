@@ -48,7 +48,9 @@ test('one-process native lifecycle keeps existing web worker and tick and has a 
   assert.match(main,/void createWindow\(\)\.then\(window=>\{window\.show\(\);window\.focus\(\);\}\)/);
   assert.match(main,/win\.hide\(\)/);
   assert.match(main,/backgroundResidencyAllowed\(/);
-  assert.match(main,/registeredScheduler\.close\(\)/);
+  assert.doesNotMatch(main,/registeredScheduler\.close\(\)|createProviderExecutionScheduler/,
+    'the passive App does not activate an execution scheduler');
+  assert.match(main,/app\.on\('will-quit',\s*event=>\{[\s\S]*await forgeLocalMcp\.stop\(\);[\s\S]*store\.close\(\);[\s\S]*releaseForgeProfileLock/);
   assert.match(main,/app\.setLoginItemSettings\(/);
   assert.match(main,/app\.getLoginItemSettings\(item\)/);
   assert.match(main,/app\.getLoginItemSettings\(canonicalLoginItem\(\)\)/);

@@ -5,6 +5,7 @@ export const ORCHESTRATOR_CONTRACT = 'ordax.forge/1';
 export const FORGE_INTEGRATION_MAX_PATHS=64;
 const text = (maxLength, minLength = 1) => ({type:'string',minLength,maxLength});
 const id = {...text(180),pattern:'^[A-Za-z0-9_-]+$'};
+const pageId={...text(41,41),pattern:'^page_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'};
 const requestId = {...text(120),pattern:'^[A-Za-z0-9_-]+$'};
 const claimProof={claimToken:{...text(43),pattern:'^[A-Za-z0-9_-]{43}$'},claimGeneration:{type:'integer',minimum:1,maximum:Number.MAX_SAFE_INTEGER}};
 const definitions = [
@@ -12,7 +13,7 @@ const definitions = [
   ['projects_list','List accessible Forge projects.',{},[],true],
   ['app_view_status','Inspect the real Forge window and preview state, including whether it is minimized. No screenshot, project creation or focus change.',{},[],true],
   ['app_view_capture','Capture only the Forge application renderer pixels, never the Windows desktop. Does not raise or focus the window; native overlay Views are excluded.',{},[],true],
-  ['app_ui_inspect','Inspect the real Forge Electron app shell, including while minimized, returning visible controls, headings and scroll panes. No input values, foreground focus changes or external provider windows.',{},[],true],
+  ['app_ui_inspect','Inspect the existing Forge app shell: Electron renderer or explicitly authorized Node Host browser tab. Returns visible controls, headings and scroll panes. No input values, pixels, focus changes or product/provider iframe content.',{},[],true],
   ['app_ui_click','Click a previously inspected control in the real Forge Electron app shell (projects, administrators, Tasks, dialogs) without focusing the window. Exact DOM revision, control index and label are required; stores an idempotent receipt. No arbitrary JS or CSS selector.',{expectedRevision:{...text(64),pattern:'^[a-f0-9]{64}$'},controlIndex:{type:'integer',minimum:0,maximum:119},expectedLabel:text(120)},['expectedRevision','controlIndex','expectedLabel'],false],
   ['app_ui_fill','Fill a previously inspected non-sensitive text field or choose a listed option in the real Forge Electron shell. Preserves exact content but never echoes it. Password, token, payment, OTP, file, hidden or read-only controls are excluded; effect gets an idempotent receipt.',{expectedRevision:{...text(64),pattern:'^[a-f0-9]{64}$'},controlIndex:{type:'integer',minimum:0,maximum:119},expectedLabel:text(120),value:text(2000,0)},['expectedRevision','controlIndex','expectedLabel','value'],false],
   ['app_ui_scroll','Scroll one inspected native Forge pane by a bounded offset without focusing or scrolling the GPT provider window. Requires exact DOM revision and idempotent request ID.',{expectedRevision:{...text(64),pattern:'^[a-f0-9]{64}$'},scrollIndex:{type:'integer',minimum:0,maximum:23},deltaY:{type:'integer',minimum:-1200,maximum:1200}},['expectedRevision','scrollIndex','deltaY'],false],
@@ -29,15 +30,15 @@ const definitions = [
   // Spaces reuse canonical project identity. Pages reuse canonical SQLite and
   // command receipts; these operations confer no repository/Runtime authority.
   ['project_pages_list','Search indexed Markdown Pages and traverse a bounded, project-scoped cursor in the existing Forge Store; no repository access.',{projectId:id,query:text(120,0),cursor:{...text(512),pattern:'^[A-Za-z0-9_-]+$'},limit:{type:'integer',minimum:1,maximum:100}},['projectId'],true],
-  ['project_page_read','Read one persisted Page by exact project and Page identity.',{projectId:id,pageId:id},['projectId','pageId'],true],
-  ['project_page_revisions','Read the immutable Page revision summaries without rewriting content or tasks.',{projectId:id,pageId:id},['projectId','pageId'],true],
-  ['project_page_task_links','Read authorized Page-to-Work references from the same Forge project, without claiming a Task or implying execution evidence.',{projectId:id,pageId:id,taskId:id},['projectId'],true],
-  ['project_page_task_link_set','Link or unlink a Page and existing Work in the same Forge project; durable receipt, no claim, task execution, or repository effects.',{projectId:id,pageId:id,taskId:id,linked:{type:'boolean'}},['projectId','pageId','taskId','linked'],false],
+  ['project_page_read','Read one persisted Page by exact project and Page identity.',{projectId:id,pageId},['projectId','pageId'],true],
+  ['project_page_revisions','Read the immutable Page revision summaries without rewriting content or tasks.',{projectId:id,pageId},['projectId','pageId'],true],
+  ['project_page_task_links','Read authorized Page-to-Work references from the same Forge project. Exactly one selector (pageId or taskId) is required; do not pass both. This does not claim a Task or imply execution evidence.',{projectId:id,pageId,taskId:id},['projectId'],true],
+  ['project_page_task_link_set','Link or unlink a Page and existing Work in the same Forge project; durable receipt, no claim, task execution, or repository effects.',{projectId:id,pageId,taskId:id,linked:{type:'boolean'}},['projectId','pageId','taskId','linked'],false],
   ['project_page_create','Create a Markdown Page in the existing Forge project/Space with a durable idempotent receipt.',{projectId:id,title:text(180),content:text(65536,0)},['projectId','title'],false],
-  ['project_page_update','CAS-update Page Markdown or title in the existing Forge project/Space; rejects stale revision and records immutable hash evidence.',{projectId:id,pageId:id,expectedRevision:{type:'integer',minimum:1},title:text(180),content:text(65536,0)},['projectId','pageId','expectedRevision'],false],
+  ['project_page_update','CAS-update Page Markdown or title in the existing Forge project/Space; rejects stale revision and records immutable hash evidence.',{projectId:id,pageId,expectedRevision:{type:'integer',minimum:1},title:text(180),content:text(65536,0)},['projectId','pageId','expectedRevision'],false],
   // GPT may request a visible area in the existing Forge app. The request
   // persists in SQLite; only the renderer presents it, never controls OS focus.
-  ['project_presentation_set','Ask the passive Forge app to show an existing area, Page or Task. Idempotent presentation receipt only; never a Task claim, GPT send, file edit or OS focus.',{projectId:id,view:{type:'string',enum:['overview','workbench','pages','tasks','memory','evidence','history','preview']},pageId:id,taskId:id},['projectId','view'],false],
+  ['project_presentation_set','Ask Forge to show an area, Page, Task or verified live Canvas pathname (previewPath, view preview only). No arbitrary URL, query, file edit, Task claim or OS focus. Idempotent presentation receipt only.',{projectId:id,view:{type:'string',enum:['overview','workbench','pages','tasks','memory','evidence','history','preview']},pageId,taskId:id,previewPath:text(240)},['projectId','view'],false],
   // Native Forge repository tools, advertised only when an Owner read port exists.
   ['repository_inspect','Verify Git origin and HEAD for a Task-assigned repository with a fresh Forge Owner read grant, without exposing its root path.',{projectId:id,taskId:id,...claimProof,repository:{...text(128),pattern:FORGE_GITHUB_REPOSITORY_SCHEMA_PATTERN}},['projectId','taskId','claimToken','claimGeneration','repository'],true],
   ['repository_files_list','List bounded entries in one Task-assigned repository under a Forge native Owner read grant; never returns the root path.',{projectId:id,taskId:id,...claimProof,repository:{...text(128),pattern:FORGE_GITHUB_REPOSITORY_SCHEMA_PATTERN},directory:text(240,0)},['projectId','taskId','claimToken','claimGeneration','repository'],true],
@@ -118,7 +119,11 @@ export const ORCHESTRATOR_TOOLS = Object.freeze(definitions.map(([operation,desc
   name:operation.startsWith('forge_')?operation:'forge_'+operation,operation,description,readOnly,
   inputSchema:{type:'object',additionalProperties:false,
     properties:{...(!readOnly?{requestId}:{}),...properties},
-    required:[...(!readOnly?['requestId']:[]),...required]},
+    required:[...(!readOnly?['requestId']:[]),...required],
+    ...(operation==='project_page_task_links'?{oneOf:[
+      {required:['pageId'],not:{required:['taskId']}},
+      {required:['taskId'],not:{required:['pageId']}}
+    ]}:{})},
   annotations:{readOnlyHint:readOnly,destructiveHint:['repository_process_start','repository_process_stop','work_accept','project_delete','project_command_run','project_worktree_verify','project_worktree_integrate','app_ui_click'].includes(operation),
     idempotentHint:!['project_command_run','project_worktree_verify'].includes(operation),
     openWorldHint:['work_accept','repository_process_start','project_command_run','project_worktree_verify','app_ui_click','app_ui_fill'].includes(operation)}
@@ -154,6 +159,8 @@ function validateInputAgainstTool(tool,operation,input) {
   if(!input || typeof input!=='object' || Array.isArray(input) ||
     Object.keys(input).some(key=>!Object.hasOwn(tool.inputSchema.properties,key)))
     throw Error('orchestrator_invalid_input');
+  if(operation==='project_page_task_links'&&Boolean(input.pageId)===Boolean(input.taskId))
+    throw Error('forge_page_link_selector_required');
   const normalized={};
   for(const [key,schema] of Object.entries(tool.inputSchema.properties)) {
     const value=input[key];

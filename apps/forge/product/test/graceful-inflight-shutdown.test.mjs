@@ -86,10 +86,11 @@ test('Electron close invokes canonical synchronous recovery before closing the w
   const end=main.indexOf("\n  });",start);
   assert.ok(start>=0&&end>start);
   const handler=main.slice(start,end);
-  assert.match(handler,/if \(!anyProviderRunActive\(\)\) \{registeredScheduler\.close\(\);return;\}/);
-  assert.match(handler,/registeredScheduler\.close\(\)/);
+  assert.match(handler,/if\(!anyProviderRunActive\(\)\)return/);
+  assert.doesNotMatch(handler,/registeredScheduler|createProviderExecutionScheduler/);
   assert.match(handler,/store\.recoverInterruptedRuns\('app_shutdown'\)/);
+  assert.match(handler,/providerViews\.unbindRun\(candidate,active\.runId\)/);
   assert.match(handler,/event\.preventDefault\(\)/);
   assert.doesNotMatch(handler,/sendPrompt|loadURL|requestSubmit|fetch\(/);
-  assert.match(main,/app\.on\('will-quit', \(\) => \{[\s\S]*store\.close\(\);/);
+  assert.match(main,/app\.on\('will-quit',\s*event=>\{[\s\S]*await forgeLocalMcp\.stop\(\);[\s\S]*store\.close\(\);[\s\S]*releaseForgeProfileLock/);
 });

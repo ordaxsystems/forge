@@ -1,24 +1,24 @@
 # Forge
 
-**Direção de produto (23/11/2026):** Forge é nossa implementação de ambiente persistente semelhante a ChatGPT Spaces, com **Spaces (projetos), Pages, Tasks e execução visível pelo GPT/Forge MCP**. A primeira camada de Pages está em implementação no Core; UI, instalação e E2E ainda não estão homologados. [Arquitetura e roadmap de Spaces/Pages](docs/SPACES-PAGES-ROADMAP.md). O app não depende do ChatGPT Space.
+Ambiente de desenvolvimento e trabalho persistente, com GPT/Forge MCP, Tasks, Pages, editor compartilhado e Canvas. Um produto, um núcleo de código, edições com estado e escopo separados.
 
-Repositório próprio do produto Forge. **Estado: extração em validação; corte da instalação e dos consumidores ainda não executado.**
+## Comece aqui
 
-O código foi extraído de `ordaxsystems/ordax-apps` (referência inicial da origem: `405c2dce3f08449169553edcb2aed16152386fc9`), filtrando exclusivamente as famílias Forge e Forge Git e preservando o histórico Git pertinente. Não é um fork do sistema operacional.
+- [Arquitetura e funcionamento](docs/ARCHITECTURE.md): contrato vigente para usuários, desenvolvedores e IA; módulos, conexões, autoridade e operação.
+- [Canvas](docs/FORGE-CANVAS.md): protocolo visual, fluxo de edição, requisitos e aceitação.
+- [Spaces e Pages](docs/SPACES-PAGES-ROADMAP.md): contrato e evolução dessa área.
+- [Cutover](docs/CUTOVER.md): distribuição, migração e evidências; não define uma arquitetura alternativa.
+- [AGENTS.md](AGENTS.md): regras de trabalho.
 
-## Estrutura
+## Desenvolvimento local
 
-- `apps/forge/`: fonte atual do Forge App/Core/MCP (a extração funcional do MCP universal ainda está pendente).
-- `apps/forge-git/`: cliente visual de transporte, consumidor do mesmo Core; não é executor paralelo.
-- `packages/edition-config/`: contrato verificável e neutro de edição.
-- `editions/ordax/`: configuração da edição OrdaX.
-- `editions/acheguese/`: configuração da edição Achegue-se.
-- `docs/ARCHITECTURE.md`: responsabilidades e invariantes.
-- `docs/CUTOVER.md`: progresso real, gates e remoção definitiva da origem.
+A edição Achegue-se operacional usa o mesmo Core/MCP do Forge. Abra a janela do Host Owner existente pelo launcher:
 
-**Um mesmo MCP em código, não uma única credencial ou um único banco.** Cada edição tem estado, autorização e workspace isolados. Os manifests não habilitam funcionalidades por si: capacidade exige prova no runtime e grants reais.
+```powershell
+powershell -NoProfile -File apps/forge/product/scripts/open-edition-ui.ps1 -Edition acheguese -NoHostStart
+```
 
-## Verificações
+Para inicializar um Host Owner autorizado, consulte a seção de operação da arquitetura. Não inicie um segundo Core para a mesma edição. Um Host passivo pode ser usado em testes isolados, sem inferir grants.
 
 ```sh
 npm run validate:editions
@@ -26,21 +26,4 @@ npm run validate:app
 npm run validate:forge-git
 ```
 
-A validação lógica integral da nova estrutura passou: **104/104 testes** (edições 4/4, Forge 28/28 e Forge Git 72/72). O baseline da origem tinha 7 falhas por expectativas antigas: quatro exigiam o endpoint `/owner-dispatch` já aposentado. Os testes foram reconciliados para exigir ausência de despacho legado e negar envio indevido; não houve reativação dessa rota. **Teste verde não é E2E físico** das duas edições; o cutover da instalação e da origem continua pendente em `docs/CUTOVER.md`.
-
-## Regras
-
-Não duplicar MCP, SQLite, dispatcher, memória, política ou contratos. Separar integração de projeto por adaptadores explícitos; nunca inferir grants de um nome de edição. Execução feita por GPT/MCP deve publicar recibos verificáveis; status textual não prova efeito físico. Consultar `AGENTS.md` e `docs/ARCHITECTURE.md` antes de modificar código.
-
-## Edicoes de desenvolvimento (Node Host isolado)
-
-O mesmo nucleo do Forge pode agora inicializar um projeto dedicado em cada edicao, sem mudar a instalacao OrdaX existente. Use, a partir da raiz do repositorio:
-
-```powershell
-npm run start --prefix apps/forge -- --forge-edition=acheguese
-npm run start --prefix apps/forge -- --forge-edition=ordax
-```
-
-Esta entrada e **Node Host local sem grants nativos/remotos**: permite validar o projeto, coordenador, tarefas, memoria e visualizacao passiva. Ela nao autoriza terminal, arquivos, Git ou conexao MCP remota ao GPT por simplesmente escolher a edicao. A instalacao real do OrdaX continua no perfil original enquanto o cutover nao for provado. E2E do MCP universal e instaladores das duas edicoes ainda sao gates pendentes.
-
-O contrato declarativo esta em `editions/*/edition.json`. Seu parser e armazenado junto do runtime empacotavel em `apps/forge/product/src/forge-edition-config.mjs`; `packages/edition-config` apenas reexporta esse codigo (sem segunda implementacao). A politica de selecao de edicao e isolamento de dados tem testes vinculados ao CI.
+Estado de execução: consultar catálogo MCP, handoff, Git, recibos e processo atuais. Teste aprovado não equivale a implantação. A edição DEV local não é publicação de produção.

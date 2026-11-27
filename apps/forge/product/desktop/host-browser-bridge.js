@@ -6,6 +6,8 @@
   let activeConfirmation=null;
   let confirmationResolution='idle';
   let transportState='connecting';
+  // A shell read is requested by the Owner-authorized Host, not the browser.
+  // Reuse that authority; no separate renderer consent or grant is created.
   const notice=document.getElementById('hostBrowserSessionNotice');
   const title=document.getElementById('hostBrowserSessionTitle');
   const message=document.getElementById('hostBrowserSessionMessage');
@@ -117,6 +119,29 @@
     return data;
   }
 
+  async function inspectOpenCanvas(){
+    const frame=document.getElementById('workSurfaceFrame');
+    const panel=document.getElementById('workSurfacePreview');
+    if(!frame||!panel||panel.hidden||!frame.getClientRects().length||!frame.contentWindow)return null;
+    let url;try{url=new URL(frame.src);}catch{return null;}
+    if(url.origin!==location.origin||url.pathname!=='/preview/live')return null;
+    const projectId=url.searchParams.get('projectId'),processId=url.searchParams.get('processId');
+    const requestId=crypto.randomUUID();
+    return new Promise(resolve=>{
+      const child=frame.contentWindow;
+      const finish=value=>{clearTimeout(timer);window.removeEventListener('message',receive);resolve(value);};
+      const receive=event=>{
+        const m=event.data;
+        if(event.source!==child||event.origin!==location.origin||m?.type!=='forge.canvas.shell-inspected/1'||
+           m.requestId!==requestId||m.projectId!==projectId||m.processId!==processId)return;
+        if(frame.contentWindow!==child||frame.src!==url.href||panel.hidden)return finish(null);
+        finish(m.inspection?{projectId,processId,taskId:m.taskId,inspection:m.inspection}:null);
+      };
+      const timer=setTimeout(()=>finish(null),1700);
+      window.addEventListener('message',receive);
+      child.postMessage({type:'forge.canvas.shell-inspect/1',requestId},location.origin);
+    });
+  }
   function ensureEvents() {
     if(eventSource||!listeners.size)return;
     eventSource=new EventSource('/api/events');
@@ -128,6 +153,23 @@
         for(const callback of listeners.get(name)||[])callback(payload);
       });
     }
+    eventSource.addEventListener('ui-inspection',async event=>{
+      let request;try{request=JSON.parse(event.data);}catch{return;}
+      if(typeof request.id!=='string')return;
+      let state=null,canvas=null;
+      if(transportState==='ready'){
+        try{
+          const {inspectForgeAppUiDom}=await import('/src/forge-app-ui-dom.mjs');
+          if(transportState==='ready')
+            state=inspectForgeAppUiDom({mode:'inspect'}).state;
+          if(state&&transportState==='ready')canvas=await inspectOpenCanvas();
+        }catch{}
+      }
+      try{await fetch('/api/ui-inspection',{method:'POST',credentials:'same-origin',
+        headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({id:request.id,available:Boolean(state)&&transportState==='ready',
+          ...(state&&transportState==='ready'?{state,canvas}:{})})});}catch{}
+    });
     eventSource.addEventListener('confirm',event=>{
       let request;try{request=JSON.parse(event.data);}catch{return;}
       confirmationQueue.push(request);showNextConfirmation();

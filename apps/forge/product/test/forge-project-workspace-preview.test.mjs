@@ -37,8 +37,8 @@ function harness({workspace={projectId:PROJECT,configured:true,verified:true},
     queueWorkSurfaceBounds:()=>{},$:el,
     clearWorkSurfacePreview:()=>{el('#workSurfacePreview').hidden=true;el('#workSurfaceFrame').srcdoc=undefined;el('#workSurfaceFrame').src=undefined;el('#workSurfaceRefresh').hidden=true;}
   };
-  const globals="let activeRightPane='preview',workSurfacePreviewEpoch=0,workSurfacePreviewKey=null,workSurfacePreviewTaskId=null,workSurfaceInteractiveActive=false;";
-  vm.runInNewContext(globals+fn+"globalThis.refresh=refreshForgeProjectHtmlPreview;",env);
+  const globals="let canvasNavigation=null,activeRightPane='preview',workSurfacePreviewEpoch=0,workSurfacePreviewKey=null,workSurfacePreviewTaskId=null,workSurfaceInteractiveActive=false;";
+  vm.runInNewContext(globals+fn+"globalThis.refresh=refreshForgeProjectHtmlPreview;globalThis.navigate=(projectId,path)=>canvasNavigation={projectId,path};",env);
   return {env,refresh:env.refresh,el,calls,select:id=>selected=id,
     setFile:value=>latest=value,setWorkspace:value=>latestWorkspace=value};
 }
@@ -57,7 +57,13 @@ test('project index.html with verified binding appears in the existing right Pre
   assert.equal(h.calls[1][0],'project_file_read');
   assert.equal(h.calls[1][1].projectId,PROJECT);
   assert.equal(h.calls[1][1].path,'index.html');
-  assert.match(ui,/if\(name==='preview'\)void refreshForgeProjectHtmlPreview\(\{force:true\}\)/);
+  const previewSelection=ui.slice(
+    ui.indexOf('async function selectRightPane(name)'),
+    ui.indexOf('let forgeFilesInspectionGeneration')
+  );
+  assert.match(previewSelection,
+    /if\(name==='preview'\)\{\s*const taskId=currentTaskId;\s*const taskPreview=taskId\?await refreshVerifiedWorkSurface\(taskId\):null;\s*if\(activeRightPane!=='preview'\|\|currentTaskId!==taskId\)return;\s*if\(taskPreview\?\.verified!==true\)void refreshForgeProjectHtmlPreview\(\{force:true\}\);\s*\}/,
+    'Preview must prefer a verified selected-Task artifact and guard the live fallback against stale selections');
 });
 
 test('local Preview re-reads a new verified revision without switching tabs',async()=>{
@@ -136,9 +142,47 @@ test('live Owner preview uses one existing frame, preserves HMR and removes a re
   const src=h.el('#workSurfaceFrame').src;
   await h.refresh({force:true});
   assert.equal(h.el('#workSurfaceFrame').src,src);
+  h.env.navigate(PROJECT,'/ba/salvador');
+  await h.refresh({force:true});
+  assert.match(h.el('#workSurfaceFrame').src,/&path=%2Fba%2Fsalvador$/);
+  const routeSrc=h.el('#workSurfaceFrame').src;
+  await h.refresh({force:true});
+  assert.equal(h.el('#workSurfaceFrame').src,routeSrc);
   proof={projectId:PROJECT,verified:false};
   h.setWorkspace({projectId:PROJECT,verified:false});
   await h.refresh({force:true});
   assert.equal(h.el('#workSurfaceFrame').src,undefined);
+  assert.equal(h.el('#workSurfacePreview').hidden,true);
+});
+
+test('Canvas reports a missing verified listener separately from Host transport failure',async()=>{
+  const h=harness({workspace:{projectId:PROJECT,verified:false}});
+  h.env.window.ordax.forgeLivePreviewStatus=async()=>({projectId:PROJECT,verified:false});
+  await h.refresh();
+  assert.match(h.el('#previewRuntimeState').textContent,/Aguardando processo DEV/);
+  assert.equal(h.el('#previewStateTitle').textContent,'Processo DEV não verificado');
+  for(const [reason,label,title] of [
+    ['forge_preview_no_live_process',/nenhum servidor supervisionado ativo/i,'Nenhum servidor DEV ativo'],
+    ['forge_preview_multiple_live_processes',/mais de um processo/,'Processos DEV ambíguos'],
+    ['forge_preview_process_not_live',/processo DEV não está em execução/,'Processo DEV encerrado'],
+    ['forge_preview_listener_not_owned',/porta DEV não pertence/,'Porta DEV sem vínculo válido'],
+    ['forge_preview_listener_unavailable',/Não foi possível verificar o listener/,'Porta DEV não verificada'],
+    ['forge_preview_process_scope_changed',/vínculo do processo DEV mudou/,'Vínculo do processo alterado'],
+    ['forge_preview_verification_failed',/Não foi possível verificar o processo/,'Falha ao verificar processo DEV'],
+    ['forge_preview_scope_unavailable',/Preview indisponível no escopo/,'Preview indisponível neste escopo'],
+    ['private-path',/Aguardando processo DEV/,'Processo DEV não verificado']
+  ]){
+    h.env.window.ordax.forgeLivePreviewStatus=async()=>({projectId:PROJECT,verified:false,reason});
+    await h.refresh();
+    assert.match(h.el('#previewRuntimeState').textContent,label);
+    assert.equal(h.el('#previewStateTitle').textContent,title);
+    if(reason==='forge_preview_scope_unavailable')
+      assert.match(h.el('#previewStateDescription').textContent,/escopo atual/);
+    assert.equal(h.el('#workSurfacePreview').hidden,true);
+  }
+  h.env.window.ordax.forgeLivePreviewStatus=async()=>{throw Error('host unavailable');};
+  await h.refresh();
+  assert.match(h.el('#previewRuntimeState').textContent,/Não foi possível confirmar/);
+  assert.equal(h.el('#previewStateTitle').textContent,'Verificação do Host indisponível');
   assert.equal(h.el('#workSurfacePreview').hidden,true);
 });

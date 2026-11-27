@@ -70,7 +70,7 @@ test('owner development gate is discoverable without duplicate consent or automa
   assert.match(ui,/if\(projectChanged\)void refreshForgeDevelopmentAccess\(\)/);
   assert.match(ui,/const revision=\+\+forgeDevelopmentGateRevision/);
   assert.match(ui,/if\(revision!==forgeDevelopmentGateRevision\|\|/);
-  assert.match(ui,/await orchestrationUi.start\(\{restoreNavigation:savedNavigation\}\);\s*void refreshForgeDevelopmentAccess\(\)/);
+  assert.match(ui,/await orchestrationUi\.start\(\{restoreNavigation:savedNavigation\}\);[\s\S]{0,220}void refreshForgeDevelopmentAccess\(\)/);
   assert.equal(ui.split('revision!==forgeDevelopmentGateRevision||').length-1,2,
     'older status requests must be discarded on both success and failure');
   const developmentRefresh=ui.slice(
@@ -519,7 +519,8 @@ test('command centre uses one real project projection without fictional agents o
   assert.ok(ui.includes('Nenhuma mensagem GPT foi registrada nesta coordenação'));
   assert.ok(ui.includes('checkpoint: '));
   assert.ok(ui.includes('Nenhum registro neste projeto'));
-  assert.doesNotMatch(ui,/Nenhuma atividade registrada/);
+  assert.match(ui,/if\(!events\.length\)fdLine\(list,'Nenhum evento','Nenhuma atividade registrada nesta leitura\.'\)/,
+    'the history empty state is shown only when the canonical event list is empty');
   assert.match(css,/\.coordinator-project-overview\{/);
   assert.match(css,/\.coordinator-project-task\{/);
   assert.match(css,/\.execution-work-item\.coordinator-project-task\{[^}]*grid-template-columns:minmax\(0,1fr\) auto/);
@@ -854,7 +855,7 @@ test('startup Task restoration initializes its controls before the first await',
   const listener=ui.indexOf("labRoleSelect.addEventListener('change'");
   const startup=ui.indexOf('await orchestrationUi.start({restoreNavigation:savedNavigation})');
   assert.ok(controls>=0&&listener>=0&&startup>controls&&startup>listener);
-  assert.match(ui,/if\(epoch!==navigationEpoch\|\|currentTaskId!==id\)return;\s*syncRunReviewAction\(task\);\s*try \{await persistWorkspaceNavigation/);
+  assert.match(ui,/if\(epoch!==navigationEpoch\|\|currentTaskId!==id\)return;\s*try \{await persistWorkspaceNavigation/);
 });
 
 test('Host keeps execution truth visible while collapsing project setup below the passive activity view',()=>{
@@ -1239,7 +1240,9 @@ test('dedicated Forge presents task state without inventing activity events',()=
   assert.doesNotMatch(uiHtml,/id="fdActivityList"/);
   assert.doesNotMatch(source,/fd\('fdActivityList'\)/);
   assert.match(source,/if\(fdView==='tasks'\)fdTaskRows\(list\)/);
-  assert.match(source,/else if\(fdView==='history'\)\s*fdEmpty\(list,/);
+  assert.match(source,/else if\(fdView==='history'\)\{/);
+  assert.match(source,/const events=Array\.isArray\(activity\.recentActivity\)\?activity\.recentActivity:\[\]/);
+  assert.match(source,/if\(!events\.length\)fdLine\(list,'Nenhum evento'/);
   assert.match(source,/className='fd-empty'/);
   assert.match(style,/\.fd-detail\{padding:24px;min-height:0\}/);
   assert.match(style,/\.fd-empty\{max-width:640px/);

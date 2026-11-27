@@ -93,7 +93,7 @@ test('finished or foreign Run cannot bind a pending ChatGPT conversation',t=>{
   assert.equal(f.store.getTaskExecutionSnapshot(f.task.id).chat_url,null);
 });
 
-test('worker retains permalink only after exactly-one submit receipt',()=>{
+test('legacy worker receipts remain tested while passive Electron cannot bind submitted conversations',()=>{
   const here=path.dirname(fileURLToPath(import.meta.url));
   const worker=fs.readFileSync(path.resolve(here,'../desktop/embedded-worker.mjs'),'utf8');
   const main=fs.readFileSync(path.resolve(here,'../desktop/main.mjs'),'utf8');
@@ -108,8 +108,9 @@ test('worker retains permalink only after exactly-one submit receipt',()=>{
   assert.match(responseLoop,/shouldExpandCollapsedProviderPromptForResponse/);
   assert.match(responseLoop,/responsePromptExpansionAttempted = true/);
   assert.match(responseLoop,/this\.#expandLatestUserMessageForVerification\(\)/);
-  assert.match(main,/bindObservedSubmittedConversation/);
-  assert.match(main,/submission_run_context_changed/);
+  assert.match(main,/worker=new EmbeddedChatWorker\(\{id:'primary',allowSend:false\}\)/);
+  assert.match(worker,/provider_send_disabled_for_passive_app/);
+  assert.doesNotMatch(main,/bindObservedSubmittedConversation|worker\.sendPrompt\(|submission_run_context_changed/);
   // P280's manual, private-safe diagnostic must survive the P281 cutover.
   assert.match(worker,/async inspectDiagnosticReadOnly\(\)/);
   assert.match(main,/ordax:provider:diagnostic/);

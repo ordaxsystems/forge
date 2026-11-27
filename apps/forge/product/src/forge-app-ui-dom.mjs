@@ -55,7 +55,8 @@ export function inspectForgeAppUiDom(command={mode:'inspect'}){
     const label=clean(element.getAttribute('aria-label')||
       element.getAttribute('title')||element.labels?.[0]?.textContent||
       element.getAttribute('placeholder')||
-      element.innerText||element.textContent||element.id||tag);
+      // A textarea's textContent can contain its initial value.
+      (!editable&&(element.innerText||element.textContent))||element.id||tag);
     const type=clean(element.getAttribute('type')||element.getAttribute('role')||'');
     return {index,id:clean(element.id),tag,type,label,editable,disabled,readOnly,
       obscured,interactable:!disabled&&!readOnly&&!obscured,

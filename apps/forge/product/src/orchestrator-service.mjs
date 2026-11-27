@@ -1316,18 +1316,21 @@ export class OrchestratorService {
     this.workClaims.assertActiveTaskLease(context,input);
     const reserved=this.transaction(()=>this.reserve(context,'repository_process_stop',input));
     if(reserved.existing)return reserved.existing;
+    let stopAccepted=false;
     try{
       this.requireAccess(context,'repository_process_stop',input.projectId);
       const proof=await this.repositoryProcessPort.stop(input);
+      stopAccepted=true;
       this.workClaims.assertActiveTaskLease(context,input);
       return this.transaction(()=>this.finish(reserved.commandId,proof));
     }catch(error){
-      const safe=new Set(['forge_repository_process_owner_grant_required',
+      const safe=!stopAccepted&&new Set(['forge_repository_process_owner_grant_required',
         'forge_repository_owner_port_and_grant_required',
         'forge_local_repository_process_approval_required',
         'forge_repository_process_id_invalid','forge_repository_process_not_found',
         'forge_work_claim_not_owned','forge_work_claim_renew_required']).has(error?.message);
       try{this.transaction(()=>this.finish(reserved.commandId,{
+        taskId:input.taskId,
         reason:safe?error.message:'forge_repository_process_stop_uncertain',
         externalEffectsVerified:false},safe?'failed':'uncertain'));}catch{}
       throw error;

@@ -288,7 +288,7 @@ test('provider composer caret is placed after the selected app token before payl
   assert.equal(placeProviderComposerCaretAtEnd(null,composer),false);
 });
 
-test('project continuation preserves MCP preflight without gating standalone text chats',()=>{
+test('project continuation classification stays isolated from the passive provider App',()=>{
   for(const prompt of [
     'continue','Continue.', 'prossiga', 'pode continuar', 'retome o trabalho',
     'avance a implementação', 'continue trabalhando', 'continue no projeto',
@@ -304,11 +304,14 @@ test('project continuation preserves MCP preflight without gating standalone tex
     assert.equal(requiresMcpForProjectPrompt(prompt,{projectContinuation:true}),false,prompt);
   }
   const main=fs.readFileSync(path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../desktop/main.mjs'),'utf8');
-  assert.match(main,/projectContinuation=task\.has_messages&&Boolean\(store\.db\.prepare\(/);
-  assert.match(main,/requiresMcpForProjectPrompt\(userRequest,\{projectContinuation\}\)/);
+  const worker=fs.readFileSync(path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../desktop/embedded-worker.mjs'),'utf8');
+  assert.match(main,/worker=new EmbeddedChatWorker\(\{id:'primary',allowSend:false\}\)/);
+  assert.match(worker,/if\(this\.allowSend!==true\)throw new Error\('provider_send_disabled_for_passive_app'\)/);
+  assert.doesNotMatch(main,/requiresMcpForProjectPrompt\(|runWorker\.sendPrompt\(/,
+    'project MCP classification does not restore the retired provider send path');
 });
 
-test('Forge displays explicit MCP state in Forjador and connections, without silent grant',()=>{
+test('Forge displays read-only MCP state without silent grants or provider submission',()=>{
   const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
   const html=fs.readFileSync(path.join(root,'desktop/ui.html'),'utf8');
   const ui=fs.readFileSync(path.join(root,'desktop/ui.js'),'utf8');
@@ -323,88 +326,27 @@ test('Forge displays explicit MCP state in Forjador and connections, without sil
   assert.match(preload,/ordax:provider:mcp-selection/);
   assert.match(worker,/classifyProviderMcpSelection/);
   assert.match(worker,/requiresMcp:this\.streamContext\?\.requiresMcp===true,app:mcpApp/);
-  assert.match(main,/const currentRequest=withForjadorMcpMention\(String\(prompt\|\|''\),\{authorSource,app:mcpApp\}\)/);
-  assert.match(main,/continuationPacket\?\.prompt \|\| currentRequest/);
-  assert.doesNotMatch(main,/withForjadorMcpMention\(\s*\(projectContext/);
-  assert.match(main,/requiresMcpForProjectPrompt\(userRequest,\{projectContinuation\}\)/);
-  assert.doesNotMatch(main,/const mcpWorkRequired\s*=\s*allowCoordinatorTask\s*\|\|/,
-    'Forjador text-only messages must never open the MCP picker');
-  assert.match(main,/const userRequest=typeof mcpRequest==='string'\?mcpRequest:prompt/);
-  assert.match(main,/mentionWasRequested\(userRequest,mcpApp\)/);
-  assert.match(main,/authorSource,mcpRequest:content/);
-  assert.match(main,/providerRunPresentationWorkers\.add\(runWorker\)/);
-  assert.match(main,/providerRunPresentationWorkers\.delete\(runWorker\)/);
+  assert.match(main,/if\(app!=='forge-mcp'\)throw Error\('provider_mcp_app_invalid'\)/);
+  assert.match(main,/return \{\.\.\.await worker\.inspectMcpSelectionReadOnly\(\{app\}\),app\}/);
+  assert.match(main,/selectionObserved:false,invocationVerified:false,app/);
+  assert.match(main,/worker=new EmbeddedChatWorker\(\{id:'primary',allowSend:false\}\)/);
+  assert.match(worker,/provider_send_disabled_for_passive_app/);
+  assert.doesNotMatch(main,/withForjadorMcpMention|requiresMcpForProjectPrompt|runWorker\.(?:sendPrompt|prepareMcpPrompt)\(/,
+    'MCP status inspection does not dispatch provider messages or open a picker');
   assert.match(main,/candidate\.view\.setVisible\(true\)/);
   assert.match(main,/providerHostWindow=new BrowserWindow\(\{/);
   assert.match(main,/show:false,focusable:false,skipTaskbar:true/);
   assert.match(main,/attachProviderView\(candidate,providerHostWindow\)/);
   assert.match(main,/width:workerWidth,height:workerHeight/);
-  assert.ok(main.indexOf('providerRunPresentationWorkers.add(runWorker);')<
-    main.indexOf('health=await runWorker.health();'),
-    'the selected lane must get a usable viewport before health observation');
-  assert.ok(main.indexOf('providerRunPresentationWorkers.add(runWorker);')<
-    main.indexOf('await runWorker.prepareMcpPrompt('),
-    'the selected lane must get a usable viewport before opening the app picker');
-  assert.match(main,/\['anonymous','authenticating'\]\.includes\(health\?\.auth_state\)/);
-  assert.ok((main.match(/providerRunPresentationWorkers\.delete\(runWorker\)/g)||[]).length>=3,
-    'all pre-commit failures and completed Runs must restore the layout');
-  const preparedAt=main.indexOf('await runWorker.prepareMcpPrompt(');
-  const committedAt=main.indexOf('store.beginProviderRun(taskId');
-  assert.ok(preparedAt>=0&&preparedAt<committedAt,
-    'real app token must be prepared before committing the Run');
-  assert.match(worker,/async prepareMcpPrompt\(\{prompt,chatUrl=null,newSession=false,mcpApp='forge-mcp'(?:,ensureRunPresentation=null)?\}/);
+  assert.doesNotMatch(main,/providerRunPresentationWorkers\.add\(|store\.beginProviderRun\(/,
+    'the passive App has no provider Run to present or commit');
   assert.match(worker,/inspectMcpSelectionReadOnly\(\{allowDuringRun=false,app='forge-mcp'\}/);
-  assert.match(worker,/requiresMcp = false, mcpApp='forge-mcp'/);
   assert.doesNotMatch(worker,/mcpApp='ordax-mcp'|app='ordax-mcp'|\|\|'ordax-mcp'/);
   assert.doesNotMatch(coordinatorUi,/Conecte e selecione OrdaX MCP/);
   assert.match(coordinatorUi,/Conecte e selecione Forge MCP/);
-  assert.match(worker,/isStandaloneMcpSelection\(initial\.text,initialSelection,spec\)/);
-  assert.match(worker,/isStandaloneMcpSelection\(readyComposer\.text,readySelection,spec\)/);
-  assert.match(worker,/if\(startsFresh&&!reuseHomeToken\)await this\.#startNewChat\(\)/);
-  assert.match(worker,/inspectProviderMcpAddContextTrigger\.toString\(\)/);
-  assert.match(worker,/for\(let attempt=0;attempt<25;attempt\+\+\)/);
-  assert.match(worker,/if\(trigger\?\.selectable===true\)break/);
-  assert.match(worker,/const triggerAvailable=trigger\?\.selectable===true/);
-  assert.match(worker,/\(!triggerAvailable\|\|lastChoice\?\.optionCount===0\)/);
-  assert.match(worker,/activateProviderMcpAddContextTrigger\.toString\(\)/);
-  assert.match(worker,/activateProviderMcpPickerOption\.toString\(\)/);
-  assert.match(worker,/provider_mcp_picker_activation_failed/);
-  assert.match(worker,/for\(let i=0;i<8;i\+\+\)/);
-  assert.match(worker,/provider_mcp_picker_did_not_open/);
-  assert.match(worker,/provider_mcp_app_unavailable/);
-  assert.match(worker,/provider_mcp_option_unhittable/);
-  assert.match(worker,/prepareProviderMcpMentionSearch\.toString\(\)/);
-  assert.match(worker,/inspectProviderMcpMentionOption\.toString\(\)/);
-  assert.match(worker,/activateProviderMcpMentionOption\.toString\(\)/);
-  assert.match(worker,/classifyProviderMcpMentionFailure\(/);
-  assert.match(worker,/#discardOwnedMcpSearchQuery\(mcpSearchQuery\)/);
-  assert.match(worker,/#discardOwnedMcpPreflightDraft\(core,spec\)/);
-  assert.match(worker,/mentions\.length!==1/);
-  assert.match(worker,/remaining===''\|\|remaining===owned/);
-  assert.match(worker,/await this\.#clearNewChatComposer\(\)/);
-  assert.match(worker,/inspectProviderMcpPickerOption\.toString\(\)/);
-  assert.doesNotMatch(worker,/Input\.insertText',\{text:'@'\}/);
-  assert.match(worker,/provider_mcp_prepared_prompt_unverified/);
-  assert.match(worker,/if\(!stagedMcp\)await wc\.debugger\.sendCommand\('Input\.insertText'/);
-  assert.match(main,/runWorker\.inspectMcpSelectionReadOnly\(\{app:mcpApp\}\)/);
-  assert.ok(main.indexOf('await runWorker.inspectMcpSelectionReadOnly({app:mcpApp})')<
-    main.indexOf('store.beginProviderRun(taskId'));
-  assert.match(worker,/requiresMcp:requiresMcp===true/);
-  assert.match(worker,/inspectMcpSelectionReadOnly\(\{allowDuringRun:true,app:mcpApp\}\)/);
-  assert.match(worker,/inspectProviderMcpComposerSelection\.toString\(\)/);
-  const selectedAt=worker.indexOf('const selection=await this.inspectMcpSelectionReadOnly({allowDuringRun:true,app:mcpApp})');
-  const typedAt=worker.indexOf("if (!recognized) throw new Error('composer_input_not_recognized')");
-  const submittedAt=worker.indexOf('await submitExactlyOnce({');
-  assert.ok(typedAt>=0&&typedAt<selectedAt&&selectedAt<submittedAt);
-  assert.match(main,/provider\.mcp\.selection_observed/);
-  assert.match(main,/invocation_verified:false/);
-  assert.match(preload,/onProviderMcpObserved/);
   assert.match(html,/A seleção visual de um app não concede permissões/);
-  assert.match(ui,/mention_requested/);
-  assert.match(coordinatorUi,/provider_mcp_selection_required/);
-  assert.match(coordinatorUi,/rascunho foi preservado/);
-  assert.match(main,/withForjadorMcpMention/);
-  assert.match(main,/mention_requested:mentionRequested/);
+  assert.match(ui,/mention_requested:'A mensagem incluiu/);
+  assert.match(ui,/Ainda não há recibo de execução/);
 });
 
 test('missing Add Context button permits only exact-ID @ mention search, never a textual Forge claim',()=>{

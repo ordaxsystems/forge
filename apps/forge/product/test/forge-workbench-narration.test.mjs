@@ -120,6 +120,8 @@ test('Forge workbench is one three-column renderer with safe progress and verifi
   assert.doesNotMatch(module,/document\.write\(/);
   assert.doesNotMatch(module,/window\.focus\(/);
   assert.match(viewer,/panels\.update\(activityFeed,\{projectId,taskId:presentedTaskId\}\)/);
+  assert.ok(module.includes('registro(s) exibidos ·'),
+    'activity count describes the bounded visible list, not the project total');
   assert.match(server,/\['\/forge-workbench-panels\.mjs'/);
   assert.match(css,/\.fd-workbench-conversation/);
   assert.match(css,/\.fd-workbench-inspector/);

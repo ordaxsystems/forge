@@ -429,13 +429,13 @@ export class ForgeRepositoryOwnerProcessPort extends ForgeRepositoryOwnerReadPor
   async livePreview(projectId){
     const unavailable={schema:'forge.live-preview/1',projectId,verified:false};
     const candidates=[...this.live.values()].filter(p=>p.projectId===projectId&&p.previewPort!==null&&!p.finished&&!p.stopReason);
-    if(candidates.length!==1)return unavailable;
+    if(candidates.length!==1)return {...unavailable,reason:candidates.length===0?'forge_preview_no_live_process':'forge_preview_multiple_live_processes'};
     const p=candidates[0];
     try{
       const proof=await this.status({projectId,taskId:p.taskId,repository:p.repository,processId:p.id,previewPort:p.previewPort});
-      if(!proof.previewListener?.verified||proof.state!=='running')return unavailable;
+      if(!proof.previewListener?.verified||proof.state!=='running')return {...unavailable,reason:proof.previewListener?.reason??'forge_preview_process_not_live'};
       return {...unavailable,verified:true,processId:p.id,taskId:p.taskId,repository:p.repository,port:p.previewPort,origin:proof.previewListener.origin};
-    }catch{return unavailable;}
+    }catch{return {...unavailable,reason:'forge_preview_verification_failed'};}
   }
   async logs(input){
     await this.authorize(input,'process');

@@ -15,12 +15,12 @@ import {createOrchestratorMcp} from '../src/orchestrator-mcp.mjs';
 
 test('full Forge MCP catalog reuses app operations while preventing recursive GPT dispatch',()=>{
   assert.ok(FORGE_APP_MCP_OPERATIONS.length>40);
-  for(const name of ['project_rename','project_delete','project_repository_set',
+  for(const name of ['project_delete',
     'project_development_status','project_worktree_prepare','project_worktree_review',
     'project_worktree_verify','project_worktree_integrate','project_command_run','workspace_bind',
     'project_file_write','project_context','command_get'])
     assert.ok(FORGE_APP_MCP_OPERATIONS.includes(name),'tool missing '+name);
-  for(const name of ['work_send','forjador_send','proposal_send','autonomous_dialogue_continue'])
+  for(const name of ['work_send','forjador_send','proposal_send','autonomous_dialogue_continue','project_rename','project_repository_set','project_observation_set','project_create','project_quick_create','project_auto_title','autonomous_dialogue_status'])
     assert.equal(FORGE_APP_MCP_OPERATIONS.includes(name),false);
 });
 

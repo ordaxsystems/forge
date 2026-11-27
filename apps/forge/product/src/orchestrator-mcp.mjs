@@ -21,7 +21,15 @@ const SAFE_WORKFLOW_REJECTION=Object.freeze({
   orchestrator_work_prerequisite_not_confirmed:'One or more prerequisites lack confirmed successful Runs. Review the project work plan.',
   orchestrator_reconciliation_required:'An uncertain command requires reconciliation before another GPT send.',
   forge_worktree_task_unprepared:'The Task has no active worktree. Review the owner-approved development state.',
-  forge_worktree_main_dirty:'The canonical project worktree is dirty. Protect unrelated changes before proceeding.'
+  forge_worktree_main_dirty:'The canonical project worktree is dirty. Protect unrelated changes before proceeding.',
+  forge_page_link_selector_required:'Supply exactly one of pageId or taskId, then retry the read.',
+  forge_page_unavailable:'This Page is unavailable in the selected project. Confirm its identity with forge_project_pages_list; no Page data was returned.',
+  forge_page_project_unavailable:'The selected project is unavailable. Confirm the project identity with forge_projects_list.',
+  forge_page_task_unavailable:'This Task is unavailable in the selected project. Confirm its identity with forge_work_list.',
+  orchestrator_work_unavailable:'This Task is unavailable in the selected project. Confirm its identity with forge_work_list.',
+  orchestrator_unavailable:'This coordinator is unavailable in the selected project. Confirm its identity with forge_orchestrators_list.',
+  orchestrator_project_unavailable:'This project is unavailable in the current Forge session. Confirm its identity with forge_projects_list.',
+  orchestrator_command_unavailable:'This command receipt is unavailable to the current Forge client. Check recorded receipts in forge_project_administrator_snapshot or forge_project_handoff; do not replay the command.'
 });
 // MCP tools/lifecycle adapter hosted by the App. The host supplies the trusted
 // context on EVERY call. This module opens no port, reads no database and owns
@@ -52,6 +60,15 @@ export function createOrchestratorMcp({service,getContext,version='0.2.0-alpha.2
     return new Set(ops);
   };
   const scoped=allowedProjectId!==null;
+  // Use the same live capability projection for discovery and MCP status.
+  const visibleTools=context=>{
+    const allow=currentAllowed();
+    return ORCHESTRATOR_TOOLS.filter(tool=>{
+      if((tool.operation==='project_command_run'&&!service.development)||
+        (allow!==null&&!allow.has(tool.operation)))return false;
+      try {service.requireAccess(context,tool.operation,scoped?allowedProjectId:null);return true;}catch{return false;}
+    });
+  };
   const resources=Object.freeze([
     {uri:'forge://app/guide',name:'OrdaX Forge — regras e operação',mimeType:'application/json',
       description:'Canonical execution and evidence rules from the Forge application, not from the model.'},
@@ -119,12 +136,7 @@ export function createOrchestratorMcp({service,getContext,version='0.2.0-alpha.2
         }
         if(method==='tools/list') {
           if(message.params?.cursor!==undefined)return error(id,-32602,'Invalid cursor');
-          const allow=currentAllowed();
-          const tools=ORCHESTRATOR_TOOLS.filter(tool=>{
-            if((tool.operation==='project_command_run'&&!service.development)||
-              (allow!==null&&!allow.has(tool.operation)))return false;
-            try {service.requireAccess(context,tool.operation,scoped?allowedProjectId:null);return true;}catch{return false;}
-          }).map(({operation,readOnly,...tool})=>{
+          const tools=visibleTools(context).map(({operation,readOnly,...tool})=>{
             if(!scoped||!Object.hasOwn(tool.inputSchema.properties,'projectId'))return tool;
             const {projectId,...properties}=tool.inputSchema.properties;
             return {...tool,
@@ -158,11 +170,14 @@ export function createOrchestratorMcp({service,getContext,version='0.2.0-alpha.2
                authorizeFileRead(args.projectId)!==true)
               throw Error('forge_mcp_file_workspace_not_authorized');
             const invoked=await service.invoke(context,tool.operation,args);
-            const output=afterToolInvoke
+            let output=afterToolInvoke
               ?await afterToolInvoke({operation:tool.operation,args,output:invoked,
                 // A private host argument, not JSON-RPC params or clientInfo.
                 transportReceipt})
               :invoked;
+            if(tool.operation==='status'&&Array.isArray(output?.tools)){
+              output={...output,tools:visibleTools(context).map(entry=>entry.name)};
+            }
             if(output?.image?.mimeType==='image/jpeg'&&typeof output.image.data==='string'){
               const {data,mimeType,...imageMetadata}=output.image;
               const metadata={...output,image:imageMetadata};

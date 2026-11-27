@@ -34,12 +34,8 @@ test('untrusted provider reason or thrown exception stays bounded and does not r
   assert.equal(JSON.stringify(await observePostCommitNavigation({worker,chatUrl:null})),
     JSON.stringify({navigated:null}));
 });
-test('Electron records post-commit diagnostic only after atomic observed reply commit',()=>{
+test('passive Electron does not commit provider replies or navigate after retired sends',()=>{
   const main=fs.readFileSync(new URL('../desktop/main.mjs',import.meta.url),'utf8');
-  const commit=main.indexOf('store.commitObservedProviderReply(taskId, runId, {');
-  const diagnostics=main.indexOf('const postCommitNavigation=await observePostCommitNavigation(');
-  assert.ok(commit>=0&&diagnostics>commit);
-  assert.match(main.slice(diagnostics,diagnostics+400),/postCommitNavigation\.navigated===false/);
-  assert.doesNotMatch(main.slice(diagnostics,diagnostics+400),/sendPrompt|requestSubmit|\.reload\(/);
-  assert.doesNotMatch(main,/if \(confirmedChatUrl\) await worker\.showConversation\(confirmedChatUrl\)\.catch\(\(\) => \{\}\)/);
+  assert.match(main,/worker=new EmbeddedChatWorker\(\{id:'primary',allowSend:false\}\)/);
+  assert.doesNotMatch(main,/commitObservedProviderReply\(|observePostCommitNavigation\(|worker\.sendPrompt\(|requestSubmit/);
 });

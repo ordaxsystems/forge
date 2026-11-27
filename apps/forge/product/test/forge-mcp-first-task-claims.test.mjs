@@ -362,3 +362,46 @@ test('A process that may have spawned never qualifies as proven pre-spawn failur
   assert.equal((await acquire(f,'new-chat',p.projectId,p.auth,'Sucessor'))
     .result.status,'blocked_unreconciled_effects');
 });
+
+test('Process receipt stays uncertain when a Task claim expires after an accepted start or stop',async t=>{
+  for(const operation of ['repository_process_start','repository_process_stop']){
+    const f=fixture(t),p=await setup(f);
+    const held=await acquire(f,'owner',p.projectId,p.auth,'Owner');
+    const scope={projectId:p.projectId,taskId:p.auth,repository:'washingtonmsdj/acheguese',
+      claimToken:held.result.claimToken,claimGeneration:held.result.claim.generation};
+    let effects=0;
+    const accepted=async()=>{
+      effects++;
+      f.store.db.prepare('UPDATE lab_work_claims SET lease_until=? WHERE task_id=?')
+        .run('2020-01-01T00:00:00.000Z',p.auth);
+      return {state:'running'};
+    };
+    f.service.repositoryProcessPort={start:accepted,stop:accepted};
+    const method=operation.endsWith('start')?'startRepositoryProcess':'stopRepositoryProcess';
+    const input={...scope,requestId:'post_effect_expired',...(operation.endsWith('start')
+      ?{argv:['node','--version'],expectedHeadSha:'a'.repeat(40)}
+      :{processId:'process_11111111-1111-4111-8111-111111111111'})};
+    await assert.rejects(f.service[method](f.context('owner'),input),/forge_work_claim_/);
+    const row=f.store.db.prepare('SELECT status,result FROM lab_command_receipts WHERE request_id=?')
+      .get(input.requestId);
+    assert.equal(effects,1);
+    assert.equal(row.status,'uncertain');
+    assert.equal(JSON.parse(row.result).taskId,p.auth);
+    assert.equal(JSON.parse(row.result).externalEffectsVerified,false);
+    assert.equal(forgeTaskClaimAdmission(f.store.db,p.projectId,p.auth).blocked,true);
+  }
+});
+
+test('Proven pre-effect process failure remains a failed Task-scoped receipt',async t=>{
+  const f=fixture(t),p=await setup(f);
+  const held=await acquire(f,'owner',p.projectId,p.auth,'Owner');
+  f.service.repositoryProcessPort={start:async()=>{throw Error('forge_repository_process_spawn_failed');}};
+  const input={projectId:p.projectId,taskId:p.auth,repository:'washingtonmsdj/acheguese',
+    claimToken:held.result.claimToken,claimGeneration:held.result.claim.generation,
+    requestId:'pre_effect_failed',argv:['node','--version'],expectedHeadSha:'a'.repeat(40)};
+  await assert.rejects(f.service.startRepositoryProcess(f.context('owner'),input),/forge_repository_process_spawn_failed/);
+  const row=f.store.db.prepare('SELECT status,result FROM lab_command_receipts WHERE request_id=?').get(input.requestId);
+  assert.equal(row.status,'failed');
+  assert.equal(JSON.parse(row.result).taskId,p.auth);
+  assert.equal(forgeTaskClaimAdmission(f.store.db,p.projectId,p.auth).blocked,false);
+});

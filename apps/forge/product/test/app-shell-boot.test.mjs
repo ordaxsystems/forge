@@ -59,8 +59,10 @@ test('a second launch restores the Electron window if the profile owner lost it'
 });
 
 test('explicit manual Windows startup activates the same Forge window without waking background residents',()=>{
-  const startup=main.slice(main.indexOf('  await createWindow();\n  // Explicit manual launches'),
-    main.indexOf("  hostStartupLog('window_ready');"));
+  const start=main.indexOf('await createWindow();');
+  const ready=main.indexOf("hostStartupLog('window_ready');",start);
+  const startup=main.slice(start,ready);
+  assert.ok(start>=0&&ready>start,'manual launch path is present');
   assert.match(startup,/await createWindow\(\)/);
   assert.match(startup,/!hostBrowserMode&&!backgroundStartupRequested&&!supervisedDevelopmentResident/);
   assert.match(startup,/showCanonicalWindow\(\)/);

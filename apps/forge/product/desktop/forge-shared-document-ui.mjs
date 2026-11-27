@@ -53,7 +53,7 @@ export function mountSharedDocumentViewer({api,getProjectId,getWorkPlan=()=>null
   const workbench=el('forgeLiveWorkbench');
   const selection=el('forgeLiveDocumentSelect');
   const viewer=el('forgeLiveDocumentText');
-  const status=el('forgeLiveDocumentStatus');
+  const status=el('forgeLiveDocumentStatus'),documentScope=el('forgeLiveDocumentScope');
   const evidence=el('forgeLiveDocumentEvidence');
   const activity=el('forgeLiveActivityList');
   const activityStatus=el('forgeLiveActivityStatus');
@@ -100,6 +100,7 @@ export function mountSharedDocumentViewer({api,getProjectId,getWorkPlan=()=>null
     panels.reset();
     viewer.value='';selection.replaceChildren();activity.replaceChildren();
     status.textContent='Nenhum arquivo aberto';
+    if(documentScope){documentScope.hidden=true;documentScope.textContent='';}
     evidence.textContent='O GPT abre e edita documentos pelo Forge MCP; as revisões aparecem aqui antes do salvamento.';
     activityStatus.textContent='Aguardando registros do Forge MCP';
     renderSummary(describeForgeLiveWork());
@@ -252,6 +253,11 @@ export function mountSharedDocumentViewer({api,getProjectId,getWorkPlan=()=>null
     }
     if(activeKey)selection.value=activeKey;
     const selected=docs.find(d=>key(d)===activeKey);
+    if(documentScope){
+      const other=Boolean(selected&&presentedTaskId&&selected.taskId!==presentedTaskId);
+      documentScope.hidden=!other;
+      documentScope.textContent=other?'Arquivo fixado de outra Task. As solicitações continuam na Task ativa.':'';
+    }
     if(!selected){
       viewer.value='';status.textContent=presentedTaskId
         ?'Task selecionada · sem rascunho compartilhado':'Nenhum arquivo aberto';
@@ -348,6 +354,7 @@ export function mountSharedDocumentViewer({api,getProjectId,getWorkPlan=()=>null
         again=false;
         try{await update();}
         catch(error){
+          panels.update(null,{projectId:getProjectId(),taskId:presentedTaskId});
           status.textContent='Não foi possível consultar o documento';
           activityStatus.textContent='Estado não verificado';
           renderSummary(describeForgeLiveWork());
@@ -357,20 +364,29 @@ export function mountSharedDocumentViewer({api,getProjectId,getWorkPlan=()=>null
     }finally{busy=false;}
   }
   document.addEventListener('forge:presentation:task',event=>{
-    if(event.detail?.projectId!==getProjectId()||
-       typeof event.detail.taskId!=='string'||!follow.checked)return;
-    presentedTaskId=event.detail.taskId;
-    activeKey=null;void refresh();
+    const scope=getProjectId(),next=event.detail?.taskId;
+    if(!scope||event.detail?.projectId!==scope||
+       (next!==null&&typeof next!=='string'))return;
+    // Task context is independent of the manually pinned document. The first
+    // presentation can arrive before the first document list has hydrated.
+    if(latestProject!==scope){latestProject=scope;clear();}
+    if(presentedTaskId===next)return;
+    presentedTaskId=next;
+    ++epoch;
+    if(follow.checked)activeKey=null;
+    if(activityFeed?.project?.id===scope)panels.update(activityFeed,{projectId:scope,taskId:presentedTaskId});
+    else panels.reset();
+    void refresh();
   });
   selection.addEventListener('change',()=>{
-    presentedTaskId=null;
     activeKey=selection.value;
+    ++epoch;
     // Manual choice pins the document until the user re-enables live follow.
     follow.checked=false;void refresh();
   });
   follow.addEventListener('change',()=>{
-    if(follow.checked){activeKey=null;presentedTaskId=null;}
-    void refresh();
+    if(follow.checked)activeKey=null;
+    ++epoch;void refresh();
   });
   api.onOrchestratorChanged?.(()=>{void refresh();});
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)void refresh();});
@@ -379,5 +395,5 @@ export function mountSharedDocumentViewer({api,getProjectId,getWorkPlan=()=>null
     if(document.hidden||workbench.hidden||!getProjectId())return;
     void refresh();
   },4000);
-  return {refresh,presentPreview:panels.presentPreview};
+  return {refresh,presentPreview:panels.presentPreview,stageCanvasSelection:panels.stageCanvasSelection};
 }

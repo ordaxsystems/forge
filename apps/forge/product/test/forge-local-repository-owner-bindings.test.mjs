@@ -422,13 +422,13 @@ test('Windows Owner status verifies real child loopback listener and rejects unr
     assert.equal(live.verified,true);
     assert.equal(live.processId,processId);
     assert.equal(live.port,selectedPort);
-    assert.equal((await port.livePreview('project_other')).verified,false);
+    assert.equal((await port.livePreview('project_other')).reason,'forge_preview_no_live_process');
     const other=await port.status({...claim,processId,previewPort:selected===65535?65534:selected+1});
     assert.equal(other.previewListener.verified,false);
     assert.equal(Object.hasOwn(other.previewListener,'origin'),false);
   }finally{
     await port.stop({...claim,processId});
-    assert.equal((await port.livePreview(projectId)).verified,false);
+    assert.equal((await port.livePreview(projectId)).reason,'forge_preview_no_live_process');
     // Stop is an accepted request, not proof of process exit; wait for the
     // supervised child to release its Windows working-directory handle.
     for(let n=0;n<100;n++){

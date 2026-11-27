@@ -7,6 +7,7 @@ test('same Forge dashboard has opt-in GPT navigation and no second presentation 
   const html=read('../desktop/ui.html');
   const ui=read('../desktop/orchestrator-ui.mjs');
   const css=read('../desktop/ui.css');
+  assert.match(html,/aria-label="Última apresentação solicitada pelo Forge MCP"/);
   assert.match(html,/id="fdPresentationFollow"[^>]*checked/);
   assert.match(html,/id="fdPresentationStatus"/);
   assert.match(ui,/call\('project_activity',\{projectId:requestedProject\}\)/);
@@ -15,13 +16,16 @@ test('same Forge dashboard has opt-in GPT navigation and no second presentation 
   assert.match(ui,/intent\.revision<=lastPresentationRevision/);
   assert.match(ui,/fd\('fdPresentationFollow'\)/);
   assert.match(ui,/api\.onOrchestratorChanged\?\.\(\(\)=>void refreshMcpPresentation\(\)\)/);
+  assert.match(ui,/await inspectRequestedProject\(\);[\s\S]*?api\.onOrchestratorChanged\?\.\(\(\)=>\{\s*refreshRequested=true;[\s\S]*?await refreshMcpPresentation\(\);/);
   assert.match(ui,/\bif\(fdView==='memory'\)void refreshFDMemory\(\)/);
   assert.match(ui,/forgePages\.presentPage\(intent\.pageId\)/);
   assert.match(ui,/forgePages\.leave\(\)/);
   assert.match(ui,/forge:presentation:task/);
   assert.match(ui,/const wantsPreview=intent\.view==='preview'/);
   assert.match(ui,/fdView=wantsPreview\?'workbench':intent\.view/);
-  assert.match(ui,/if\(wantsPreview\)\{\s*await onSelectRightPane\('preview'\)/);
+  assert.match(ui,/Última solicitação MCP →/);
+  assert.match(ui,/if\(wantsPreview\)\{\s*await onSelectRightPane\('preview',intent\.previewPath\?\?null\)/);
+  assert.match(css,/body\.forge-full-height-workspace #fdPresentationStatus\{\s*flex:0 1 420px;min-width:160px;max-width:420px;overflow:hidden;/);
   // work_list returns Work.id, not Work.taskId: the visible highlight must
   // resolve the actual selected Task instead of silently remaining idle.
   assert.match(ui,/fdWorks=works\.map\(work=>\(\{taskId:work\.id,/);

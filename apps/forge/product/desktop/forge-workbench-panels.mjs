@@ -3,7 +3,7 @@
 export function mountForgeWorkbenchPanels({api,getProjectId,onPreviewChange}={}){
   const el=id=>document.getElementById(id);
   const list=el('forgeLiveNarrationList'),status=el('forgeLiveNarrationStatus');
-  const older=el('forgeLiveNarrationOlder');
+  const older=el('forgeLiveNarrationOlder'),taskContext=el('forgeLiveTaskContext');
   const noteForm=el('forgeLiveUserNoteForm'),noteText=el('forgeLiveUserNoteText');
   const noteStatus=el('forgeLiveUserNoteStatus'),noteSend=el('forgeLiveUserNoteSend');
   const tabs=[
@@ -17,10 +17,36 @@ export function mountForgeWorkbenchPanels({api,getProjectId,onPreviewChange}={})
     typeof api?.orchestratorInvoke!=='function'||typeof getProjectId!=='function')
     return {update:()=>{},reset:()=>{},presentPreview:()=>{}};
 
-  let project=null,previous=[],cursor=null,selectedTask=null;
+  const columns=el('forgeLiveWorkbench')?.querySelector?.('.fd-workbench-columns');
+  const width=el('forgeCanvasWidth'),widthValue=el('forgeCanvasWidthValue'),focus=el('forgeCanvasFocus');
+  if(columns&&width&&widthValue&&focus){
+    width.addEventListener('input',()=>{const value=Math.max(45,Math.min(68,Number(width.value)||60));columns.style.setProperty('--forge-canvas-width',value+'%');widthValue.textContent=value+'%';});
+    focus.addEventListener('click',()=>{const active=focus.getAttribute('aria-pressed')!=='true';columns.classList.toggle('canvas-focus',active);focus.setAttribute('aria-pressed',String(active));focus.textContent=active?'Restaurar':'Expandir';width.disabled=active;});
+  }
+  let project=null,previous=[],cursor=null,selectedTask=null,historyLoaded=false;
+  const reportExpansion=new Map();
   let recent=[],loading=false,selectedPane='editor';
-  let pendingCount=0;
-  let noteBusy=false,noteUncertain=false;
+  let pendingCount=0,contextVerified=false,taskTitle=null;
+  // Ephemeral input belongs to the exact project/Task, never to the visible pane.
+  const drafts=new Map();
+  let draft=null;
+  function selectDraft(projectId,taskId){
+    if(draft)draft.content=noteText.value;
+    if(!projectId||!taskId){draft=null;noteText.value='';noteText.disabled=true;return;}
+    const key=JSON.stringify([projectId,taskId]);
+    if(!drafts.has(key))drafts.set(key,{content:'',busy:false,uncertain:false,message:null});
+    draft=drafts.get(key);noteText.value=draft.content;
+  }
+  function renderDraft(){
+    const available=typeof api.forgeUserNoteCreate==='function';
+    noteText.disabled=!contextVerified||!draft||draft.busy||draft.uncertain;
+    noteSend.disabled=!contextVerified||!draft||draft.busy||draft.uncertain||!available;
+    if(taskContext)taskContext.textContent=!contextVerified?'Contexto da Task não confirmado':selectedTask?'Task: '+(taskTitle||selectedTask):'Nenhuma Task selecionada';
+    noteStatus.textContent=!contextVerified?'Contexto da Task não confirmado. Aguardando sincronização.':!draft?'Selecione uma Task para registrar uma solicitação.':
+      !available?'Entrada indisponível neste Host.':draft.message??
+      (pendingCount?pendingCount+' solicitação(ões) ainda aguardam resposta vinculada. ':'Nenhuma solicitação pendente. ')+'Registro na Task, sem envio automático.';
+  }
+  noteText.addEventListener('input',()=>{if(draft&&!draft.busy&&!draft.uncertain){draft.content=noteText.value;draft.message=null;renderDraft();}});
   const time=value=>{
     const date=new Date(value||0);
     return Number.isFinite(date.getTime())
@@ -62,12 +88,10 @@ export function mountForgeWorkbenchPanels({api,getProjectId,onPreviewChange}={})
     if(code)host.append(code);
   }
   function reset(){
-    project=null;previous=[];recent=[];cursor=null;selectedTask=null;pendingCount=0;
-    list.replaceChildren();status.textContent='Aguardando registros da Task';
+    project=null;previous=[];recent=[];cursor=null;selectedTask=null;historyLoaded=false;pendingCount=0;contextVerified=false;taskTitle=null;
+    list.replaceChildren();reportExpansion.clear();status.textContent='Aguardando registros da Task';
     older.hidden=true;
-    noteText.value='';noteBusy=false;noteUncertain=false;
-    noteStatus.textContent='Selecione uma Task para registrar uma solicitação.';
-    noteSend.disabled=true;
+    selectDraft(null,null);renderDraft();
   }
   function show({historyPage=false}={}){
     // Follow fresh GPT/MCP updates only while the reader was at the end.
@@ -79,6 +103,7 @@ export function mountForgeWorkbenchPanels({api,getProjectId,onPreviewChange}={})
     const ordered=[...new Map([...previous,...recent].map(x=>[x.seq,x])).values()]
       .filter(x=>!selectedTask||x.taskId===selectedTask)
       .sort((a,b)=>a.seq-b.seq);
+    const latest=ordered.findLast(entry=>entry.source==='forge_mcp_claimed_work_progress');
     for(const entry of ordered){
       if(!Number.isSafeInteger(entry.seq)||entry.seq<1||
         typeof entry.content!=='string'||entry.content.length>2000||
@@ -89,7 +114,9 @@ export function mountForgeWorkbenchPanels({api,getProjectId,onPreviewChange}={})
       const head=document.createElement('div');head.className='fd-workbench-message-head';
       const actor=document.createElement('strong');
       const userNote=entry.source==='forge_local_user_note';
-      actor.textContent=userNote?'Você · Forge App':'Relato da Task · Forge MCP';
+      li.dataset.author=userNote?'user':'gpt';
+      actor.textContent=userNote?'Você':'GPT · Forge MCP';
+      if(entry===latest)li.dataset.latest='true';
       const label=document.createElement('small');label.textContent=userNote
         ?(entry.replyState==='answered'
           ?'Resposta vinculada pelo Forge MCP · sem envio automático'
@@ -99,12 +126,25 @@ export function mountForgeWorkbenchPanels({api,getProjectId,onPreviewChange}={})
           :(entry.kind==='result'?'Resultado declarado':
             entry.kind==='checkpoint'?'Checkpoint':
             entry.kind==='blocked'?'Bloqueio relatado':'Progresso'))+
-          ' · não é prova de execução';
+          ' · relato, não recibo';
       const stamp=document.createElement('time');stamp.textContent=time(entry.createdAt);
       head.append(actor,label,stamp);
       const body=document.createElement('div');body.className='fd-workbench-markdown';
       markdown(body,entry.content);
-      li.append(head,body);list.append(li);
+      li.append(head);
+      if(!userNote&&entry.kind==='checkpoint'&&entry.content.length>180){
+        const detail=document.createElement('details'),summary=document.createElement('summary');
+        const first=entry.content.split(/\r?\n/).find(line=>line.trim())||'Checkpoint';
+        const collapsed=first.length>140?first.slice(0,137)+'…':first;
+        const reportKey=JSON.stringify([project,entry.seq]);
+        const initialOpen=reportExpansion.get(reportKey)??entry===latest;
+        detail.open=initialOpen;
+        const updateSummary=()=>{summary.textContent=detail.open?'Recolher relato':collapsed;};
+        updateSummary();
+        detail.addEventListener('toggle',()=>{updateSummary();if(detail.open!==initialOpen||reportExpansion.has(reportKey))reportExpansion.set(reportKey,detail.open);});
+        detail.append(summary,body);li.append(detail);
+      }else li.append(body);
+      list.append(li);
     }
     if(!list.children.length){
       const empty=document.createElement('li');empty.className='fd-workbench-empty';
@@ -112,7 +152,7 @@ export function mountForgeWorkbenchPanels({api,getProjectId,onPreviewChange}={})
       list.append(empty);
     }
     status.textContent=(list.querySelectorAll('.fd-workbench-message').length)+
-      ' registro(s) persistidos · '+(pendingCount
+      ' registro(s) exibidos · '+(pendingCount
         ?pendingCount+' solicitação(ões) aguardando resposta vinculada no projeto'
         :'nenhuma solicitação pendente no projeto');
     older.hidden=cursor===null;
@@ -123,76 +163,71 @@ export function mountForgeWorkbenchPanels({api,getProjectId,onPreviewChange}={})
     if(!projectId||feed?.schema!=='ordax.forge.project-activity/1'||
       feed.project?.id!==projectId||feed.workUpdates?.schema!=='forge.work-updates/1'||
       feed.workUpdates.projectId!==projectId||!Array.isArray(feed.workUpdates.entries)){
-      status.textContent='Relatos não verificados';return;
+      contextVerified=false;renderDraft();status.textContent='Relatos não verificados';return;
     }
     const inbox=feed.userNoteInbox;
     if(inbox?.schema!=='forge.user-note-inbox/1'||inbox.projectId!==projectId||
       !Number.isSafeInteger(inbox.pendingCount)||inbox.pendingCount<0){
-      status.textContent='Estado das solicitações não verificado';return;
+      contextVerified=false;renderDraft();status.textContent='Estado das solicitações não verificado';return;
     }
     if(project!==projectId){reset();project=projectId;}
     pendingCount=inbox.pendingCount;
-    selectedTask=taskId;
-    noteSend.disabled=noteBusy||noteUncertain||!selectedTask||
-      typeof api.forgeUserNoteCreate!=='function';
-    if(!noteBusy&&!noteUncertain){
-      noteStatus.textContent=!selectedTask?'Selecione uma Task para registrar uma solicitação.':
-        typeof api.forgeUserNoteCreate!=='function'?'Entrada indisponível neste Host.':
-        (pendingCount?pendingCount+' solicitação(ões) ainda aguardam resposta vinculada. ':
-          'Nenhuma solicitação pendente. ')+
-        'O GPT lê pelo Forge MCP; não há envio automático.';
+    contextVerified=true;
+    const task=Array.isArray(feed.tasks)?feed.tasks.find(t=>t.taskId===taskId):null;
+    taskTitle=typeof task?.title==='string'&&task.title.trim()?task.title.slice(0,180):null;
+    if(selectedTask!==taskId||!draft){selectedTask=taskId;selectDraft(projectId,taskId);}
+    renderDraft();
+    const nextRecent=feed.workUpdates.entries;
+    if(historyLoaded&&recent.length&&nextRecent.length){
+      const nextOldest=Math.min(...nextRecent.map(entry=>entry.seq).filter(Number.isSafeInteger));
+      if(Number.isSafeInteger(nextOldest)){
+        const slipped=recent.filter(entry=>Number.isSafeInteger(entry.seq)&&entry.seq<nextOldest);
+        if(slipped.length)previous=[...new Map([...previous,...slipped].map(entry=>[entry.seq,entry])).values()];
+      }
     }
-    recent=feed.workUpdates.entries;
+    recent=nextRecent;
     if(!previous.length)cursor=feed.workUpdates.hasEarlier?
       feed.workUpdates.nextBeforeSeq:null;
     show();
   }
   noteForm.addEventListener('submit',async event=>{
     event.preventDefault();
-    if(noteBusy||noteUncertain||!project||!selectedTask||
-      typeof api.forgeUserNoteCreate!=='function')return;
-    const content=noteText.value;
-    if(typeof content!=='string'||content.includes('\0')||
-      !content.trim()||content.length>2000){
-      noteStatus.textContent='Informe uma solicitação válida de até 2.000 caracteres.';
-      return;
+    if(!contextVerified||!draft||draft.busy||draft.uncertain||!project||!selectedTask||
+      getProjectId()!==project||typeof api.forgeUserNoteCreate!=='function')return;
+    const content=noteText.value,state=draft;
+    if(typeof content!=='string'||content.includes('\0')||!content.trim()||content.length>2000){
+      state.message='Informe uma solicitação válida de até 2.000 caracteres.';renderDraft();return;
     }
     const scope=project,taskId=selectedTask;
     const requestId='forge_ui_'+crypto.randomUUID();
-    noteBusy=true;noteSend.disabled=true;
-    noteStatus.textContent='Registrando solicitação na Task...';
+    state.content=content;state.busy=true;state.message='Registrando solicitação na Task...';renderDraft();
     try{
-      const receipt=await api.forgeUserNoteCreate({
-        projectId:scope,taskId,requestId,content
-      });
+      const receipt=await api.forgeUserNoteCreate({projectId:scope,taskId,requestId,content});
       if(receipt?.status!=='succeeded'||receipt.result?.recorded!==true||
         receipt.result.projectId!==scope||receipt.result.taskId!==taskId||
-        receipt.result.source!=='forge_local_user_note'||
-        !Number.isSafeInteger(receipt.result.seq))
+        receipt.result.source!=='forge_local_user_note'||!Number.isSafeInteger(receipt.result.seq))
         throw Error('forge_user_note_receipt_unverified');
-      if(project!==scope||getProjectId()!==scope||selectedTask!==taskId)return;
-      noteText.value='';
-      // The note is already committed. An activity read failure is NOT an
-      // uncertain write and must never re-enable another submission.
+      state.content='';
+      if(draft===state)noteText.value='';
+      state.message='Registrado na Task. O GPT poderá ler pelo Forge MCP; ainda não foi notificado automaticamente.';
       try{
         const feed=await api.orchestratorInvoke('project_activity',{projectId:scope,maxUpdates:30});
-        if(project===scope&&getProjectId()===scope&&selectedTask===taskId)
+        if(draft===state&&project===scope&&getProjectId()===scope&&selectedTask===taskId)
           update(feed,{projectId:scope,taskId});
-      }catch{/* The existing 4-second refresh reconciles the visible list. */}
-      noteStatus.textContent='Registrado na Task. O GPT poderá ler pelo Forge MCP; ainda não foi notificado automaticamente.';
+      }catch{/* Receipt already confirmed. */}
     }catch{
-      // A transport error may occur after SQLite committed. Never
-      // generate a second request automatically or claim delivery.
-      noteUncertain=true;
-      noteStatus.textContent='Resultado da gravação não confirmado. Consulte a Task antes de tentar enviar novamente.';
+      state.uncertain=true;
+      state.message='Resultado da gravação não confirmado. Consulte a Task antes de tentar enviar novamente.';
     }finally{
-      noteBusy=false;
-      noteSend.disabled=noteUncertain||!selectedTask||
-        typeof api.forgeUserNoteCreate!=='function';
+      state.busy=false;
+      if(draft===state)renderDraft();
     }
   });
   older.addEventListener('click',async()=>{
     if(loading||cursor===null||!project)return;
+    // Once the reader expands history, retain the trailing edge of the old
+    // recent page when fresh updates shift the bounded window forward.
+    historyLoaded=true;
     loading=true;older.disabled=true;
     const scope=project,at=cursor;
     try{
@@ -226,5 +261,13 @@ export function mountForgeWorkbenchPanels({api,getProjectId,onPreviewChange}={})
     button.addEventListener('click',()=>void selectPane(id));
   }
   selectPane('editor');
-  return {update,reset,presentPreview:()=>selectPane('preview')};
+  function stageCanvasSelection({projectId,taskId,selection}){
+    if(!contextVerified||projectId!==project||projectId!==getProjectId()||taskId!==selectedTask||!draft||draft.busy||draft.uncertain)return false;
+    const description='Canvas: rota '+selection.path+'; elemento '+selection.tag+(selection.component?' / '+selection.component:'')+'; fonte candidata '+(selection.source?(selection.source+(selection.line?':'+selection.line:'')):'não identificada')+'. Verificar a fonte pelo Forge MCP antes de editar.\nSolicitação: ';
+    if(noteText.value.length+description.length+1>2000)return false;
+    noteText.value+=(noteText.value?'\n':'')+description;
+    draft.content=noteText.value;draft.message='Seleção adicionada ao rascunho. Revise e envie à Task.';
+    renderDraft();noteText.focus();return true;
+  }
+  return {update,reset,presentPreview:()=>selectPane('preview'),stageCanvasSelection};
 }

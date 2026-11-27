@@ -38,6 +38,8 @@ test('local Owner root becomes a real Forge MCP read port only after the Owner r
     }}));
   git(catalog,'add','.');
   git(catalog,'commit','-qm','canonical manifest fixture');
+  git(catalog,'branch','-M','main');
+  git(catalog,'update-ref','refs/remotes/origin/main','HEAD');
   checkout(local,REPO);
   fs.writeFileSync(path.join(local,'README.md'),'physical Forge Owner root\n');
   git(local,'add','README.md');git(local,'commit','-qm','Owner checkout fixture');

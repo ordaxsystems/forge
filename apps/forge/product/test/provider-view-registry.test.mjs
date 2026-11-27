@@ -135,18 +135,21 @@ test('malformed Run and unregistered worker do not acquire routing authority',()
   assert.equal(registry.activeRunCount,0);
 });
 
-test('Electron routes stage and streaming IPC only through registered per-worker Run context',async()=>{
+test('passive Electron drops provider stage and stream IPC without a registered Run context',async()=>{
   const fs=await import('node:fs');
   const url=await import('node:url');
   const path=await import('node:path');
   const main=fs.readFileSync(path.resolve(path.dirname(url.fileURLToPath(import.meta.url)),
     '../desktop/main.mjs'),'utf8');
-  // The scheduler supplies the physical worker and the exact immutable
-  // Run context; the old worker/liveRun source assertion predates this gate.
-  assert.match(main,/providerViews\.bindRun\(runWorker,runContext\)/);
-  assert.match(main,/providerViews\.unbindRun\(runWorker,runId\)/);
-  assert.match(main,/providerViews\.runForWorker\(registeredWorker\)/);
+  // Passive Electron registers an observational worker only. The registry
+  // still fences any stage/stream message unless an exact Run is bound.
+  assert.match(main,/providerViews\.register\(worker\)/);
+  assert.match(main,/worker=new EmbeddedChatWorker\(\{id:'primary',allowSend:false\}\)/);
+  assert.doesNotMatch(main,/providerViews\.bindRun\(/);
+  assert.match(main,/providerViews\.unbindRun\(candidate,active\.runId\)/);
+  assert.match(main,/providerViews\.runForWorker\(candidate\)/);
   assert.match(main,/providerViews\.runForSender\(event\.sender\)/);
+  assert.match(main,/if \(!fromWorker \|\| !routed \|\| !win \|\| win\.isDestroyed\(\)\) return/);
   assert.match(main,/const delta = fromWorker\.acceptStreamSnapshot\(snapshot\)/);
   assert.match(main,/taskId:routed\.taskId, runId:routed\.runId/);
 });

@@ -1,3 +1,5 @@
+> **REGISTRO HISTORICO — nao normativo.** Para trabalho atual, consulte [arquitetura canonica](../../../docs/ARCHITECTURE.md). Nao reativar caminhos ou politicas antigos.
+
 # Runtime Workspace Port v1 — contrato opcional do OrdaX Runtime
 
 > **ESCOPO ATUAL 2026-11-06:** este documento registra o contrato histórico de integração com o OrdaX Runtime/Platform para dispositivos externos. **Não é pré-requisito para arquivos locais do Forge no Windows.** O workspace próprio e o MCP Forge seguem [um único plano atual](FORGE-GPT-FIRST-ADMINISTRADOR-ROADMAP.md); dados Runtime/Platform abaixo são snapshots históricos, não autorização vigente.

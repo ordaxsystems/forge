@@ -8,16 +8,33 @@ import {providerSessionReport} from '../src/provider-compose-availability.mjs';
 
 const ready={auth_state:'session_present',composer_ready:true,health_observed:true,
   verification_required:false,active:false,response_generation_active:false};
-const invokeStatus=async health=>{
+const invokeStatus=async()=>{
+  let sessionHealthCalls=0;
   const service={
     requireAccess:()=>{},
-    read:()=>({providerExecutionAvailable:true,activeRuns:0}),
-    provider:{sessionHealth:typeof health==='function'?health:async()=>health}
+    authorize:()=>true,
+    store:{getWorkspaceSession:()=>null},
+    db:{prepare:()=>({all:()=>[],get:()=>({n:0})})},
+    workspace:{available:()=>false},repository:{available:()=>false},
+    provider:{sessionHealth:async()=>{sessionHealthCalls++;return ready;}}
   };
-  return OrchestratorService.prototype.invoke.call(service,{},'status',{});
+  service.read=(context,operation,input)=>
+    OrchestratorService.prototype.read.call(service,context,operation,input);
+  const status=await OrchestratorService.prototype.invoke.call(service,{
+    workspaceSessionId:'test',actorId:'test',clientId:'test'
+  },'status',{});
+  return {status,sessionHealthCalls};
 };
 
-test('installed transport never masquerades as authenticated provider',async()=>{
+test('Forge MCP status does not imply provider login or query provider health',async()=>{
+  const {status,sessionHealthCalls}=await invokeStatus();
+  assert.equal(status.engine,'passive-app');
+  assert.equal(status.providerExecutionAvailable,false);
+  assert.equal(Object.hasOwn(status,'providerSession'),false);
+  assert.equal(sessionHealthCalls,0);
+});
+
+test('provider session report is fail-closed and never proves identity',()=>{
   for(const [health,state,reason] of [
     [null,'unknown','unverified'],
     [{auth_state:'anonymous',composer_ready:false,health_observed:true},'anonymous','login_required'],
@@ -26,31 +43,31 @@ test('installed transport never masquerades as authenticated provider',async()=>
     [{...ready,composer_ready:false},'session_present','unverified'],
     [{...ready,verification_required:true},'session_present','verification']
   ]){
-    const status=await invokeStatus(health);
-    assert.equal(status.providerExecutionAvailable,true);
-    assert.equal(status.providerSession.authState,state);
-    assert.equal(status.providerSession.reason,reason);
-    assert.equal(status.providerSession.sendReady,false);
-    assert.equal(status.providerSession.identityVerified,false);
-    assert.equal(status.providerSession.loginRequired,reason==='login_required');
+    const report=providerSessionReport(health);
+    assert.equal(report.authState,state);
+    assert.equal(report.reason,reason);
+    assert.equal(report.sendReady,false);
+    assert.equal(report.identityVerified,false);
+    assert.equal(report.loginRequired,reason==='login_required');
   }
 });
-test('only positive observed composer reports readiness; never identity proof',async()=>{
-  const status=await invokeStatus(ready);
-  assert.equal(status.providerSession.sendReady,true);
-  assert.equal(status.providerSession.reason,'ready');
-  assert.equal(status.providerSession.healthObserved,true);
-  assert.equal(status.providerSession.identityVerified,false);
-  assert.deepEqual(Object.keys(status.providerSession).sort(),
+test('only a positive observed composer snapshot reports readiness',()=>{
+  const report=providerSessionReport(ready);
+  assert.equal(report.sendReady,true);
+  assert.equal(report.reason,'ready');
+  assert.equal(report.healthObserved,true);
+  assert.equal(report.identityVerified,false);
+  assert.deepEqual(Object.keys(report).sort(),
     ['schema','authState','healthObserved','composerReady','sendReady','reason','loginRequired','identityVerified'].sort());
 });
-test('failed/no available WebContents health probe is unverified, not logged in',async()=>{
-  const failure=await invokeStatus(async()=>{throw Error('renderer_unavailable');});
-  assert.equal(failure.providerSession.sendReady,false);
-  assert.equal(failure.providerSession.authState,'unknown');
-  assert.equal(failure.providerSession.reason,'unverified');
-  const missing=await invokeStatus(null);
-  assert.equal(missing.providerSession.sendReady,false);
+test('missing or failed WebContents health snapshot is unverified',()=>{
+  const missing=providerSessionReport(null);
+  const failed=providerSessionReport({auth_state:'unknown',composer_ready:false,health_observed:false});
+  for(const report of [missing,failed]){
+    assert.equal(report.sendReady,false);
+    assert.equal(report.authState,'unknown');
+    assert.equal(report.reason,'unverified');
+  }
 });
 test('global banner uses same fail-closed status including the Forjador layout',()=>{
   const html=readFileSync(fileURLToPath(new URL('../desktop/ui.html',import.meta.url)),'utf8');

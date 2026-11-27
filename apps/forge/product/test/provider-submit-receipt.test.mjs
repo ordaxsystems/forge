@@ -55,7 +55,7 @@ test('a missing or disabled button does not trigger Enter or duplicate sending',
   assert.equal(attempts,0);
 });
 
-test('a rejected durable intent happens before requestSubmit and is never classified as an attempted delivery',async()=>{
+test('a rejected durable intent blocks the legacy worker before submit, and passive Electron cannot dispatch it',async()=>{
   let requested=0,attemptAt=null,reads=0,waits=0;
   const onSubmissionIntent=async()=>{throw Error('provider_submission_intent_not_recorded');};
   const fire=async()=>{
@@ -80,8 +80,9 @@ test('a rejected durable intent happens before requestSubmit and is never classi
   const observedAttempt=source.indexOf("this.streamContext.submitAttemptAt = Date.now()");
   assert.ok(observedAttempt>observedIntent,'durable intent must precede attempt metrics');
   const main=fs.readFileSync(new URL('../desktop/main.mjs',import.meta.url),'utf8');
-  assert.match(main,/provider\.submission\.intent_rejected/);
-  assert.match(main,/return requireRecordedIntent\(intent\)/);
+  assert.match(main,/worker=new EmbeddedChatWorker\(\{id:'primary',allowSend:false\}\)/);
+  assert.match(worker,/provider_send_disabled_for_passive_app/);
+  assert.doesNotMatch(main,/worker\.sendPrompt\(|provider\.submission\.intent_rejected/);
 });
 
 test('new GPT chat with no previous user message passes a null baseline ID to durable submission',()=>{

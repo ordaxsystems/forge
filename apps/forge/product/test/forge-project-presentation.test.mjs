@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import {isForgeCanvasRoute} from '../src/forge-canvas-route.mjs';
 import {Store} from '../src/store.mjs';
 import {OrchestratorService} from '../src/orchestrator-service.mjs';
 import {ORCHESTRATOR_TOOLS} from '../src/forge-contract.mjs';
@@ -74,7 +75,8 @@ test('Forge MCP presents an existing Page and Task in one project-scoped SQLite 
   assert.equal(second.result.taskId,task.taskId);
   assert.equal(second.result.pageId,null);
   const preview=await f.invoke('project_presentation_set',{projectId:a.projectId,
-    view:'preview',taskId:task.taskId});
+    view:'preview',taskId:task.taskId,previewPath:'/ba/salvador'});
+  assert.equal(preview.result.previewPath,'/ba/salvador');
   assert.equal(preview.result.revision,3);
   assert.equal(preview.result.view,'preview');
   assert.equal(preview.result.taskId,task.taskId);
@@ -84,10 +86,16 @@ test('Forge MCP presents an existing Page and Task in one project-scoped SQLite 
     view:'preview',taskId:task.taskId}),/forge_presentation_task_scope_invalid/);
   await assert.rejects(f.invoke('project_presentation_set',{projectId:a.projectId,
     view:'preview',pageId:page.pageId}),/forge_presentation_page_view_required/);
+  for(const previewPath of ['//evil.example','https://evil.example','/../secret','/a?token=secret','/a#x','/a%2fb','/a\\b']){
+    await assert.rejects(f.invoke('project_presentation_set',{projectId:a.projectId,view:'preview',previewPath}),/forge_canvas_route_invalid/);
+  }
+  await assert.rejects(f.invoke('project_presentation_set',{projectId:a.projectId,view:'tasks',previewPath:'/ba'}),/forge_canvas_route_invalid/);
+  assert.equal(isForgeCanvasRoute('/ba\n'),false); // Direct Host validation; MCP string normalization trims whitespace.
   f.restart();
   const restored=(await f.invoke('project_activity',{projectId:a.projectId})).presentation;
   assert.equal(restored.revision,3);
   assert.equal(restored.view,'preview');
+  assert.equal(restored.previewPath,'/ba/salvador');
   assert.equal(restored.taskId,task.taskId);
   assert.equal(restored.source,'canonical_forge_sqlite');
   assert.equal(f.store.db.prepare('PRAGMA integrity_check').get().integrity_check,'ok');

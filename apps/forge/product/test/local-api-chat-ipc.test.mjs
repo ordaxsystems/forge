@@ -44,5 +44,6 @@ test('desktop has no external-model key, internal GPT dispatcher or alternate co
   assert.doesNotMatch(source,/coordinator:null|GROQ_API_KEY|api\.groq\.com/);
   assert.doesNotMatch(source,/const mcpApp='forge-mcp'|async function runTask\(|ownerDispatch|ordax:tasks:send/);
   assert.match(source,/createForgeLoopbackMcp/);
-  assert.match(source,/FORGE_APP_MCP_OPERATIONS/);
+  assert.match(source,/forgeLocalMcp\.start\(FORGE_APP_MCP_SCOPE/);
+  assert.match(source,/localOrchestratorMcp\.handle\(message\)/);
 });

@@ -170,3 +170,27 @@ test('gateway republishes persisted Owner tools after remote identity binds on r
   assert.equal(client.status().catalogDigest,forgeRemoteCatalogDigest(read));
   assert.equal(client.running,false,'registration must not start a parallel worker');
 });
+
+test('MCP status matches the authorized live catalog and revocation',async()=>{
+  let permitted=['status','app_view_status','repository_file_read'];
+  let denyRead=true;
+  const service={
+    requireAccess:(_ctx,op)=>{if(denyRead&&op==='repository_file_read')throw Error('denied');},
+    invoke:async()=>({tools:['forge_status','forge_app_view_status','forge_repository_file_read','forge_app_view_capture']})
+  };
+  const mcp=createOrchestratorMcp({service,getContext:()=>({}),allowedOperations:()=>permitted});
+  const call=(id,method,params)=>mcp.handle({jsonrpc:'2.0',id,method,params});
+  await call(1,'initialize',{protocolVersion:'2025-11-25',capabilities:{},clientInfo:{name:'test',version:'1'}});
+  await mcp.handle({jsonrpc:'2.0',method:'notifications/initialized'});
+  const check=async expected=>{
+    const list=(await call(2,'tools/list',{})).result.tools.map(tool=>tool.name);
+    const status=(await call(3,'tools/call',{name:'forge_status',arguments:{}})).result.structuredContent;
+    assert.deepEqual(status.tools,list);
+    assert.deepEqual([...list].sort(),[...expected].sort());
+  };
+  await check(['forge_status','forge_app_view_status']);
+  denyRead=false;
+  await check(['forge_status','forge_app_view_status','forge_repository_file_read']);
+  permitted=['status'];
+  await check(['forge_status']);
+});

@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {Store} from '../src/store.mjs';
 import {OrchestratorService} from '../src/orchestrator-service.mjs';
-import {FORGE_EXECUTOR_PROTOCOL,FORGE_MCP_INSTRUCTIONS,FORGE_SCOPED_MCP_INSTRUCTIONS,FORGE_EXECUTION_DISCIPLINE} from '../src/forge-executor-context.mjs';
+import {FORGE_EXECUTOR_PROTOCOL,FORGE_MCP_INSTRUCTIONS,FORGE_SCOPED_MCP_INSTRUCTIONS,FORGE_EXECUTION_DISCIPLINE,FORGE_VISUAL_TOOL_DISCIPLINE} from '../src/forge-executor-context.mjs';
 import {FORGE_LOCAL_MCP_OPERATIONS} from '../src/forge-loopback-mcp.mjs';
 import {ORCHESTRATOR_TOOLS} from '../src/forge-contract.mjs';
 import {createOrchestratorMcp} from '../src/orchestrator-mcp.mjs';
@@ -100,6 +100,16 @@ test('all Forge context surfaces share one operational discipline without confer
     assert.equal(FORGE_SCOPED_MCP_INSTRUCTIONS.split(rule).length,2);
   }
   assert.equal(FORGE_EXECUTOR_PROTOCOL.safety.modelCanCreateGrants,false);
+});
+
+test('visual MCP guidance requires the exact operation to be present in the live catalog',()=>{
+  assert.equal(FORGE_EXECUTOR_PROTOCOL.guidanceRevision,'2026-11-26.1');
+  assert.ok(FORGE_EXECUTOR_PROTOCOL.flow.includes(FORGE_VISUAL_TOOL_DISCIPLINE));
+  assert.ok(FORGE_MCP_INSTRUCTIONS.includes(FORGE_VISUAL_TOOL_DISCIPLINE));
+  assert.ok(FORGE_SCOPED_MCP_INSTRUCTIONS.includes(FORGE_VISUAL_TOOL_DISCIPLINE));
+  assert.match(FORGE_VISUAL_TOOL_DISCIPLINE,/current tools\/list/);
+  assert.match(FORGE_VISUAL_TOOL_DISCIPLINE,/only when that exact name appears/);
+  assert.match(FORGE_VISUAL_TOOL_DISCIPLINE,/If the needed operation is absent, do not dispatch it/);
 });
 
 

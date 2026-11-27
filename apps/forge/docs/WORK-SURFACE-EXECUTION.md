@@ -1,3 +1,5 @@
+> **REGISTRO HISTORICO — nao normativo.** Para trabalho atual, consulte [arquitetura canonica](../../../docs/ARCHITECTURE.md). Nao reativar caminhos ou politicas antigos.
+
 # ORCHESTRATOR — missão de Work Surface e Preview (evidência histórica)
 
 > **PRIORIDADE DE PRODUTO ATUALIZADA — 2026-11-06:** resultados de preview e testes descritos aqui conservam sua proveniência, mas qualquer instrução de Groq como coordenador obrigatório ou pasta isolada como destino final foi substituída pelo [plano único Forge GPT-first](FORGE-GPT-FIRST-ADMINISTRADOR-ROADMAP.md). Não reabrir PRs antigas nem confundir previsão com efeito verificado.

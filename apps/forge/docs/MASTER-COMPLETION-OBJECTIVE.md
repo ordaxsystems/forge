@@ -1,3 +1,5 @@
+> **REGISTRO HISTORICO — nao normativo.** Para trabalho atual, consulte [arquitetura canonica](../../../docs/ARCHITECTURE.md). Nao reativar caminhos ou politicas antigos.
+
 > **REFERÊNCIA HISTÓRICA — substituída na direção do produto em 2026-11-06.** A única arquitetura e sequência executiva vigentes estão em [Forge GPT-first — plano canônico](FORGE-GPT-FIRST-ADMINISTRADOR-ROADMAP.md). Dados de PR/CI/E2E abaixo são evidências datadas; NÃO reativar Groq obrigatória, instância por projeto, caminhos privados como destino final ou dependência Runtime externo para arquivos locais. O código e as provas atuais determinam o que já funciona.
 
 > **Checkpoint de reestruturação alpha.20 (31/10/2026):** naquele momento, a prioridade era certificar o chat do Orquestrador com coordenador Groq no Windows e envio a GPT Web apenas na frente de trabalho. Este bloco preserva somente a decisão e a evidência daquela revisão; **não** define a arquitetura atual. A direção vigente está exclusivamente no [plano Forge GPT-first](FORGE-GPT-FIRST-ADMINISTRADOR-ROADMAP.md).

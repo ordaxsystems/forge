@@ -9,6 +9,7 @@ import {forgeExternalProcessEnvironment} from './forge-external-process-environm
 import {FORGE_NATIVE_OAUTH_CLIENT_ID} from './forge-product-session.mjs';
 import {canonicalForgeGitHubRepository,canonicalForgeGitHubRemote} from './forge-github-repository-identity.mjs';
 import {readDedicatedForgeProject} from './forge-dedicated-project.mjs';
+import {forgeCatalogUnavailableError} from './forge-edition-repository-catalog.mjs';
 
 const execFileAsync=promisify(execFile);
 const GIT_IDENTITY_COMMANDS=[['rev-parse','--show-toplevel'],['remote','get-url','origin'],['rev-parse','--verify','HEAD']];
@@ -68,7 +69,7 @@ export class ForgeLocalRepositoryOwnerBindings {
       throw Error('forge_local_repository_project_scope_denied');
     if(catalog?.available!==true||catalog.checkedOrigin!==true||
        !catalog.repositories?.some(x=>x.repo===repository))
-      throw Error('forge_local_repository_catalog_unverified');
+      throw forgeCatalogUnavailableError(catalog,'forge_local_repository_catalog_unverified');
     const state=this.session.status();
     if(!this.trust.isAppTrusted()||state?.connected!==true||
        state.mode!=='oauth'||state.clientId!==FORGE_NATIVE_OAUTH_CLIENT_ID)

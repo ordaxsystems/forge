@@ -152,6 +152,7 @@
             <span>O serviço local continua ativo se esta aba for fechada.</span>
             <button id="hostBrowserShutdown" type="button">Encerrar serviço</button>
             <span id="hostBrowserShutdownStatus" role="status" aria-live="polite"></span>
+            <small>A leitura MCP da interface usa a autorizacao Owner do Host.</small>
           </div>
         </details>
       </footer>
@@ -165,8 +166,8 @@
           <p>Acompanhamento dos dados persistidos pelo Forge MCP.</p></div>
           <span class="fd-readonly">● Consulta e apresentação</span>
         </header>
-        <div class="fd-mcp-presentation" aria-label="Apresentação controlada pelo Forge MCP">
-          <label><input id="fdPresentationFollow" type="checkbox" checked/> Seguir navegação do GPT</label>
+        <div class="fd-mcp-presentation" aria-label="Última apresentação solicitada pelo Forge MCP">
+          <label><input id="fdPresentationFollow" type="checkbox" checked/> Seguir GPT</label>
           <label id="fdLiveFollowWrap" class="fd-follow-toggle" hidden><input id="forgeLiveFollow" type="checkbox" checked/> Seguir arquivo</label>
           <span id="fdPresentationStatus" role="status" aria-live="polite">Aguardando instrução visual do Forge MCP</span>
         </div>
@@ -174,41 +175,42 @@
           <div class="fd-workbench-columns">
             <section class="fd-card fd-workbench-conversation" aria-label="Relatos e trabalho do GPT">
               <header class="fd-workbench-conversation-head">
-                <div><span class="fd-workspace-eyebrow">GPT / FORGE MCP</span>
-                <h3>Conversa de trabalho</h3>
-                <p>Relatos que o GPT publica na Task pelo Forge MCP. Não é uma cópia automática do ChatGPT.</p></div>
+                <div><h3>Atividade do GPT</h3>
+                <p id="forgeLiveTaskContext" class="fd-live-task-context" aria-live="polite">Nenhuma Task selecionada</p></div>
                 <span id="forgeLiveNarrationStatus" role="status" aria-live="polite">Consultando registros...</span>
               </header>
-              <details class="fd-live-summary" open><summary>Estado do trabalho</summary>
+              <details class="fd-live-summary"><summary>Estado, plano e checkpoint</summary>
                 <section id="forgeLiveWorkSummary" aria-label="Estado observado no Forge MCP" aria-live="polite"></section>
               </details>
-              <ol id="forgeLiveNarrationList" class="fd-workbench-messages" aria-label="Atualizações persistidas pelo GPT"></ol>
-              <button id="forgeLiveNarrationOlder" class="fd-workbench-older" type="button" hidden>Carregar relatos anteriores</button>
+              <ol id="forgeLiveNarrationList"  class="fd-workbench-messages" aria-label="Atualizações persistidas pelo GPT"></ol>
+              <button id="forgeLiveNarrationOlder" class="fd-workbench-older" type="button" hidden>Ver histórico anterior</button>
               <form id="forgeLiveUserNoteForm" class="fd-workbench-user-note" aria-label="Registrar solicitação no Forge">
-                <label for="forgeLiveUserNoteText">Escrever para a Task</label>
-                <textarea id="forgeLiveUserNoteText" name="note" rows="3" minlength="1" maxlength="2000" placeholder="Escreva o que precisa ser feito no projeto..." required></textarea>
+                <label for="forgeLiveUserNoteText">Solicitar alteração</label>
+                <textarea id="forgeLiveUserNoteText" name="note" rows="3" minlength="1" maxlength="2000" placeholder="O que você quer alterar no projeto?" required></textarea>
                 <div class="fd-workbench-user-note-actions">
                   <span id="forgeLiveUserNoteStatus" role="status" aria-live="polite">Selecione uma Task. A anotação fica no Forge e pode ser lida pelo GPT via MCP.</span>
-                  <button id="forgeLiveUserNoteSend" type="submit" disabled>Registrar solicitação</button>
+                  <button id="forgeLiveUserNoteSend" type="submit" disabled>Registrar na Task</button>
                 </div>
               </form>
-              <p class="fd-workbench-composer-note">Mensagens do usuário ficam registradas na Task. O GPT lê pelo Forge MCP e publica atualizações aqui. Este formulário <strong>não</strong> inicia execução nem envia automaticamente ao ChatGPT.</p>
+
             </section>
             <section class="fd-workbench-inspector" aria-label="Editor, prévia e evidências do trabalho">
-              <nav class="fd-inspector-tabs" role="tablist" aria-label="Painel de visualização">
+              <div class="fd-inspector-toolbar"><nav class="fd-inspector-tabs" role="tablist" aria-label="Painel de visualização">
                 <button id="fdInspectorEditorTab" class="active" type="button" role="tab" aria-selected="true" aria-controls="forgeLiveEditorPane">Editor</button>
-                <button id="fdInspectorPreviewTab" type="button" role="tab" aria-selected="false" aria-controls="forgeLivePreviewPane">Prévia</button>
+                <button id="fdInspectorPreviewTab" type="button" role="tab" aria-selected="false" aria-controls="forgeLivePreviewPane">Canvas</button>
                 <button id="fdInspectorEvidenceTab" type="button" role="tab" aria-selected="false" aria-controls="forgeLiveEvidencePane">Evidências</button>
               </nav>
+              <div class="fd-canvas-layout" aria-label="Tamanho do painel"><label for="forgeCanvasWidth">Largura</label><input id="forgeCanvasWidth" type="range" min="45" max="68" value="60" aria-label="Largura do Canvas em porcentagem"><output id="forgeCanvasWidthValue" for="forgeCanvasWidth">60%</output><button id="forgeCanvasFocus" type="button" aria-pressed="false">Expandir</button></div></div>
               <div id="forgeLiveEditorPane" class="fd-inspector-pane" role="tabpanel" aria-labelledby="fdInspectorEditorTab">
             <section id="forgeLiveDocuments" class="fd-card fd-live-documents" aria-label="Editor de arquivos compartilhados" hidden>
               <div class="fd-live-documents-head">
-                <div><h3>Editor compartilhado</h3><p>Rascunho real do Forge MCP, antes do salvamento no projeto.</p></div>
+                <div><h3>Editor compartilhado</h3><p>Rascunho real · Forge MCP</p></div>
                 <span id="forgeLiveDocumentStatus" role="status" aria-live="polite">Nenhum arquivo aberto</span>
               </div>
-              <label for="forgeLiveDocumentSelect">Arquivo em edição</label>
+              <label class="fd-document-label" for="forgeLiveDocumentSelect">Arquivo aberto</label>
               <select id="forgeLiveDocumentSelect" aria-label="Selecionar arquivo compartilhado"></select>
               <textarea id="forgeLiveDocumentText" aria-label="Texto real do rascunho compartilhado" readonly spellcheck="false" rows="18"></textarea>
+              <small id="forgeLiveDocumentScope" class="fd-live-document-scope" hidden></small>
               <small id="forgeLiveDocumentEvidence">O GPT aplica os lotes pelo Forge MCP. O arquivo físico só muda após salvamento verificado.</small>
             </section>
               </div>
@@ -439,11 +441,11 @@
         </div>
       </section>
       <section id="previewPanel" class="right-pane-panel preview-panel" role="tabpanel" aria-labelledby="previewPaneTab" hidden>
-        <div id="previewStateCard" class="preview-state-card"><span class="eyebrow">Preview do projeto</span><h3>O resultado aparecerá aqui</h3><p>A prévia exibe somente HTML realmente recebido e verificado pelo Forge. Nenhum site fictício é mostrado.</p><span id="previewRuntimeState" class="preview-runtime-state">Aguardando conexão do Runtime</span></div>
+        <div id="previewStateCard" class="preview-state-card"><span class="eyebrow">CANVAS DO PROJETO</span><h3 id="previewStateTitle">Aguardando o servidor DEV</h3><p id="previewStateDescription">O Forge abrirá a página real assim que um processo autorizado e sua porta forem verificados.</p><span id="previewRuntimeState" class="preview-runtime-state" role="status" aria-live="polite">Nenhum preview verificado disponível</span><button id="forgeCanvasRecheck" type="button" class="forge-canvas-recheck">Verificar conexão do preview</button></div>
       </section>
       <section id="executionOverview" class="execution-overview right-pane-panel" role="tabpanel" aria-labelledby="executionPaneTab" aria-label="Observatório passivo do Forge MCP">
         <section id="workSurfacePreview" class="work-surface-preview" aria-label="Prévia visual do resultado" hidden>
-          <header class="work-surface-heading"><div><span class="eyebrow">RESULTADO DO PROJETO</span><strong id="workSurfaceFilename">index.html</strong></div><span id="workSurfaceProof">HTML verificado</span><button id="workSurfaceRefresh" type="button" title="Reverificar index.html da pasta do projeto" hidden>Atualizar</button><button id="workSurfaceModeToggle" type="button" title="Alternar prévia interativa e visual">Somente visual</button></header>
+          <header class="work-surface-heading"><div><span class="eyebrow">RESULTADO DO PROJETO</span><strong id="workSurfaceFilename">index.html</strong></div><span id="workSurfaceProof">HTML verificado</span><button id="workSurfaceRefresh" type="button" title="Reverificar a prévia do projeto" hidden>Atualizar</button><button id="workSurfaceModeToggle" type="button" title="Alternar prévia interativa e visual">Somente visual</button></header>
           <div id="workSurfaceVersionBar" class="work-surface-version-bar" hidden>
             <label for="workSurfaceVersion">Versão local</label>
             <select id="workSurfaceVersion" aria-label="Selecionar versão HTML verificada"></select>

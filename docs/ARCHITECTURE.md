@@ -1,90 +1,99 @@
-# Arquitetura canônica do Forge — evolução multi-edição
+# Forge — arquitetura e funcionamento canônicos
 
-**Atualização de produto 23/11/2026:** o Forge é nossa alternativa própria ao ChatGPT Spaces, com execução observável por GPT/Forge MCP. **Space lógico corresponde ao projeto já existente**; Pages persistem no SQLite canônico, sem segundo banco/autoridade. Esta camada é descrita em [Forge Spaces + Pages — roadmap](SPACES-PAGES-ROADMAP.md). As edições dedicadas permanecem restritas aos seus projetos autorizados; API de Pages em código não significa UI nem instalação homologadas.
+Revisão 26/11/2026. Referência normativa de funcionamento para usuários, desenvolvedores e IA. Schemas, código e testes definem o contrato executável; estado operacional vem de catálogo, Git e recibos atuais. Histórico no Git, não em instruções concorrentes.
 
-## Autoridade de produto
+## 1. Produto e conexões
 
-O Forge é um **produto independente** com uma fonte Git. Edições são configurações isoladas do mesmo núcleo, não forks permanentes. O projeto administrado pelo Forge não é proprietário do Forge. Código do Achegue-se e do OrdaX permanece nos seus respectivos repositórios.
+Forge é ambiente persistente de trabalho e desenvolvimento assistido por GPT, independente de ChatGPT Spaces. Space lógico = Project. Edições são composições do mesmo código com perfil/projeto isolado, não forks nem bancos por conversa. Achegue-se e OrdaX OS permanecem em seus repositórios.
 
-```text
-GPT Chat A / GPT Chat B / demais clientes autorizados
-                  |
-            Forge MCP único
-    (ferramentas + claims + recibos)
-                  |
-     Core / armazenamento transacional
-            + leituras/eventos
-                  |
-         Forge App / Forge Git
-       (visualizadores, sem executor)
-                  |
-        seleção explícita de edição
-      /                          \
- Forge OrdaX                Forge Achegue-se
- projeto, dados, grants     projeto, dados, grants
- e workspace isolados      e workspace isolados
+```mermaid
+flowchart LR
+  GPT[GPT / cliente MCP] --> Gateway[Forge Remote Gateway]
+  Gateway --> MCP[Forge MCP]
+  MCP --> Core[OrchestratorService]
+  Core <--> DB[(SQLite da edição)]
+  Core --> Owner[Owner ports: Git, documentos, processos]
+  Owner --> Repo[Checkout do projeto]
+  Owner --> DEV[Servidor DEV]
+  Core <--> Host[Node Host / HTTP + SSE]
+  Host <--> UI[Forge UI: trabalho, editor, Pages]
+  UI <--> Canvas[Wrapper isolado]
+  Canvas <--> DEV
+  Maint[DEV local do Forge (OrdaX MCP opcional)] --> Host
 ```
 
-`packages/edition-config` é a autoridade declarativa de edição. `editions/*/edition.json` identifica destino e namespace local. Estes arquivos **não criam** sessões, não concedem ferramentas e não comprovam que a edição esteja pronta.
+## 2. Mapa de módulos
 
-## Fronteiras que não devem ser violadas
+Caminhos relativos a apps/forge/product/ salvo indicação.
 
-- **Forge MCP:** único catálogo genérico de ferramentas de arquivos, Git, terminal, processos, gestão de Tasks, memória e recibos; execução apenas por capacidades reais e escopo autorizado.
-- **Forge App/Core:** banco local/SQLite, CAS e transações, renderização e projeção; migrar os caminhos históricos que executam trabalho para o MCP, com E2E.
-- **Forge Git:** cliente de transporte/leitura/visualização, jamais outro planejador, executor ou ledger.
-- **Edição:** nome, projeto, localização de dados, adaptadores aplicáveis; estado sempre segregado.
-- **Adaptadores:** lógica específica de OrdaX ou Achegue-se fora do núcleo genérico; interfaces explícitas e testáveis.
-- **Outros repositórios:** `ordax-os`, `ordax-runtime`, `ordax-platform` e `acheguese` continuam owners independentes.
+| Camada | Autoridade de código |
+| --- | --- |
+| Core e SQLite | src/store.mjs, src/orchestrator-service.mjs |
+| Catálogo e validação MCP | src/forge-contract.mjs, src/orchestrator-mcp.mjs |
+| Gateway | src/forge-remote-mcp-owner.mjs, src/forge-remote-gateway-client.mjs |
+| Edição e isolamento | editions/<id>/edition.json na raiz; src/forge-edition-config.mjs, src/forge-dedicated-project.mjs; packages/edition-config apenas reexporta parser |
+| Checkout, Git e processos | src/forge-edition-repository-catalog.mjs, src/forge-local-repository-owner-bindings.mjs, src/forge-repository-owner-read-port.mjs, src/forge-repository-owner-process-port.mjs |
+| Host e UI | host/host-application.mjs, host/host-browser-server.mjs, desktop/host-browser-bridge.js, desktop/ui.js |
+| Documentos e editor | src/forge-shared-documents.mjs, desktop/forge-shared-document-ui.mjs, desktop/forge-workbench-panels.mjs |
+| Pages | src/forge-project-pages.mjs, desktop/forge-pages-ui.mjs; [contrato](SPACES-PAGES-ROADMAP.md) |
+| Claims, apresentação, memória e continuidade | src/forge-work-claims.mjs, src/forge-project-presentation.mjs, src/forge-project-activity-view.mjs, src/forge-project-handoff-view.mjs, src/forge-project-memory-view.mjs |
+| Canvas | src/forge-canvas-route.mjs, src/forge-canvas-selection.mjs, src/forge-canvas-vite.mjs; [contrato](FORGE-CANVAS.md) |
+| Forge Git | apps/forge-git/ na raiz; consumidor, não executor/ledger paralelo |
+| OrdaX MCP | Canal opcional para manutenção/testes do Forge; checkout local e outros canais DEV autorizados também são válidos. Nunca é writer alternativo do Achegue-se. |
 
-## Evidência e memória
+workspace.json de cada edição é mapa de referências para o repositório do produto, não cópia de seu estado. O Achegue-se possui suas próprias autoridades de rotas, módulos, lifecycle e capacidades.
 
-O GPT mantém pelo Forge MCP todo estado operacional relevante: Tasks, dependências, planejamento, progresso, Pages, documentação, decisões, memória, evidências e handoff. Atualiza registros estáveis após mudanças relevantes e antes da liberação da Task; não transfere manutenção rotineira ao usuário. O App apresenta e persiste os dados, sem iniciar trabalho autônomo. O painel Estado do trabalho deriva escopo, reserva, checkpoint, rascunhos e evidências das projeções já carregadas pelo editor; apresenta objetivo, DAG de Tasks, dependências e aceitação canônica usando a leitura work_plan já realizada pelo orquestrador, sem nova consulta ou novo armazenamento; não infere porcentagens, execução do GPT nem atribui recibos históricos do projeto a uma Task sem prova. O histórico apresenta a projeção project_activity existente; os eventos do Core acionam atualização coalescida de Tasks, memória, evidências e Pages visíveis, preservando rascunhos humanos. O plano distingue candidatos do DAG de Runs de claimCandidates: a admissão reutiliza a política de claim, exclui reservas e efeitos pendentes, sem transformar claim em Run ou aceitação. Handoff conserva recibos históricos e distingue um efeito bloqueante de uma falha pré-spawn comprovada que não bloqueia nova reserva; nunca permite replay. A aceitação MCP-first de um marco exclusivo de validação exige contrato imutável declarado em work_create (repositório, HEAD, digest do comando), recibo nativo de processo exato concluído com código zero, checkout limpo antes e no aceite, grants vigentes e claim legítimo. work_accept usa o ledger existente e não fabrica Run; não certifica implementação, integração Git nem publicação. Tasks gerais existentes não podem ser reclassificadas para encerrar artificialmente. O mesmo work_accept suporta marcos delimitados de implementação local declarados na criação por integrationBaseSha, integrationPaths, validationRepository e validationArgv: exige recibos de escrita da Task no checkout/base exatos, ancestralidade Git, main local limpa, conjunto exato de paths alterados, blobs Git idênticos ao readback e processo de teste declarado concluído. Até 64 paths por marco, com leitura em lote no mesmo Owner/broker e recibos individuais. Se integrationRequireRemoteMain=true foi declarado antes do trabalho, o mesmo aceite exige leitura viva de origin refs/heads/main via Git e grants READ/PROCESS, HEAD exato, escopo revalidado e observação persistida; ref local origin/main não serve. A observação é histórica, não prova quem publicou, HEAD atual, deploy, qualidade semântica ou publicação de deploy. Entregas multi-repositório usam Tasks por owner/repositório e dependências no DAG existente, sem aceite global artificial. A orientação executável vigente está em forge-executor-context.mjs; autorização e recibos permanecem independentes.
+## 3. Identidade e autoridade DEV
 
-Um checkpoint, handoff ou memória não é verdade definitiva. Antes de retomar, confrontar com Git, filesystem, processo, PR e recibos atuais. Claims expirados não autorizam repetir efeito incerto. Nenhum chat é identificado por aba, URL ou rótulo não atestado.
+Reutilizar OAuth/Owner e grants reais existentes. Eliminar confirmações redundantes, inclusive autorização de leitura por aba. Não inventar acesso, conceder acesso cross-project por manifest ou copiar credenciais. Identidade do checkout, escopo, CAS, recibos, isolamento e integridade são invariantes técnicos, não aprovações repetidas. Produção tem política própria, ainda não homologada.
 
-## Migração física
+Node Owner Achegue-se compõe READ/WRITE/PROCESS do checkout autorizado. Browser não é autoridade de arquivos. Operações ordax_* não são herdadas pela edição Achegue-se. Perfil Windows protegido fornece a sessão existente. Uma instância e SQLite por edição; código compartilhado. Electron mantém suas portas nativas quando presentes.
 
-Hoje os módulos de MCP/execução ainda residem em `apps/forge/product/src`, incluindo arquivos específicos de OrdaX, e o Forge App possui rotas históricas de execução. A nova configuração de edições é real e testada, mas **não** significa que o Forge Achegue-se já executa tarefas nem que o MCP está universalizado. O corte exige extrair contratos genéricos sem copiar implementações e adaptar os consumidores existentes com testes E2E.
+## 4. Entidades e relações
 
-Leia `docs/CUTOVER.md` para a sequência executável e gates.
+| Entidade | Identidade e persistência |
+| --- | --- |
+| Project/Space | Project ID dentro do perfil; lab_projects |
+| Task | Task ID no projeto; histórico, repositórios atribuídos, execução e evidências |
+| Claim | Geração e token privado; uma concessão vigente por Task, não prova identidade do chat |
+| Page | Page ID, Markdown, revisão/hash, histórico e vínculos com Tasks |
+| Documento compartilhado | Projeto + Task + repo + caminho; base SHA/HEAD, rascunho, revision, savedRevision, eventos |
+| Apresentação | Cursor persistido para Task, arquivo, view e rota; não concede grants |
+| Recibo | requestId idempotente, commandId, operação e estado; lab_command_receipts |
+| Processo | processId, Task, repo, HEAD e porta DEV declarada; listener não prova DOM |
+| Memória | Contexto persistido, não substitui inspeção atual |
 
-## Composicao das edicoes no runtime
+## 5. Operação da interface e do agente
 
-O manifesto versionado traz `id`, `primaryRepository`, `profile`, `mcp` e metadados do projeto dedicado. A regra e sempre escolher a edicao explicitamente. O parser pertence ao produto `apps/forge/product/src/forge-edition-config.mjs`, para existir tambem dentro do pacote Electron. `packages/edition-config` nao duplica implementacao.
+Três colunas: navegação do projeto, conversa de trabalho, Editor/Canvas/Evidências. Usuário registra solicitação na Task; GPT lê pelo Forge MCP, sem envio automático pelo App. Rascunho humano não enviado é efêmero; rascunho de código é persistido no Core. Seguir arquivo/navegação são preferências, independentes do contexto da Task. Pages organizam conhecimento, não substituem Git nem efeitos.
 
-`activateDedicatedForgeProject(service, edition)` utiliza o mesmo SQLite Store, `lab_projects`, `tasks`, `lab_command_receipts` e mecanismos de transacao/claims da edicao OrdaX. O escopo e persistido por perfil; a leitura falha se o projeto real nao coincidir. Nenhuma opcao de edicao cria um grant.
+Fluxo: descobrir instância/catálogo; ler handoff; retomar Task existente; claim; confirmar repo/HEAD e alterações; apresentar rota/arquivo; abrir documento; aplicar lotes CAS; salvar; readback, testes, resultado visual; progresso/evidência. Para alterações no Achegue-se, exclusivamente repository_document_* do Forge MCP, nunca GitHub ou OrdaX como writer. Não repetir efeito incerto. O GPT mantém pelo Forge MCP todo estado operacional relevante: Tasks, dependências, planejamento, progresso, Pages, documentação, decisões, memória, evidências e handoff. Atualiza registros estáveis após mudanças relevantes e antes da liberação da Task; não transfere manutenção rotineira ao usuário. O App apresenta e persiste os dados, sem iniciar trabalho autônomo. O painel Estado do trabalho deriva escopo, reserva, checkpoint, rascunhos e evidências das projeções já carregadas pelo editor; apresenta objetivo, DAG de Tasks, dependências e aceitação canônica usando a leitura work_plan já realizada pelo orquestrador, sem nova consulta ou novo armazenamento; não infere porcentagens, execução do GPT nem atribui recibos históricos do projeto a uma Task sem prova. O histórico apresenta a projeção project_activity já existente; os eventos do Core acionam atualização coalescida de Tasks, memória, evidências e Pages visíveis, preservando rascunhos humanos. O plano distingue candidatos do DAG de Runs de claimCandidates: a admissão reutiliza a política de claim, exclui reservas e efeitos pendentes, sem transformar claim em Run ou aceitação. Handoff conserva recibos históricos e distingue um efeito bloqueante de uma falha pré-spawn comprovada que não bloqueia nova reserva; nunca permite replay. A aceitação MCP-first de um marco exclusivo de validação exige contrato imutável declarado em work_create (repositório, HEAD, digest do comando), recibo nativo de processo exato concluído com código zero, checkout limpo antes e no aceite, grants vigentes e claim legítimo. work_accept usa o ledger existente e não fabrica Run; não certifica implementação, integração Git nem publicação. Tasks gerais existentes não podem ser reclassificadas para encerrar artificialmente. O mesmo work_accept suporta marcos delimitados de implementação local declarados na criação por integrationBaseSha, integrationPaths, validationRepository e validationArgv: exige recibos de escrita da Task no checkout/base exatos, ancestralidade Git, main local limpa, conjunto exato de paths alterados, blobs Git idênticos ao readback e processo de teste declarado concluído. Até 64 paths por marco, com leitura em lote no mesmo Owner/broker e recibos individuais. Se integrationRequireRemoteMain=true foi declarado antes do trabalho, o mesmo aceite exige leitura viva de origin refs/heads/main via Git e grants READ/PROCESS, HEAD exato, escopo revalidado e observação persistida; ref local origin/main não serve. A observação é histórica, não prova quem publicou, HEAD atual, deploy, ou qualidade semântica. Entregas multi-repositório usam Tasks por owner/repositório e dependências no DAG existente, sem aceite global artificial. A orientação executável vigente está em forge-executor-context.mjs; regras de autorização e recibos permanecem independentes.
 
-O Node Host de desenvolvimento so seleciona edicao fora do Owner Core, com `--forge-edition=<id>` e perfil separado. A edicao Achegue-se utiliza o mesmo codigo de App/Core mas permanece sem acesso a filesystem/Git/terminal/Runtime ate o MCP oferecer ports nativos e autorizacao proprios. Operacoes `ordax_*` sao rejeitadas fora da edicao OrdaX. O caminho atual e uma etapa implementada de isolamento e nao o estado final do MCP universal.
 
-## MCP universal: GitHub repository identity (2026-11-22)
+## 6. Inicialização e recuperação
 
-As operacoes genericas repository_* e work_repositories_set aceitam agora identidades canonicas de repositorios GitHub, sem o prefixo OrdaX. O modulo unico forge-github-repository-identity.mjs valida identidade e origem Git. Os mesmos ForgeLocalRepositoryOwnerBindings, ForgeRepositoryOwnerReadPort e ForgeRepositoryOwnerProcessPort continuam donos de vinculo fisico, autorizacao por projeto/Task, atestacao, CAS e recibos. Nao foi introduzido um segundo MCP, executor ou banco de claims.
+Na raiz do Forge, launcher de janela: apps/forge/product/scripts/open-edition-ui.ps1 -Edition acheguese -NoHostStart. Para iniciar Host Owner autorizado, omitir NoHostStart e informar RepositoryRoot do checkout já vinculado. Não reaplicar aprovações iniciais se o vínculo existente é válido. O launcher identifica edição e reutiliza Host/janela; fecha somente a janela dedicada obsoleta se a origem mudar. Um Core existente ainda sem listener é tratado como inicialização pendente: o launcher aguarda prontidão em vez de criar outro processo. Se o filho recém-iniciado sair, informa seu exit code; o lock de perfil continua sendo a autoridade final de instância única. A seleção de Node fixa um único caminho retornado por Get-Command e inicia o Host sem janela de console. Node mínimo 22.13; lock de perfil impede segundo Core.
 
-O catalogo forge-edition-repository-catalog.mjs e o adaptador neutro da edicao. Um checkout deve ser selecionado pelo Owner de maneira explicita. O catalogo revalida raiz canonica, origem Git e HEAD; antes dessa verificacao declara indisponibilidade. Mesmo com checkedOrigin=true, read/write/process permanecem sem grant ate os gates de identidade e consentimento reais. A composicao do Node Host usa este catalogo sem conceder poderes ao browser. As operacoes ordax_* continuam especificas do OrdaX e nao aparecem no catalogo Achegue-se.
+Servidor DEV: iniciado pelo Forge MCP na Task, argv explícito e previewPort. Adaptador Vite recebe origem atual do Host e projectId. Mudança só de UI estática exige recarregar janela. Alteração no Core/adaptador em memória exige checkpoint, stop confirmado do Vite pelo Forge, shutdown autenticado, launcher canônico, catálogo novo e novo processo com origem atual. Restart preserva SQLite, não transfere propriedade do processo antigo. Não matar processos desconhecidos, duplicar servidor ou reconstruir sem necessidade.
 
-O teste forge-generic-repository.test.mjs exercita um Git temporario com origem Achegue-se, reivindicacao de Task, associacao de repositorio, autorizacao simulada do Owner com as classes reais e chamada JSON-RPC MCP de leitura. Ele tambem cobre rejeicao de origem adulterada, ausencia de grants e catalogo especifico do OrdaX. Nao confundir este fixture com acesso real ao repositorio privado do usuario.
+## 7. Evidências e diagnóstico
 
-## Node Owner remoto e identidade compartilhada
+Consultar forge_status, o catálogo e tools/list atual; project_handoff/work_get; command_get; repository_git_status; repository_process_status/logs. Só chamar app_ui_inspect, forge_app_ui_* ou forge_project_view_* quando o nome exato aparecer em tools/list na conexão selecionada; texto de discovery não publica ferramenta. Identidade, estado persistido, readback físico, teste, DOM e pixels são evidências distintas. Ausência/incerteza deve ser informada. Candidato local e instalação ativa são revisões distintas até prova.
 
-A autenticação do computador é uma identidade de conta única lida do perfil Windows protegido com DPAPI. Um Forge por projeto usa uma instância separada no mesmo Forge Remote Gateway e uma base SQLite distinta. O arquivo de sessão OAuth não é copiado; ele é consultado no perfil de origem autorizado. O consentimento da instância edição é local, separado e depende do comando Owner explícito. Ferramentas SQLite trabalham com Task/claim/projeto da própria edição. Operações de arquivos, Git e processos permanecem indisponíveis até as portas físicas e grants específicos serem ligados por um Owner verificado. Nunca transformar autenticação em permissão.
+## 8. Estado e aceitação
 
-## Um único Owner para leitura de repositórios por edição
+- Estado live do Forge Achegue-se alpha.48, revalidado em 26/11/2026 23:42 UTC: catálogo com 43 ferramentas; `forge_app_ui_inspect` está publicado e respondeu após reinício do Host. O projeto tem uma Task, zero Runs, nenhum root/Owner repository/read/write/process port e um recibo histórico `uncertain` preservado sem replay. A inspeção UI é read-only; não concede acesso ao produto nem valida pixels nativos por si só.
+- Commit b749591: inspeção de componentes Canvas implementada/testada em fixture, ainda precisa ativação e prova operacional.
+- HMR real, interação autônoma mais ampla, captura visual e estabilidade prolongada não homologadas.
+- Pages: API e UI implementadas; ver contrato e gates específicos.
+- Distribuição comercial e cutover global não certificados; ver [Cutover](CUTOVER.md).
+- Em 26/11/2026 15:43 UTC, Forge MCP `0.2.0-alpha.48` confirmou catálogo de 42 ferramentas, digest `d601e02d29d632e6a1978929aacbad33823f5ec77711eb2e96ed08e4ef479f5f`, zero Runs, uma Task registrada e um comando histórico incerto. `forge_project_preflight` informa `grantVerified=false`, sem URL registrado, leitura autenticada indisponível e nenhuma observação externa; `forge_project_repositories` retorna `forge_edition_repository_root_not_selected`, sem catálogo, grants ou autorização de execução. A matriz mantém 29 PARCIAL, 13 NÃO TESTADA, 22 BLOQUEADA, 27 NÃO PUBLICADA NESTA EDIÇÃO e 7 NÃO PUBLICADA pelo App; nenhuma operação aprovada. O recibo `command_fc74627a-d636-4524-8b0c-5a0e46fd4d3e` segue `uncertain`, `externalEffectsVerified=false` e requer reconciliação; não foi repetido. Leituras do editor não verificam efeitos físicos. Só existe o projeto Achegue-se nesta instância e `project_create` não está publicado, então escritas artificiais aguardam sandbox.
+- A chamada atual de `forge_app_ui_inspect` confirmou a casca da edição Achegue-se e o Host/browser renderer; Computer Use verificou separadamente a janela Chrome física. Isso não altera o estado passivo, os grants nem a classificação das demais ferramentas.
 
-As edições OrdaX e Achegue-se chamam ForgeLocalRepositoryOwnerBindings e ForgeRepositoryOwnerReadPort do mesmo produto. Um parâmetro explícito no processo Node Owner seleciona a raiz física; aprovação independente habilita exclusivamente READ. Somente depois do registro no Forge Gateway autenticar o subject OAuth o catálogo remoto é atualizado para anunciar leitura. O Core verifica a origem Git a cada operação, a Task associada, o claim e a identidade da raiz; nenhum nome de edição, configuração ou sessão de conta equivale a concessão de acesso. Revogar ou invalidar a raiz deve tornar as leituras indisponíveis sem ampliar permissões. Um Host passivo e uma edição sem aprovação não criam portas nativas.
-## Guias de trabalho por edição — navegação, não SSOT de produto
+## 9. SSOT documental
+
+Arquitetura global neste documento; Canvas e Pages definem seus próprios contratos. README/AGENTS são roteadores. CUTOVER trata migração/distribuição; evidências registram testes e checkpoints. Atualizar seção vigente junto ao código, sem acrescentar instruções cronológicas contraditórias. Revisões anteriores recuperáveis via Git. Não remover código ainda consumido sem migração/testes. Nenhum commit local implica push, merge ou publicação.
 
 A edição possui um mapa de navegação opcional em editions/<id>/workspace.json, validado pelo ForgeEditionWorkspaceGuide. Ele contém exclusivamente títulos, descrições de navegação e caminhos de arquivos/diretórios da fonte verdadeira do projeto — nenhum status de lifecycle, grant, token, execução ou release. O único Host/Store/MCP permanece inalterado, e o OrdaX não recebe um frontend paralelo.
 
-Em Achegue-se, os apontadores mostram as autoridades src/app/config/productModuleRegistry.ts, platformCapabilityRegistry.ts e lifecycleRegistry.ts; app/routes, modules/business, core, shared e integrations; docs/SCREEN-MAP.md, docs/FEATURE-MAP.md, docs/08-roadmap/EXECUCAO_MAIN_ONLY.md, SECURITY.md e package.json. Os estados ativos/pausados são sempre consultados no repositório Achegue-se, nunca duplicados em Forge. O mapa é mostrado na visão geral e na aba Arquitetura.
-
-O Host injeta o mapa na projeção read-only projects_list para a UI e no retorno autenticado da operação MCP já existente project_context, sempre quando o editionId e projectId do projeto dedicado conferem. Não existe novo tool, ledger ou execução. A interface nunca recebe caminhos físicos do Windows. Links GitHub são fixados a headSha da origem Git verificada pelo Owner e usam blob/ para arquivos, tree/ para diretórios. Sem checkedOrigin e SHA canônica, mostra referências em texto sem links. O catálogo não é uma autorização: a Task, claim e grants continuam necessários para ferramentas MCP. Operações ordax_devices e a UI de consulta à OrdaX Platform são exclusivas da edição ordax.
-
-Visualmente, a edição Achegue-se aplica em escopo apenas ao body[data-forge-edition=acheguese] a paleta de identidade petróleo e solar declarada pelo projeto em src/index.css. A apresentação base do Forge, dados, componentes, navegação, acessibilidade e timers permanecem únicos. Os nomes de projeto, breadcrumb, título e catálogo vêm do projeto dedicado/manifest selecionado, nunca da constante OrdaX OS.
-
-### Alterações físicas de documentos pelo MCP
-
-A ferramenta pública `repository_document_save` aceita `action: save` (padrão), `remove` ou `move`. A movimentação exige `destination` relativo ao mesmo repositório, inexistente. Exclusão e movimentação exigem documento aberto e limpo, revisão exata, SHA-256 de origem, Git HEAD e claim ativo, com a autoridade Owner existente. Não há ferramentas públicas adicionais nem expansão do catálogo dedicado de 64 ferramentas.
-
-Os recibos internos distinguem escrita, exclusão e movimentação. Uma movimentação comprova ausência da origem e SHA-256 do destino no mesmo recibo; a aceitação de integração exige ambos os caminhos declarados e verificação Git e física. A recuperação de solicitação não repete o efeito. O evento canônico de remoção impede que recibo já reconciliado consuma um documento posteriormente reaberto. Efeitos parciais ou incertos exigem reconciliação, nunca repetição automática.
-
-A interface lê os mesmos recibos e eventos SQLite e diferencia escrita, exclusão e movimentação. A notificação solicita nova leitura, sem afirmar execução GPT ou publicação remota. A movimentação física usa criação exclusiva do destino por hard link e remoção da origem; não é uma transação atômica entre os dois caminhos e não substitui destinos existentes.
+A matriz de homologação do Forge MCP em FORGE-MCP-HOMOLOGATION.md registra catálogo, projeções e evidências por ferramenta; ela acompanha o estado sem alterar as regras de autoridade daqui.

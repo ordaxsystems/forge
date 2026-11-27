@@ -135,7 +135,7 @@ export function verifiedForgeEditionSourceUrl(scope,catalog,sourcePath,kind='fil
   return 'https://github.com/'+repository+'/'+
     (kind==='directory'?'tree':'blob')+'/'+verified.headSha+'/'+sourcePath;
 }
-export function mountOrchestratorUi({api,onScopeChange,onOpenWork,onShowCoordinator,onSelectRightPane,onOpenAppSettings,onNavigationChange,onArtifactPreviewTask}) {
+export function mountOrchestratorUi({api,onScopeChange,onOpenWork,onShowCoordinator,onSelectRightPane,onOpenAppSettings,onNavigationChange}) {
   const $=id=>document.getElementById(id);
   // One real tools menu, not three permanent engineering panels above chat.
   // Relocate the existing nodes so their IDs, listeners and real capabilities
@@ -712,17 +712,17 @@ export function mountOrchestratorUi({api,onScopeChange,onOpenWork,onShowCoordina
           }
         }
       }else if(fdView==='evidence')void refreshFDEvidence();
-      else if(fdView==='memory')void refreshFDMemory();
-      else if(fdView==='workbench'&&intent.taskId){
+      if(fdView==='memory')void refreshFDMemory();
+      if(['workbench','tasks'].includes(fdView)){
         document.dispatchEvent(new CustomEvent('forge:presentation:task',{
-          detail:{projectId:requestedProject,taskId:intent.taskId}
+          detail:{projectId:requestedProject,taskId:presentedTaskId}
         }));
       }
       if(wantsPreview){
-        await onSelectRightPane('preview');
+        await onSelectRightPane('preview',intent.previewPath??null);
         if(projectId!==requestedProject||!dedicatedProject)return;
       }
-      if(text)text.textContent='MCP → '+fdSections[fdView]+
+      if(text)text.textContent='Última solicitação MCP → '+fdSections[fdView]+
         (intent.pageId?' · Page aberta':intent.taskId?' · Task selecionada':'')+
         ' · revisão de apresentação '+intent.revision;
     }catch{
@@ -2406,7 +2406,12 @@ export function mountOrchestratorUi({api,onScopeChange,onOpenWork,onShowCoordina
       api.onOrchestratorChanged?.(()=>{
         refreshRequested=true;
         if(!refreshPending)void refreshAfterChange();
-      });},
+      });
+      // Restore the persisted MCP cursor before the workbench is exposed.
+      // Waiting for the five-second reconnect interval briefly showed stale
+      // "no Task" state after a cold reload even when a Task was presented.
+      await refreshMcpPresentation();
+    },
     setProviderHealth:health=>{
       observedGptHealth=health&&typeof health==='object'?health:null;
       syncForjadorSessionAvailability();

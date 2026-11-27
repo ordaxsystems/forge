@@ -593,9 +593,11 @@ test('command receipt migration adds failed state without losing uncertain histo
   const row=f.store.db.prepare('SELECT * FROM lab_command_receipts WHERE id=?').get(existing.id);
   assert.equal(row.status,'uncertain');
   assert.deepEqual(JSON.parse(row.result),preserved);
-  f.store.db.prepare("UPDATE lab_command_receipts SET status='failed' WHERE id=?").run(existing.id);
-  assert.equal(f.store.db.prepare('SELECT status FROM lab_command_receipts WHERE id=?').get(existing.id).status,'failed');
   assert.equal(migrated.receipt(row).requiresReconciliation,true);
+  f.store.db.prepare("UPDATE lab_command_receipts SET status='failed' WHERE id=?").run(existing.id);
+  const failedRow=f.store.db.prepare('SELECT * FROM lab_command_receipts WHERE id=?').get(existing.id);
+  assert.equal(failedRow.status,'failed');
+  assert.equal(migrated.receipt(failedRow).requiresReconciliation,false);
 });
 
 test('ordinary GPT Tasks without a project binding pass provider preflight without SQLite null parameters',async t=>{
@@ -1035,6 +1037,72 @@ test('MCP safe workflow rejection returns bounded action diagnosis and never exp
   assert.equal(secret.result.isError,true);
   assert.equal(JSON.stringify(secret).includes('C:/private'),false);
   assert.equal(JSON.stringify(secret).includes('secret:'),false);
+  const missingWork=await rpc(5,'repository_document_snapshot',{
+    projectId:a.p,taskId:'task_00000000-0000-4000-8000-000000000000',
+    repository:'washingtonmsdj/acheguese',path:'vite.config.ts'
+  });
+  assert.equal(missingWork.result.isError,true);
+  assert.deepEqual(missingWork.result.structuredContent,{
+    schema:'ordax.forge.mcp-workflow-rejection/1',status:'rejected',
+    reason:'orchestrator_work_unavailable',
+    recovery:'This Task is unavailable in the selected project. Confirm its identity with forge_work_list.',
+    requiresReconciliation:false
+  });
+  const missingEvents=await rpc(6,'repository_document_events',{
+    projectId:a.p,taskId:'task_00000000-0000-4000-8000-000000000000',
+    repository:'washingtonmsdj/acheguese',path:'vite.config.ts',afterRevision:0
+  });
+  assert.equal(missingEvents.result.isError,true);
+  assert.deepEqual(missingEvents.result.structuredContent,
+    missingWork.result.structuredContent);
+  const missingOrchestrator=await rpc(7,'continuity_status',{
+    projectId:a.p,orchestratorId:'orchestrator_00000000-0000-4000-8000-000000000000'
+  });
+  assert.equal(missingOrchestrator.result.isError,true);
+  assert.deepEqual(missingOrchestrator.result.structuredContent,{
+    schema:'ordax.forge.mcp-workflow-rejection/1',status:'rejected',
+    reason:'orchestrator_unavailable',
+    recovery:'This coordinator is unavailable in the selected project. Confirm its identity with forge_orchestrators_list.',
+    requiresReconciliation:false
+  });
+  const missingProject=await rpc(8,'project_context',{
+    projectId:'project_00000000-0000-4000-8000-000000000000'
+  });
+  assert.equal(missingProject.result.isError,true);
+  assert.deepEqual(missingProject.result.structuredContent,{
+    schema:'ordax.forge.mcp-workflow-rejection/1',status:'rejected',
+    reason:'orchestrator_project_unavailable',
+    recovery:'This project is unavailable in the current Forge session. Confirm its identity with forge_projects_list.',
+    requiresReconciliation:false
+  });
+  const missingCommand=await rpc(9,'command_get',{
+    commandId:'command_00000000-0000-4000-8000-000000000000'
+  });
+  assert.equal(missingCommand.result.isError,true);
+  assert.deepEqual(missingCommand.result.structuredContent,{
+    schema:'ordax.forge.mcp-workflow-rejection/1',status:'rejected',
+    reason:'orchestrator_command_unavailable',
+    recovery:'This command receipt is unavailable to the current Forge client. Check recorded receipts in forge_project_administrator_snapshot or forge_project_handoff; do not replay the command.',
+    requiresReconciliation:false
+  });
+  const missingPage=await rpc(10,'project_page_read',{
+    projectId:a.p,pageId:'page_00000000-0000-4000-8000-000000000001'
+  });
+  assert.equal(missingPage.result.isError,true);
+  assert.deepEqual(missingPage.result.structuredContent,{
+    schema:'ordax.forge.mcp-workflow-rejection/1',status:'rejected',
+    reason:'forge_page_unavailable',
+    recovery:'This Page is unavailable in the selected project. Confirm its identity with forge_project_pages_list; no Page data was returned.',
+    requiresReconciliation:false
+  });
+  const missingSelector=await rpc(11,'project_page_task_links',{projectId:a.p});
+  assert.equal(missingSelector.result.isError,true);
+  assert.deepEqual(missingSelector.result.structuredContent,{
+    schema:'ordax.forge.mcp-workflow-rejection/1',status:'rejected',
+    reason:'forge_page_link_selector_required',
+    recovery:'Supply exactly one of pageId or taskId, then retry the read.',
+    requiresReconciliation:false
+  });
   assert.equal(f.store.db.prepare('SELECT COUNT(*) n FROM runs').get().n,0);
   assert.equal(f.store.db.prepare('SELECT COUNT(*) n FROM messages').get().n,0);
 });

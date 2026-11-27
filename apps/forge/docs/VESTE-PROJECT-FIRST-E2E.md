@@ -1,3 +1,5 @@
+> **REGISTRO HISTORICO — nao normativo.** Para trabalho atual, consulte [arquitetura canonica](../../../docs/ARCHITECTURE.md). Nao reativar caminhos ou politicas antigos.
+
 # VESTE — roteiro histórico de E2E Project-First
 
 > **REFERÊNCIA HISTÓRICA — substituída na direção do produto em 2026-11-06.** A única arquitetura e sequência executiva vigentes estão em [Forge GPT-first — plano canônico](FORGE-GPT-FIRST-ADMINISTRADOR-ROADMAP.md). Dados de PR/CI/E2E abaixo são evidências datadas; NÃO reativar Groq obrigatória, instância por projeto, caminhos privados como destino final ou dependência Runtime externo para arquivos locais. O código e as provas atuais determinam o que já funciona.

@@ -86,7 +86,7 @@ test('browser-only note action is unavailable to remote Forge MCP tools and does
   assert.match(host,/selectedEdition\?\.id!=='acheguese'/);
   assert.match(host,/!_event\?\.hostSession/);
   assert.match(ui,/api\.forgeUserNoteCreate\(/);
-  assert.match(ui,/noteUncertain=true/);
+  assert.match(ui,/state\.uncertain=true/);
   assert.match(ui,/entry\.source==='forge_local_user_note'/);
   assert.match(ui,/crypto\.randomUUID\(\)/);
   assert.doesNotMatch(ui,/innerHTML\s*=/);

@@ -284,6 +284,13 @@ test('live Preview is authenticated, scoped to the current verified process and 
     assert.match(frame.headers.get('content-security-policy'),/frame-src http:\/\/127\.0\.0\.1:5175;/);
     assert.equal(frame.headers.get('x-frame-options'),'SAMEORIGIN');
     assert.match(await frame.text(),/f\.credentialless=true/);
+    const route=await fetch(url+'&path='+encodeURIComponent('/ba/salvador'),{headers});
+    assert.equal(route.status,200);
+    assert.match(await route.text(),/f\.src="http:\/\/127\.0\.0\.1:5175\/ba\/salvador"/);
+    for(const path of ['//evil.example','/../secret','/a?token=secret','/a#x','/a%2fb','/a\\b'])
+      assert.equal((await fetch(url+'&path='+encodeURIComponent(path),{headers})).status,400);
+    assert.equal((await fetch(url+'&path=/a&path=/b',{headers})).status,400);
+    assert.equal((await fetch(url+'&path='+encodeURIComponent('/ba\n'),{headers})).status,400);
     assert.equal((await fetch(url.replace(processId,'process_aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'),{headers})).status,404);
     assert.equal((await fetch(url.replace(projectId,'project_other'),{headers})).status,404);
     proof={...proof,origin:'http://127.0.0.1:8000'};
@@ -291,5 +298,95 @@ test('live Preview is authenticated, scoped to the current verified process and 
     proof={...proof,origin:'http://127.0.0.1:5175',verified:false};
     assert.equal((await fetch(url,{headers})).status,404);
     assert.equal((await (await fetch(origin+'/api/live-preview?projectId='+projectId,{headers})).json()).verified,false);
+    proof={...proof,reason:'forge_preview_no_live_process'};
+    assert.deepEqual(await (await fetch(origin+'/api/live-preview?projectId='+projectId,{headers})).json(),
+      {schema:'forge.live-preview/1',projectId,verified:false,reason:'forge_preview_no_live_process'});
+    proof={...proof,reason:'private-path'};
+    assert.equal((await (await fetch(origin+'/api/live-preview?projectId='+projectId,{headers})).json()).reason,'forge_preview_verification_failed');
   }finally{await server.close();}
+});
+
+test('browser shell inspection is a fresh bounded read tied to one session and one request',async()=>{
+  const server=createHostBrowserServer({productRoot,assetsRoot:path.join(productRoot,'data','assets'),invoke:async()=>null});
+  const {origin}=await server.listen();
+  const session=async()=>{
+    const r=await fetch(origin+'/api/session',{method:'POST',headers:{Origin:origin,'Content-Type':'application/json'},body:'{}'});
+    return r.headers.get('set-cookie').split(';',1)[0];
+  };
+  const post=(cookie,body)=>fetch(origin+'/api/ui-inspection',{method:'POST',
+    headers:{Origin:origin,'Content-Type':'application/json',Cookie:cookie},body:JSON.stringify(body)});
+  const open=async cookie=>{
+    const r=await fetch(origin+'/api/events',{headers:{Cookie:cookie}});
+    const reader=r.body.getReader();await reader.read();return reader;
+  };
+  const event=async reader=>{
+    const chunk=new TextDecoder().decode((await reader.read()).value);
+    assert.match(chunk,/event: ui-inspection/);
+    return JSON.parse(chunk.split('data: ')[1].split('\n')[0]);
+  };
+  let reader,other;
+  try{
+    assert.equal(await server.inspectBrowserUi(),null);
+    const cookie=await session(),foreign=await session();
+    reader=await open(cookie);
+    let result=server.inspectBrowserUi(),request=await event(reader);
+    assert.equal(await server.inspectBrowserUi(),null,'no competing request');
+    assert.equal((await post(foreign,{id:request.id,available:false})).status,409);
+    assert.equal((await post(cookie,{id:request.id,available:false})).status,200);
+    assert.equal(await result,null,'browser denied');
+    result=server.inspectBrowserUi();request=await event(reader);
+    const state={schema:'ordax.forge.app-ui-dom/1',title:'Forge',inputValuesIncluded:false,
+      viewport:{width:1000,height:800},headings:[{tag:'h1',text:'Canvas'}],
+      controls:[{index:0,tag:'button',label:'Preview',value:'SECRET',options:[{value:'SECRET'}]}],
+      scrollable:[],cookie:'SECRET'};
+    assert.equal((await post(cookie,{id:request.id,available:true,state})).status,200);
+    const proof=await result;
+    assert.equal(proof.source,'forge_browser_renderer_reported');
+    assert.match(proof.revision,/^[a-f0-9]{64}$/);
+    assert.equal(proof.physicalPixelsVerified,false);
+    assert.equal(proof.nativeWindowStateVerified,false);
+    assert.equal(proof.state.controls[0].label,'Preview');
+    assert.doesNotMatch(JSON.stringify(proof),/SECRET/);
+    assert.equal((await post(cookie,{id:request.id,available:true,state})).status,409,'no replay');
+    other=await open(foreign);
+    assert.equal(await server.inspectBrowserUi(),null,'ambiguous tab');
+    await other.cancel();other=null;
+  }finally{
+    await other?.cancel();await reader?.cancel();await server.close();
+  }
+});
+
+test('inspection revision includes the verified Canvas and rejects a stale process',async()=>{
+  const projectId='project_fixture',taskId='task_fixture',processId='process_12345678-1234-1234-1234-123456789abc';
+  let current={schema:'forge.live-preview/1',projectId,taskId,processId,verified:true,port:5175,origin:'http://127.0.0.1:5175'};
+  const server=createHostBrowserServer({productRoot,assetsRoot:path.join(productRoot,'data','assets'),
+    invoke:async()=>null,readLivePreview:async()=>current});
+  const {origin}=await server.listen();
+  let reader;
+  try{
+    const session=await fetch(origin+'/api/session',{method:'POST',headers:{Origin:origin,'Content-Type':'application/json'},body:'{}'});
+    const cookie=session.headers.get('set-cookie').split(';',1)[0];
+    const stream=await fetch(origin+'/api/events',{headers:{Cookie:cookie}});
+    reader=stream.body.getReader();await reader.read();
+    const state={schema:'ordax.forge.app-ui-dom/1',title:'Forge',inputValuesIncluded:false,viewport:{width:1000,height:800},headings:[],controls:[],scrollable:[]};
+    async function inspect(line){
+      const result=server.inspectBrowserUi();
+      const event=new TextDecoder().decode((await reader.read()).value);
+      const {id}=JSON.parse(event.split('data: ')[1].split('\n')[0]);
+      const canvas={projectId,taskId,processId,inspection:{schema:'forge.canvas.inspection/2',path:'/ba/salvador',viewport:{width:390,height:768},inputValuesIncluded:false,
+        elements:[{path:'/ba/salvador',tag:'h1',source:'src/Page.tsx',line,rect:{x:0,y:0,width:120,height:30}}]}};
+      const response=await fetch(origin+'/api/ui-inspection',{method:'POST',
+        headers:{Origin:origin,Cookie:cookie,'Content-Type':'application/json'},body:JSON.stringify({id,available:true,state,canvas})});
+      assert.equal(response.status,200);return result;
+    }
+    const first=await inspect(12),second=await inspect(13);
+    assert.equal(first.canvas.elements[0].line,12);
+    assert.equal(second.canvas.elements[0].line,13);
+    assert.notEqual(first.revision,second.revision);
+    assert.equal((await inspect(13)).revision,second.revision);
+    current={...current,processId:'process_aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'};
+    const stale=await inspect(13);
+    assert.equal(stale.canvas,null);
+    assert.notEqual(stale.revision,second.revision);
+  }finally{await reader?.cancel();await server.close();}
 });

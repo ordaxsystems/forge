@@ -238,18 +238,31 @@ export function createHostApplication({productRoot,dataRoot,environment=process.
   if(remoteSession!==null&&(typeof remoteVersion!=='string'||remoteVersion.length>80))
     throw Error('forge_node_product_version_invalid');
   // The Achegue-se edition publishes draft/open/apply/save, NOT raw remote
-  // file writes. The internal canonical writer remains available only to the
-  // verified shared-document save path. Other editions keep their contracts.
+  // file writes. Its read-only browser-shell inspection is independent of an
+  // Owner checkout; repository operations remain dynamically gated by ports.
+  // The internal canonical writer is available only to shared-document save.
   const editionMcpOperations=selectedEdition?.id==='acheguese'
     ?FORGE_NODE_EDITION_OWNER_REMOTE_MCP_OPERATIONS.filter(op=>
-      op!=='repository_file_write')
+      op!=='repository_file_write').concat('app_ui_inspect')
     :FORGE_NODE_EDITION_OWNER_REMOTE_MCP_OPERATIONS;
+  // Read the consented browser shell only; no pixels, mutations or product
+  // iframe. UI inspection does not depend on an Owner filesystem grant.
+  if(selectedEdition?.id==='acheguese'&&remoteOwnerTrust){
+    service.viewPort=Object.freeze({status:()=>({available:false,reason:'forge_native_view_unavailable'}),
+      async ui(operation){
+        if(operation!=='app_ui_inspect'||!remoteOwnerTrust.isAppTrusted())
+          throw Error('forge_app_ui_unavailable');
+        return await hostServer?.inspectBrowserUi()??{available:false,
+          reason:'forge_browser_inspection_requires_one_authorized_tab',
+          physicalPixelsVerified:false};
+      }});
+  }
   const remote=remoteSession===null?null:createForgeRemoteMcpOwner({
     store,service,getContext:()=>context,ownerTrust:remoteOwnerTrust,
     session:remoteSession,version:remoteVersion,
     displayName:selectedEdition?.label??'OrdaX Forge',
     allowedOperations:native?FORGE_NODE_NATIVE_REMOTE_MCP_OPERATIONS:
-       editionOwnerRoots?editionMcpOperations:
+       (selectedEdition?.id==='acheguese'||editionOwnerRoots)?editionMcpOperations:
         FORGE_NODE_REMOTE_MCP_OPERATIONS,
     onOwnerIdentityBound:restoreEditionOwnerPorts,
     authorizeFileRead:native?native.authorizeFileRead:()=>false,
@@ -358,7 +371,7 @@ export function createHostApplication({productRoot,dataRoot,environment=process.
       readLivePreview:async projectId=>{
         const scope=readDedicatedForgeProject(store);
         if(!scope||scope.projectId!==projectId||!service.repositoryProcessPort?.livePreview)
-          return {schema:'forge.live-preview/1',projectId,verified:false};
+          return {schema:'forge.live-preview/1',projectId,verified:false,reason:'forge_preview_scope_unavailable'};
         return service.repositoryProcessPort.livePreview(projectId);
       },
       onShutdown});

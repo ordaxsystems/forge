@@ -7,6 +7,8 @@ import { SUPERVISOR_ROLES, supervisorRole } from '../src/supervisor-role-presets
 import { mountOrchestratorUi } from './orchestrator-ui.mjs';
 import {mountSharedDocumentViewer} from './forge-shared-document-ui.mjs';
 import {buildStaticPreviewSource} from '../src/static-html-preview.mjs';
+import {isForgeCanvasRoute} from '../src/forge-canvas-route.mjs';
+import {normalizeCanvasSelection,createCanvasStageLedger} from '../src/forge-canvas-selection.mjs';
 const $ = selector => document.querySelector(selector);
 // A single Forge identity is shared by GPT Web, the desktop and Forge MCP.
 document.title = PRODUCT_NAME;
@@ -207,6 +209,7 @@ document.getElementById('forgeDevelopmentRevoke')?.addEventListener('click',asyn
   await refreshForgeDevelopmentAccess();
 });
 let workSurfacePreviewEpoch=0,workSurfacePreviewKey=null;
+let canvasNavigation=null;
 let workSurfacePreviewTaskId=null,workSurfaceInteractiveActive=false;
 let workSurfaceInteractiveRequested=true,workSurfaceBoundsRaf=0;
 // A historical version is a read-only UI choice, never a rollback or a new Run.
@@ -282,6 +285,11 @@ function clearWorkSurfacePreview(){
   $('#workSurfaceStatus').textContent='Nenhum HTML verificado disponível neste projeto.';
   const placeholder=$('#previewStateCard');
   if(placeholder)placeholder.hidden=false;
+  const title=$('#previewStateTitle');
+  if(title)title.textContent='Aguardando o servidor DEV';
+  const description=$('#previewStateDescription');
+  if(description)description.textContent='O Forge abrirá a página real assim que um processo autorizado e sua porta forem verificados.';
+  $('#previewRuntimeState').textContent='Nenhum preview verificado disponível';
 }
 // Local MCP-created project files are not GPT assistant attachments. Show one
 // verified project index.html without granting arbitrary paths or promoting it
@@ -292,25 +300,93 @@ async function refreshForgeProjectHtmlPreview({force=false}={}){
   if($('#workSurfacePreview').parentElement===dedicatedPane&&(dedicatedPane.hidden||$('#forgeLiveWorkbench').hidden)){
     clearWorkSurfacePreview();return;
   }
+  const previewStateCopy={
+    checking:{
+      title:'Verificando processo DEV',
+      description:'O Host está confirmando um processo autorizado e sua porta antes de abrir o Canvas.',
+      status:'Verificando processo e porta DEV…'
+    },
+    noLiveProcess:{
+      title:'Nenhum servidor DEV ativo',
+      description:'O Host não encontrou um processo supervisionado ativo para este projeto. O Canvas continuará fechado até a verificação de um processo e sua porta.',
+      status:'Nenhum servidor supervisionado ativo.'
+    },
+    multipleLiveProcesses:{
+      title:'Processos DEV ambíguos',
+      description:'O Host encontrou mais de um processo candidato e não consegue associar um único preview a este projeto. O Canvas continua fechado.',
+      status:'Há mais de um processo DEV candidato.'
+    },
+    processNotLive:{
+      title:'Processo DEV encerrado',
+      description:'O processo associado ao preview não está em execução. O Canvas só será aberto depois que o Host confirmar um processo ativo e sua porta.',
+      status:'O processo DEV não está em execução.'
+    },
+    listenerNotOwned:{
+      title:'Porta DEV sem vínculo válido',
+      description:'A porta respondente não pertence ao processo supervisionado pelo Forge. O preview permanece fechado.',
+      status:'A porta DEV não pertence ao processo supervisionado.'
+    },
+    listenerUnavailable:{
+      title:'Porta DEV não verificada',
+      description:'O Host não conseguiu confirmar o listener. O preview permanece fechado até uma nova verificação.',
+      status:'Não foi possível verificar o listener DEV.'
+    },
+    processScopeChanged:{
+      title:'Vínculo do processo alterado',
+      description:'A identidade do processo ou do checkout mudou desde a última leitura. O Host precisa verificar o novo vínculo antes de abrir o Canvas.',
+      status:'O vínculo do processo DEV mudou. Confira o checkout.'
+    },
+    verificationFailed:{
+      title:'Falha ao verificar processo DEV',
+      description:'O Host não conseguiu comprovar o processo e a porta. O Canvas permanece fechado.',
+      status:'Não foi possível verificar o processo DEV.'
+    },
+    scopeUnavailable:{
+      title:'Preview indisponível neste escopo',
+      description:'Esta edição não pode verificar um processo DEV para este projeto no escopo atual. O Canvas fica fechado até o Host dispor de um escopo e uma verificação válidos.',
+      status:'Preview indisponível no escopo deste projeto.'
+    },
+    hostUnavailable:{
+      title:'Verificação do Host indisponível',
+      description:'Não foi possível ler o estado do processo DEV. O Forge manteve o Canvas fechado.',
+      status:'Não foi possível confirmar o servidor DEV pelo Host.'
+    },
+    unverified:{
+      title:'Processo DEV não verificado',
+      description:'O Host ainda não confirmou um processo DEV e uma porta aplicáveis. O Canvas permanece fechado.',
+      status:'Aguardando processo DEV e porta verificados.'
+    }
+  };
+  const setPreviewState=key=>{
+    const state=previewStateCopy[key]||previewStateCopy.unverified;
+    const title=$('#previewStateTitle');
+    if(title)title.textContent=state.title;
+    const description=$('#previewStateDescription');
+    if(description)description.textContent=state.description;
+    $('#previewRuntimeState').textContent=state.status;
+  };
   const projectId=orchestrationUi?.getProjectId?.()||null;
   if(!projectId)return;
   if(typeof window.ordax.forgeLivePreviewStatus==='function'){
     const liveEpoch=++workSurfacePreviewEpoch;
-    const current=()=>liveEpoch===workSurfacePreviewEpoch&&activeRightPane==='preview'&&projectId===orchestrationUi?.getProjectId?.();
+    const current=()=>liveEpoch===workSurfacePreviewEpoch&&activeRightPane==='preview'&&projectId===orchestrationUi?.getProjectId?.()&&
+      ($('#workSurfacePreview').parentElement!==dedicatedPane||(!dedicatedPane.hidden&&!$('#forgeLiveWorkbench').hidden));
+    if($('#workSurfacePreview').hidden)setPreviewState('checking');
     let proof;try{proof=await window.ordax.forgeLivePreviewStatus(projectId);}catch{}
     if(!current())return;
     if(proof?.verified===true&&proof.projectId===projectId&&/^process_[a-f0-9-]{36}$/.test(proof.processId||'')&&
        Number.isSafeInteger(proof.port)&&proof.port>=1024&&proof.port<=65535){
-      const key='live:'+projectId+':'+proof.processId+':'+proof.port;
+      const route=canvasNavigation?.projectId===projectId?canvasNavigation.path:'/';
+      const key='live:'+projectId+':'+proof.processId+':'+proof.port+':'+route;
       const frame=$('#workSurfaceFrame');
       if(workSurfacePreviewKey!==key){
         clearWorkSurfacePreview();
         frame.removeAttribute('srcdoc');
         frame.setAttribute('sandbox','allow-scripts allow-same-origin');
-        frame.src='/preview/live?projectId='+encodeURIComponent(projectId)+'&processId='+encodeURIComponent(proof.processId);
+        frame.src='/preview/live?projectId='+encodeURIComponent(projectId)+'&processId='+encodeURIComponent(proof.processId)+(route==='/'?'':'&path='+encodeURIComponent(route));
       }
       workSurfacePreviewKey=key;
-      $('#workSurfaceFilename').textContent='Projeto em execução';
+      $('#workSurfaceFilename').textContent='Canvas · rota solicitada: '+route;
       $('#workSurfaceProof').textContent='Processo Owner verificado · porta '+proof.port;
       $('#workSurfaceModeToggle').textContent='Preview isolado';
       $('#workSurfaceModeToggle').disabled=true;
@@ -321,6 +397,20 @@ async function refreshForgeProjectHtmlPreview({force=false}={}){
       document.body.classList.add('work-surface-active');queueWorkSurfaceBounds();return;
     }
     if(workSurfacePreviewKey?.startsWith('live:'))clearWorkSurfacePreview();
+    const previewReasons={
+      forge_preview_no_live_process:'noLiveProcess',
+      forge_preview_multiple_live_processes:'multipleLiveProcesses',
+      forge_preview_process_not_live:'processNotLive',
+      forge_preview_listener_not_owned:'listenerNotOwned',
+      forge_preview_listener_unavailable:'listenerUnavailable',
+      forge_preview_process_scope_changed:'processScopeChanged',
+      forge_preview_verification_failed:'verificationFailed',
+      forge_preview_scope_unavailable:'scopeUnavailable'
+    };
+    const reason=proof?.projectId===projectId&&proof.verified===false&&Object.hasOwn(previewReasons,proof.reason)
+      ?previewReasons[proof.reason]
+      :proof?.projectId===projectId&&proof.verified===false?'unverified':'hostUnavailable';
+    setPreviewState(reason);
   }
   const localKey='workspace:'+projectId+':';
   const existing=$('#workSurfacePreview').hidden!==true;
@@ -329,6 +419,7 @@ async function refreshForgeProjectHtmlPreview({force=false}={}){
   const current=()=>epoch===workSurfacePreviewEpoch&&
     activeRightPane==='preview'&&
     projectId===orchestrationUi?.getProjectId?.()&&
+    ($('#workSurfacePreview').parentElement!==dedicatedPane||(!dedicatedPane.hidden&&!$('#forgeLiveWorkbench').hidden))&&
     ($('#workSurfacePreview').hidden||workSurfacePreviewKey?.startsWith(localKey));
   try{
     const workspace=await window.ordax.forgeWorkspaceStatus(projectId);
@@ -496,6 +587,24 @@ async function refreshVerifiedWorkSurface(taskId){
     $('#workSurfaceStatus').textContent='Não foi possível verificar a prévia. Nenhuma mensagem foi enviada ao GPT.';
   }
 }
+const admitCanvasStage=createCanvasStageLedger();
+window.addEventListener('message',event=>{
+  const frame=$('#workSurfaceFrame'),m=event.data;
+  if(event.origin!==location.origin||event.source!==frame.contentWindow||m?.type!=='forge.canvas.stage/1'||
+    typeof m.stageId!=='string'||!/^[a-f0-9-]{36}$/.test(m.stageId))return;
+  const selection=normalizeCanvasSelection(m.selection);
+  const inScope=Boolean(selection&&activeRightPane==='preview'&&!$('#workSurfacePreview').hidden&&
+    m.projectId===orchestrationUi?.getProjectId?.()&&
+    workSurfacePreviewKey?.startsWith('live:'+m.projectId+':'+m.processId+':'));
+  const accepted=inScope?admitCanvasStage({
+    stageId:m.stageId,projectId:m.projectId,taskId:m.taskId,processId:m.processId,
+    previewKey:workSurfacePreviewKey,selection
+  },normalized=>forgeSharedDocumentUi?.stageCanvasSelection?.({
+    projectId:m.projectId,taskId:m.taskId,selection:normalized})===true):false;
+  if(accepted===null)return;
+  event.source.postMessage({type:'forge.canvas.staged/1',stageId:m.stageId,projectId:m.projectId,taskId:m.taskId,processId:m.processId,accepted},location.origin);
+});
+$('#forgeCanvasRecheck').addEventListener('click',()=>void refreshForgeProjectHtmlPreview({force:true}));
 $('#workSurfaceRefresh').addEventListener('click',()=>{
   if(workSurfacePreviewKey?.startsWith('live:'))clearWorkSurfacePreview();
   void refreshForgeProjectHtmlPreview({force:true});
@@ -619,7 +728,12 @@ async function selectRightPane(name) {
   queueProviderBounds();
   queueWorkSurfaceBounds();
   if(name==='files')void refreshForgeFilesPanel();
-  if(name==='preview')void refreshForgeProjectHtmlPreview({force:true});
+  if(name==='preview'){
+    const taskId=currentTaskId;
+    const taskPreview=taskId?await refreshVerifiedWorkSurface(taskId):null;
+    if(activeRightPane!=='preview'||currentTaskId!==taskId)return;
+    if(taskPreview?.verified!==true)void refreshForgeProjectHtmlPreview({force:true});
+  }
 }
 let forgeFilesInspectionGeneration=0,forgeFilesReadGeneration=0;
 let forgeFilesProjectId=null,forgeFilesDirectory='',forgeFilesSelectedPath=null;
@@ -1324,10 +1438,6 @@ function renderTaskNavigationStatus(task) {
   status.textContent=navigationStatus.message;
 }
 
-function syncRunReviewAction() {
-  // External-model review retired. Use verified Run and MCP receipts.
-}
-
 function clearLinkedReplyRecovery() {
   pendingReplyRecovery=null;
   const panel=$('#linkedReplyRecovery');
@@ -1428,7 +1538,6 @@ async function openTask(id) {
   }
   await loadTasks();
   if(epoch!==navigationEpoch||currentTaskId!==id)return;
-  syncRunReviewAction(task);
   try {await persistWorkspaceNavigation({view:'task',taskId:id});}
   catch {$('#orchestrationNotice').textContent='A conversa abriu, mas a seleção não pôde ser salva para o próximo início.';}
 }
@@ -1946,9 +2055,15 @@ window.ordax.onTaskReconciled(async payload=>{
 await selectRightPane('execution');
 syncComposerAvailability(); // no send until session observed
 workspace = await window.ordax.workspace();
-orchestrationUi=mountOrchestratorUi({api:window.ordax,onSelectRightPane:name=>
-  name==='preview'&&document.body.classList.contains('forge-full-height-workspace')
-    ?forgeSharedDocumentUi?.presentPreview?.():selectRightPane(name),onOpenAppSettings:openAppSettings,
+orchestrationUi=mountOrchestratorUi({api:window.ordax,onSelectRightPane:(name,previewPath=null)=>{
+  if(name==='preview'){
+    const projectId=orchestrationUi?.getProjectId?.();
+    if(previewPath!==null&&!isForgeCanvasRoute(previewPath))throw Error('forge_canvas_route_invalid');
+    if(projectId&&previewPath!==null)canvasNavigation={projectId,path:previewPath};
+    if(document.body.classList.contains('forge-full-height-workspace'))return forgeSharedDocumentUi?.presentPreview?.();
+  }
+  return selectRightPane(name);
+},onOpenAppSettings:openAppSettings,
   onNavigationChange:async navigation=>{
     try {return await persistWorkspaceNavigation(navigation);}
     catch {$('#orchestrationNotice').textContent='A navegação atual não foi salva para o próximo início.';return false;}
@@ -1956,6 +2071,7 @@ orchestrationUi=mountOrchestratorUi({api:window.ordax,onSelectRightPane:name=>
   onScopeChange:async ids=>{
     const nextProjectId=orchestrationUi?.getProjectId?.()||null;
     const projectChanged=nextProjectId!==scopedProjectId;
+    if(projectChanged)canvasNavigation=null;
     const previewOutOfScope=Boolean(workSurfacePreviewTaskId&&
       (!ids||!ids.has(workSurfacePreviewTaskId)));
     // Refreshing works within one project must not erase a verified Preview.
@@ -1981,7 +2097,6 @@ orchestrationUi=mountOrchestratorUi({api:window.ordax,onSelectRightPane:name=>
       $('#orchestrationNotice').textContent='A lista de conversas não pôde ser atualizada. Confira a conexão antes de continuar.';
     }
   },
-  onArtifactPreviewTask:refreshVerifiedWorkSurface,
   onOpenWork:async id=>{await loadTasks();await openTask(id);},
   onShowCoordinator:async()=>{
     document.body.classList.add('orchestrator-focus');

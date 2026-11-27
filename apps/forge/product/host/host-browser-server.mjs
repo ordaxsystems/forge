@@ -1,7 +1,9 @@
 import http from 'node:http';
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { randomBytes, randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID, createHash } from 'node:crypto';
+import {isForgeCanvasRoute} from '../src/forge-canvas-route.mjs';
+import {buildCanvasParentScript,normalizeCanvasInspection} from '../src/forge-canvas-selection.mjs';
 
 const SESSION_COOKIE_AGE_SECONDS = 60 * 60 * 24 * 30;
 const MAX_BROWSER_SESSIONS = 64;
@@ -22,10 +24,12 @@ const STATIC_FILES = new Map([
   ['/host-browser-bridge.js',['desktop/host-browser-bridge.js','text/javascript; charset=utf-8']],
   ['/src/product-brand.mjs',['src/product-brand.mjs','text/javascript; charset=utf-8']],
   ['/src/static-html-preview.mjs',['src/static-html-preview.mjs','text/javascript; charset=utf-8']],
+  ['/src/forge-app-ui-dom.mjs',['src/forge-app-ui-dom.mjs','text/javascript; charset=utf-8']],
+  ['/src/forge-canvas-route.mjs',['src/forge-canvas-route.mjs','text/javascript; charset=utf-8']],
+  ['/src/forge-canvas-selection.mjs',['src/forge-canvas-selection.mjs','text/javascript; charset=utf-8']],
   ['/src/provider-compose-availability.mjs',['src/provider-compose-availability.mjs','text/javascript; charset=utf-8']],
   ['/src/provider-login-action.mjs',['src/provider-login-action.mjs','text/javascript; charset=utf-8']],
   ['/src/task-navigation-status.mjs',['src/task-navigation-status.mjs','text/javascript; charset=utf-8']],
-  ['/src/run-review-eligibility.mjs',['src/run-review-eligibility.mjs','text/javascript; charset=utf-8']],
   ['/src/supervisor-role-presets.mjs',['src/supervisor-role-presets.mjs','text/javascript; charset=utf-8']]
 ]);
 
@@ -115,6 +119,28 @@ function sanitizeResult(value) {
   return result;
 }
 
+// Bounded shell metadata only; never forward arbitrary renderer JSON.
+function projectBrowserInspection(state){
+  if(state?.schema!=='ordax.forge.app-ui-dom/1'||state.inputValuesIncluded!==false||
+     !Array.isArray(state.headings)||state.headings.length>24||
+     !Array.isArray(state.controls)||state.controls.length>120||
+     !Array.isArray(state.scrollable)||state.scrollable.length>24)return null;
+  const str=value=>typeof value==='string'?value.slice(0,120):'';
+  const num=value=>Number.isSafeInteger(value)&&Math.abs(value)<=10_000_000?value:0;
+  const rect=value=>({x:num(value?.x),y:num(value?.y),width:num(value?.width),height:num(value?.height)});
+  return {schema:state.schema,title:str(state.title),source:'forge_browser_renderer_reported',
+    viewport:{width:num(state.viewport?.width),height:num(state.viewport?.height)},
+    headings:state.headings.map(x=>({tag:str(x?.tag),text:str(x?.text)})),
+    controls:state.controls.map(x=>({index:num(x?.index),id:str(x?.id),tag:str(x?.tag),
+      type:str(x?.type),label:str(x?.label),editable:x?.editable===true,
+      disabled:x?.disabled===true,readOnly:x?.readOnly===true,obscured:x?.obscured===true,
+      interactable:x?.interactable===true,pressed:x?.pressed===true,
+      selected:x?.selected===true,expanded:x?.expanded===true,rect:rect(x?.rect)})),
+    scrollable:state.scrollable.map(x=>({index:num(x?.index),id:str(x?.id),label:str(x?.label),
+      top:num(x?.top),height:num(x?.height),totalHeight:num(x?.totalHeight)})),
+    truncated:state.truncated===true,inputValuesIncluded:false};
+}
+
 export function createHostBrowserServer({productRoot,assetsRoot,invoke,readAsset,
   readLivePreview=async projectId=>({schema:'forge.live-preview/1',projectId,verified:false}),
   onShutdown=()=>{},clock=Date.now,presentationName=null}) {
@@ -129,6 +155,11 @@ export function createHostBrowserServer({productRoot,assetsRoot,invoke,readAsset
   const sessions=new Map();
   const streams=new Set();
   const confirmations=new Map();
+  let inspection=null;
+  function finishInspection(value){
+    const current=inspection;if(!current)return;
+    inspection=null;clearTimeout(current.timer);current.resolve(value);
+  }
   let origin=null,closed=false;
   const sessionCookie=session=>`ordax_host_session=${session}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${SESSION_COOKIE_AGE_SECONDS}`;
   function authenticated(req) {
@@ -214,10 +245,21 @@ export function createHostBrowserServer({productRoot,assetsRoot,invoke,readAsset
       const valid=proof?.schema==='forge.live-preview/1'&&proof.projectId===projectId&&proof.verified===true&&
         /^process_[a-f0-9-]{36}$/.test(proof.processId||'')&&Number.isSafeInteger(proof.port)&&proof.port>=1024&&proof.port<=65535&&
         proof.origin==='http://127.0.0.1:'+proof.port&&proof.origin!==origin;
-      if(url.pathname==='/api/live-preview')return json(res,200,valid?{schema:proof.schema,projectId,verified:true,processId:proof.processId,port:proof.port}:{schema:'forge.live-preview/1',projectId,verified:false});
+      if(url.pathname==='/api/live-preview'){
+        const reason=proof?.projectId===projectId&&proof.schema==='forge.live-preview/1'&&proof.verified===false&&
+          ['forge_preview_no_live_process','forge_preview_multiple_live_processes','forge_preview_process_not_live',
+           'forge_preview_listener_not_owned','forge_preview_listener_unavailable','forge_preview_process_scope_changed',
+           'forge_preview_verification_failed','forge_preview_scope_unavailable'].includes(proof.reason)
+          ?proof.reason:'forge_preview_verification_failed';
+        return json(res,200,valid?{schema:proof.schema,projectId,verified:true,processId:proof.processId,port:proof.port}:
+          {schema:'forge.live-preview/1',projectId,verified:false,reason});
+      }
       if(!valid||url.searchParams.get('processId')!==proof.processId)return json(res,404,{error:'preview_process_unverified'});
+      const previewPath=url.searchParams.get('path')??'/';
+      if(url.searchParams.getAll('path').length>1||!isForgeCanvasRoute(previewPath))return json(res,400,{error:'forge_canvas_route_invalid'});
+      const target=previewPath==='/'?proof.origin:proof.origin+previewPath;
       const nonce=randomBytes(18).toString('base64url');
-      const html='<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>Preview isolado</title><style>html,body,iframe{width:100%;height:100%;margin:0;border:0}body{font:14px system-ui}</style><body>Preview indisponível neste navegador.<script nonce="'+nonce+'">if("credentialless" in HTMLIFrameElement.prototype){const f=document.createElement("iframe");f.credentialless=true;f.setAttribute("sandbox","allow-scripts allow-same-origin");f.referrerPolicy="no-referrer";f.title="Projeto em execução";f.src='+JSON.stringify(proof.origin) +';document.body.replaceChildren(f);}</script></body></html>';
+      const html='<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>Preview isolado</title><style>html,body,iframe{width:100%;height:100%;margin:0;border:0}body{font:12px system-ui;display:flex;flex-direction:column;overflow:hidden;background:#172e28}iframe{flex:1;min-height:0;max-width:100%;align-self:center}.canvas-toolbar{display:flex;align-items:center;gap:6px;padding:6px;flex-wrap:wrap;background:#e8eee9;color:#203b30}.canvas-toolbar span{overflow-wrap:anywhere;flex:1;min-width:100px}.canvas-toolbar button,.canvas-toolbar select{font:inherit;cursor:pointer;border:1px solid #a6bbb0;border-radius:5px;background:#fff;color:#203b30;padding:5px 8px}</style><body>Preview indisponível neste navegador.<script nonce="'+nonce+'">if("credentialless" in HTMLIFrameElement.prototype){const f=document.createElement("iframe");f.credentialless=true;f.setAttribute("sandbox","allow-scripts allow-same-origin");f.referrerPolicy="no-referrer";f.title="Projeto em execução";f.src='+JSON.stringify(target) +';document.body.replaceChildren(f);'+buildCanvasParentScript({projectId,processId:proof.processId,taskId:/^task_[A-Za-z0-9-]{1,100}$/.test(proof.taskId||'')?proof.taskId:null,productOrigin:proof.origin})+'}</script></body></html>';
       res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff','X-Frame-Options':'SAMEORIGIN','Content-Security-Policy':"default-src 'none'; script-src 'nonce-"+nonce+"'; style-src 'unsafe-inline'; frame-src "+proof.origin+"; frame-ancestors 'self'; base-uri 'none'; form-action 'none'"});
       return res.end(html);
     }
@@ -233,8 +275,39 @@ export function createHostBrowserServer({productRoot,assetsRoot,invoke,readAsset
       res.write('retry: 2000\n\n');
       const client={session,res};streams.add(client);
       const heartbeat=setInterval(()=>{if(!res.destroyed)res.write(': keepalive\n\n');},15000);
-      res.on('close',()=>{clearInterval(heartbeat);streams.delete(client);});
+      res.on('close',()=>{clearInterval(heartbeat);streams.delete(client);if(inspection?.client===client)finishInspection(null);});
       return;
+    }
+
+    if(req.method==='POST'&&url.pathname==='/api/ui-inspection') {
+      let body;try{body=await readJson(req);}catch(error){return json(res,error.statusCode||400,{error:safeErrorCode(error)});}
+      if(!inspection||inspection.client.session!==session||
+         inspection.id!==body.id||!streams.has(inspection.client))
+        return json(res,409,{error:'host_ui_inspection_not_pending'});
+      if(body.available!==true){finishInspection(null);return json(res,200,{received:true});}
+      const state=projectBrowserInspection(body.state);
+      if(!state){finishInspection(null);return json(res,400,{error:'host_ui_inspection_invalid'});}
+      // Bind renderer metadata to the same currently verified preview process.
+      // The DOM is advisory; it is never repository write authority.
+      const pending=inspection;
+      let canvas=null;
+      if(body.canvas?.projectId&&body.canvas?.processId){
+        const candidate=normalizeCanvasInspection(body.canvas.inspection);
+        if(candidate){
+          let proof;try{proof=await readLivePreview(body.canvas.projectId);}catch{}
+          if(inspection!==pending)return json(res,409,{error:'host_ui_inspection_not_pending'});
+          if(proof?.verified===true&&proof.projectId===body.canvas.projectId&&
+             proof.processId===body.canvas.processId&&proof.taskId===body.canvas.taskId)
+            canvas={projectId:proof.projectId,taskId:proof.taskId,processId:proof.processId,
+              source:'forge_dev_renderer_reported',...candidate};
+        }
+      }
+      finishInspection({schema:'ordax.forge.app-ui-inspection/1',
+        source:'forge_browser_renderer_reported',
+        revision:createHash('sha256').update(JSON.stringify({state,canvas})).digest('hex'),
+        state,canvas,requiresForeground:false,overlayViewsIncluded:false,
+        nativeWindowStateVerified:false,physicalPixelsVerified:false});
+      return json(res,200,{received:true});
     }
 
     if(req.method==='POST'&&url.pathname==='/api/confirmation') {
@@ -279,6 +352,16 @@ export function createHostBrowserServer({productRoot,assetsRoot,invoke,readAsset
   });
 
   return {
+    async inspectBrowserUi(){
+      const active=[...streams].filter(client=>sessions.has(client.session)&&!client.res.destroyed);
+      if(closed||active.length!==1||inspection)return null;
+      const client=active[0],id=randomUUID();
+      return new Promise(resolve=>{
+        const timer=setTimeout(()=>finishInspection(null),5000);
+        inspection={client,id,timer,resolve};
+        client.res.write('event: ui-inspection\ndata: '+JSON.stringify({id})+'\n\n');
+      });
+    },
     async listen() {
       if(origin)throw new Error('host_browser_already_listening');
       await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(0,'127.0.0.1',()=>{server.removeListener('error',reject);resolve();});});
@@ -308,7 +391,7 @@ export function createHostBrowserServer({productRoot,assetsRoot,invoke,readAsset
       });
     },
     async close() {
-      closed=true;
+      closed=true;finishInspection(null);
       for(const pending of confirmations.values())pending.resolve(false);
       confirmations.clear();
       for(const client of streams)client.res.end();streams.clear();sessions.clear();

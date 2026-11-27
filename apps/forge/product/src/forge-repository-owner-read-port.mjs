@@ -9,6 +9,7 @@ import {execFile} from 'node:child_process';
 import {promisify} from 'node:util';
 import {ForgeProjectFiles} from './forge-project-files.mjs';
 import {forgeExternalProcessEnvironment} from './forge-external-process-environment.mjs';
+import {forgeCatalogUnavailableError} from './forge-edition-repository-catalog.mjs';
 import {FORGE_NATIVE_OAUTH_CLIENT_ID} from './forge-product-session.mjs';
 import {canonicalForgeGitHubRepository,canonicalForgeGitHubRemote} from './forge-github-repository-identity.mjs';
 
@@ -60,7 +61,7 @@ export class ForgeRepositoryOwnerReadPort {
     const catalog=await (this.catalog.readAsync?.()??this.catalog.read());
     if(catalog?.available!==true||catalog.checkedOrigin!==true||
       !catalog.repositories?.some(row=>row.repo===repository))
-      throw Error('forge_repository_ownership_contract_unavailable');
+      throw forgeCatalogUnavailableError(catalog,'forge_repository_ownership_contract_unavailable');
     // This is a trusted local Owner port, NOT an MCP argument or manifest field.
     // A trusted Owner/Runtime adapter must recheck its signed Forge OAuth
     // device binding and repository-specific grant for EACH call. It may

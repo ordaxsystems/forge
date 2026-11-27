@@ -140,15 +140,14 @@ test('provisional disk errors do not propagate to worker or cause a submission r
  assert.equal(sink.failures,3);
  assert.equal(calls,3);
 });
-test('App wiring exposes provisional only as collapsed textContent; never as a confirmed message',()=>{
+test('legacy provisional output stays escaped and has no passive App capture path',()=>{
  const main=fs.readFileSync(new URL('../desktop/main.mjs',import.meta.url),'utf8');
  const worker=fs.readFileSync(new URL('../desktop/embedded-worker.mjs',import.meta.url),'utf8');
  const ui=fs.readFileSync(new URL('../desktop/ui.js',import.meta.url),'utf8');
  const html=fs.readFileSync(new URL('../desktop/ui.html',import.meta.url),'utf8');
- assert.match(main,/onProvisionalProgress:\(\{text,source\}\)=>/);
- assert.match(main,/store\.saveRunProvisionalOutput\(taskId,runId,text,source\)/);
- assert.match(main,/provisional\.flush\(\)/);
- assert.match(worker,/onProvisionalProgress\(\{text:candidate\.text,source:/);
+ assert.match(main,/worker=new EmbeddedChatWorker\(\{id:'primary',allowSend:false\}\)/);
+ assert.doesNotMatch(main,/saveRunProvisionalOutput\(|onProvisionalProgress|worker\.sendPrompt\(/);
+ assert.match(worker,/provider_send_disabled_for_passive_app/);
  assert.match(html,/<details id="provisionalResponse"/);
  assert.match(ui,/partial\.open=false/);
  assert.match(ui,/\$\('#provisionalResponseText'\)\.textContent=observation\?\.content/);

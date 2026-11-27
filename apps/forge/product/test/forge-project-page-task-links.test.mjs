@@ -90,4 +90,10 @@ test('Dedicated MCP budget remains under 64 and exposes links through the canoni
   assert.ok(ownerOps.includes('project_page_task_link_set'));
   assert.ok(ownerOps.length<=64,'no artificial tool-budget increase');
   assert.equal(new Set(ownerOps).size,ownerOps.length);
+  const links=ORCHESTRATOR_TOOLS.find(tool=>tool.operation==='project_page_task_links');
+  assert.deepEqual(links.inputSchema.oneOf,[
+    {required:['pageId'],not:{required:['taskId']}},
+    {required:['taskId'],not:{required:['pageId']}}
+  ]);
+  assert.match(links.description,/Exactly one selector/);
 });

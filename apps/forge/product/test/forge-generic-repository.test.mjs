@@ -8,7 +8,7 @@ import {Store} from '../src/store.mjs';
 import {createOrchestratorKernel} from '../src/orchestrator-kernel.mjs';
 import {activateDedicatedForgeProject,dedicatedForgeMcpOperations} from '../src/forge-dedicated-project.mjs';
 import {resolveEdition} from '../src/forge-edition-config.mjs';
-import {createForgeEditionRepositoryCatalog} from '../src/forge-edition-repository-catalog.mjs';
+import {createForgeEditionRepositoryCatalog,forgeCatalogUnavailableError} from '../src/forge-edition-repository-catalog.mjs';
 import {canonicalForgeGitHubRepository,canonicalForgeGitHubRemote} from '../src/forge-github-repository-identity.mjs';
 import {ForgeMcpOwnerTrust} from '../src/forge-mcp-owner-trust.mjs';
 import {ForgeLocalRepositoryOwnerBindings} from '../src/forge-local-repository-owner-bindings.mjs';
@@ -91,6 +91,35 @@ test('async edition catalogue shares the fresh physical proof and does not block
   assert.equal((await catalog.readAsync()).executionAuthorized,false);
 });
 
+test('concurrent catalogue discovery shares only the pending proof, never stale results',async t=>{
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'forge-catalog-coalesce-'));
+  t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+  const root=fs.realpathSync.native(dir);
+  let calls=0,origin='https://github.com/washingtonmsdj/acheguese.git',fail=false;
+  const catalog=createForgeEditionRepositoryCatalog({edition,selectedRoot:root,
+    gitAsync:async (_binary,args,options)=>{
+      calls++;assert.equal(options.timeout,12000);
+      await new Promise(resolve=>setImmediate(resolve));
+      if(fail)throw Object.assign(Error('timeout'),{code:'ETIMEDOUT'});
+      return args.includes('--show-toplevel')?root:args.includes('get-url')?origin:'a'.repeat(40);
+    }});
+  const answers=await Promise.all(Array.from({length:20},()=>catalog.readAsync()));
+  assert.equal(calls,3);
+  assert.ok(answers.every(x=>x.available&&x.executionAuthorized===false));
+  origin='https://github.com/other/project.git';
+  assert.equal((await catalog.readAsync()).reason,'forge_edition_repository_origin_mismatch');
+  assert.equal(calls,5);
+  fail=true;
+  const denied=await Promise.all([catalog.readAsync(),catalog.readAsync()]);
+  assert.ok(denied.every(x=>!x.available&&!x.executionAuthorized));
+  assert.equal(calls,7);
+  assert.ok(denied.every(x=>x.reason==='forge_edition_repository_git_timeout'&&x.proofStage==='checkout_root'));
+  assert.equal(forgeCatalogUnavailableError(denied[0],'unverified').code,'ETIMEDOUT');
+  fail=false;origin='https://github.com/washingtonmsdj/acheguese.git';
+  assert.equal((await catalog.readAsync()).available,true);
+  assert.equal(calls,10);
+});
+
 test('same Forge MCP reads Achegue-se via real Git and existing Owner claim/grant ports',async t=>{
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),'forge-generic-mcp-'));
   const rawCheckout=path.join(dir,'checkout');fs.mkdirSync(rawCheckout);
@@ -171,4 +200,23 @@ test('same Forge MCP reads Achegue-se via real Git and existing Owner claim/gran
   git(checkout,'remote','set-url','origin','https://github.com/attacker/repository.git');
   assert.equal(binding.hasApprovedRoot(project.projectId),false);
   await assert.rejects(svc.invoke(ctx,'repository_file_read',input));
+});
+
+test('catalogue timeout retries a complete proof once and rejects changed origin',async t=>{
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'forge-catalog-retry-'));
+  t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+  const root=fs.realpathSync.native(dir);
+  let calls=[],fail=true,origin='https://github.com/washingtonmsdj/acheguese.git';
+  const catalog=createForgeEditionRepositoryCatalog({edition,selectedRoot:root,gitAsync:async(_bin,args)=>{
+    const stage=args.includes('--show-toplevel')?'root':args.includes('get-url')?'origin':'head';calls.push(stage);
+    if(stage==='head'&&fail){fail=false;throw Object.assign(Error('private details'),{killed:true,signal:'SIGTERM'});}
+    return stage==='root'?root:stage==='origin'?origin:'a'.repeat(40);
+  }});
+  const result=await catalog.readAsync();assert.equal(result.available,true);assert.equal(result.executionAuthorized,false);
+  assert.deepEqual(calls,['root','origin','head','root','origin','head']);
+  calls=[];origin='https://github.com/other/project.git';
+  assert.equal((await catalog.readAsync()).reason,'forge_edition_repository_origin_mismatch');
+  assert.deepEqual(calls,['root','origin']);
+  let failures=0;const broken=createForgeEditionRepositoryCatalog({edition,selectedRoot:root,gitAsync:async()=>{failures++;throw Error('private path');}});
+  const denied=await broken.readAsync();assert.equal(failures,1);assert.equal(denied.available,false);assert.equal(denied.reason,'forge_edition_repository_git_failed');assert.equal(JSON.stringify(denied).includes('private path'),false);
 });

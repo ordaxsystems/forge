@@ -110,7 +110,21 @@ test('two editions register independent instances on the SAME existing Forge MCP
     assert.equal(entry.catalog.some(x=>x.name.startsWith('forge_ordax_')),edition.id==='ordax');
     assert.equal(entry.catalog.some(x=>x.name==='forge_repository_file_write'),false);
     assert.equal(entry.catalog.some(x=>x.name==='forge_project_command_run'),false);
+    assert.equal(entry.catalog.some(x=>x.name==='forge_app_ui_inspect'),edition.id==='acheguese');
+    for(const name of ['forge_app_ui_click','forge_app_ui_fill','forge_app_ui_scroll',
+      'forge_app_view_capture','forge_project_view_capture'])
+      assert.equal(entry.catalog.some(x=>x.name===name),false,name);
+    for(const name of ['forge_repository_file_read','forge_repository_files_list',
+      'forge_repository_process_start','forge_repository_document_open',
+      'forge_repository_document_save'])
+      assert.equal(entry.catalog.some(x=>x.name===name),false,name+' requires an Owner checkout/grant');
     assert.equal(entry.instance_id,app.remoteGateway.instanceId());
+    if(edition.id==='acheguese'){
+      const inspection=await app.service.invoke(app.context,'app_ui_inspect',{});
+      assert.deepEqual(inspection,{available:false,
+        reason:'forge_browser_inspection_requires_one_authorized_tab',
+        physicalPixelsVerified:false});
+    }
   }
   assert.notEqual(apps[0].remoteGateway.instanceId(),apps[1].remoteGateway.instanceId());
   assert.notEqual(apps[0].store.getWorkspaceSession().id,apps[1].store.getWorkspaceSession().id);

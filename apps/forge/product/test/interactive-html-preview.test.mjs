@@ -72,7 +72,7 @@ test('native Work Surface has separate transient WebContentsView with no IPC or 
   assert.match(ui,/receipt\?\.browserRenderObserved!==true/);
   assert.match(ui,/Não certifica site completo ou publicação/);
   assert.match(ui,/funcionamento e publicação não certificados/);
-  assert.match(ui,/onArtifactPreviewTask:refreshVerifiedWorkSurface/);
+  assert.match(ui,/const taskPreview=taskId\?await refreshVerifiedWorkSurface\(taskId\):null/);
   assert.match(markup,/id="workSurfaceModeToggle"/);
   assert.match(markup,/id="workSurfaceVersion"/);
   assert.match(markup,/id="workSurfaceVersionBar"/);
@@ -88,14 +88,42 @@ test('native Work Surface has separate transient WebContentsView with no IPC or 
   assert.doesNotMatch(handler,/runTask\(|provider\.send|\.loadFile|\.writeFile/);
 });
 
+test('opening Preview uses the selected Task artifact before falling back to the live DEV preview',async()=>{
+  const ui=fs.readFileSync(path.join(base,'desktop','ui.js'),'utf8');
+  const source=ui.slice(ui.indexOf('async function selectRightPane(name) {'),
+    ui.indexOf('let forgeFilesInspectionGeneration'));
+  const calls=[];
+  const elements=new Map();
+  const element=()=>({hidden:false,classList:{toggle(){}},setAttribute(){}});
+  const environment={
+    activeRightPane:'provider',currentTaskId:'task-42',workSurfacePreviewKey:null,
+    rightPaneDefinitions:[['provider','providerTab','providerPanel'],['preview','previewTab','previewPanel']],
+    window:{ordax:{setChatVisible:async()=>{}},matchMedia:()=>({matches:false})},
+    document:{documentElement:{dataset:{}}},
+    $:id=>{if(!elements.has(id))elements.set(id,element());return elements.get(id);},
+    clearWorkSurfacePreview(){calls.push('clear');},queueProviderBounds(){},queueWorkSurfaceBounds(){},
+    refreshVerifiedWorkSurface:async taskId=>{calls.push(['task',taskId]);return {verified:true};},
+    refreshForgeProjectHtmlPreview:async()=>{calls.push('dev');}
+  };
+  vm.createContext(environment);
+  vm.runInContext(source+'globalThis.select=selectRightPane;',environment);
+  await environment.select('preview');
+  assert.deepEqual(calls,[['task','task-42']]);
+  calls.length=0;
+  environment.refreshVerifiedWorkSurface=async taskId=>{calls.push(['task',taskId]);return null;};
+  await environment.select('preview');
+  assert.deepEqual(calls,[['task','task-42'],'dev']);
+});
+
 test('Work Surface version history re-verifies each asset and never promotes an old delivery',async()=>{
   const ui=fs.readFileSync(path.join(base,'desktop','ui.js'),'utf8');
   const start=ui.indexOf('async function refreshVerifiedWorkSurface(taskId){');
-  const end=ui.indexOf("$('#workSurfaceVersion').addEventListener",start);
+  const end=ui.indexOf('\nconst admitCanvasStage=createCanvasStageLedger();',start);
   assert.ok(start>0&&end>start);
   const elements=new Map();
   for(const id of ['#workSurfaceVersionBar','#workSurfacePreview','#workSurfaceFilename',
-    '#workSurfaceProof','#workSurfaceStatus','#workSurfaceModeToggle','#workSurfaceRefresh'])
+    '#workSurfaceProof','#workSurfaceStatus','#workSurfaceModeToggle','#workSurfaceRefresh',
+    '#previewStateCard'])
     elements.set(id,{hidden:true,textContent:'',style:{},addEventListener(){}});
   const select={options:[],value:'',
     replaceChildren(){this.options=[];},

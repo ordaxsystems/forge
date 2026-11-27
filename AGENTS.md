@@ -1,12 +1,10 @@
-# Instruções canônicas para trabalho no Forge
+# Regras canônicas de trabalho no Forge
 
-1. Leia `README.md`, `docs/ARCHITECTURE.md`, `docs/CUTOVER.md` e o código/testes do owner antes de modificar qualquer coisa.
-2. Este repositório é o destino de **um** produto Forge. `ordax-apps` é origem de migração, não deve receber novas features Forge após o corte de ownership. Enquanto não houver corte, não apresentar as duas cópias como igualmente canônicas.
-3. Forge MCP é um único código genérico. Edições selecionam um projeto e adaptadores explícitos; nunca duplicam o conjunto de ferramentas, SQLite, dispatcher, claim ledger ou memória.
-4. O App só projeta e persiste estado; autoridade para trabalho, claims, execução e efeitos observáveis pertence ao MCP/executor autorizado. Reconciliar ações incertas antes de repetir.
-5. Configuração de edição não concede OAuth, filesystem, Git, terminal, Runtime nem acesso cross-project. Esses grants pertencem ao sistema de autorização real de cada cliente.
-6. Evite legados, aliases e compatibilidade artificial. Remova código antigo **depois** de substituir os consumidores reais e passar os gates. Preserve histórico no Git, não em duas fontes executáveis.
-7. Testes falhando não podem ser ignorados por alteração de thresholds, exclusões ou falsos recibos. Registrar cada gate com evidência e estado real.
-8. A edição Achegue-se aponta ao projeto `washingtonmsdj/acheguese`, não move nem copia o seu código para o Forge. Integração OrdaX OS também é por contrato, sem copiar o OS.
-9. Mudanças genéricas entram no Core/MCP comum; especificidades ficam nos adaptadores de edição. Não mesclar alterações automaticamente entre projetos.
-10. Antes do corte definitivo, repontar documentação, builds, instaladores e consumidores e verificar ausência de referências funcionais à antiga localização.
+1. Leia [README](README.md), [arquitetura vigente](docs/ARCHITECTURE.md) e contrato do domínio: [Canvas](docs/FORGE-CANVAS.md) ou [Pages](docs/SPACES-PAGES-ROADMAP.md). [Cutover](docs/CUTOVER.md) trata migração e distribuição.
+2. Um produto, um código Core/MCP, perfis isolados. Não duplicar banco, tools, grants, Task, scheduler, documentação normativa ou implementação.
+3. Achegue-se: alterações do produto exclusivamente via Forge MCP/documentos compartilhados; não usar GitHub, terminal ou disco como writer alternativo. Forge: desenvolver e validar pelo checkout local ou outro canal DEV autorizado; OrdaX MCP é opcional. Essa flexibilidade nunca altera o canal exclusivo do Achegue-se.
+4. DEV: reutilizar autoridade Owner já autorizada, sem confirmações redundantes; preservar identidade, escopo, CAS, integridade e recibos.
+5. Retomar Task existente e conferir realidade. Não repetir efeito incerto. Preservar alterações alheias; reutilizar cache/processos e evitar rebuilds.
+6. Código, schemas, testes e provas atuais prevalecem sobre documentação antiga. Atualizar contrato vigente, não criar handoff normativo paralelo. Histórico no Git.
+7. Remover legado após substituir consumidores e validar gates. Não restaurar despacho antigo, executor paralelo ou Groq obrigatório.
+8. Trabalho local até autorização de publicação. Distinguir commit local, main remota, versão ativa e homologação.
