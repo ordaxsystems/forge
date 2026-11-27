@@ -2,6 +2,29 @@
 // local input is an authenticated UI note; it never sends GPT or edits files.
 import {renderForgeMarkdown} from './forge-markdown-view.mjs';
 
+export function bindForgeWorkbenchTabKeyboard(tabs,onActivate){
+  if(!Array.isArray(tabs)||typeof onActivate!=='function'||!tabs.length)return;
+  for(let index=0;index<tabs.length;index++){
+    const [id,button]=tabs[index]??[];
+    if(typeof id!=='string'||typeof button?.addEventListener!=='function')continue;
+    button.addEventListener('keydown',event=>{
+      let targetIndex;
+      switch(event.key){
+        case 'ArrowRight':targetIndex=(index+1)%tabs.length;break;
+        case 'ArrowLeft':targetIndex=(index-1+tabs.length)%tabs.length;break;
+        case 'Home':targetIndex=0;break;
+        case 'End':targetIndex=tabs.length-1;break;
+        default:return;
+      }
+      const target=tabs[targetIndex];
+      if(!target)return;
+      event.preventDefault();
+      void onActivate(target[0]);
+      target[1]?.focus?.();
+    });
+  }
+}
+
 export function mountForgeWorkbenchPanels({api,getProjectId,onPreviewChange}={}){
   const el=id=>document.getElementById(id);
   const list=el('forgeLiveNarrationList'),status=el('forgeLiveNarrationStatus');
@@ -220,6 +243,7 @@ export function mountForgeWorkbenchPanels({api,getProjectId,onPreviewChange}={})
       const active=id===pane;
       button.classList.toggle('active',active);
       button.setAttribute('aria-selected',String(active));
+      button.tabIndex=active?0:-1;
       panel.hidden=!active;
     }
     if(pane==='preview'||previous==='preview')return onPreviewChange(pane==='preview');
@@ -227,6 +251,7 @@ export function mountForgeWorkbenchPanels({api,getProjectId,onPreviewChange}={})
   for(const [id,button] of tabs){
     button.addEventListener('click',()=>void selectPane(id));
   }
+  bindForgeWorkbenchTabKeyboard(tabs,selectPane);
   selectPane('editor');
   function stageCanvasSelection({projectId,taskId,selection}){
     if(!contextVerified||projectId!==project||projectId!==getProjectId()||taskId!==selectedTask||!draft||draft.busy||draft.uncertain)return false;
