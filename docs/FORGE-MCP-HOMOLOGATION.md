@@ -1,4 +1,7 @@
-# Forge MCP — matriz de homologação
+## Estado do ciclo
+
+- Revalidação read-only em 27/11/2026 02:34 UTC: Forge MCP Achegue-se alpha48, catálogo 43/digest `d004f366302a0a94e6fa0807938e2b47183aaa065869b0affa1be5f4a4b475ba`; `passive-app`, zero Runs, um recibo histórico `uncertain` e portas Owner de repositório/leitura/escrita/processo indisponíveis. `forge_project_context` reportou workspace `capability_unavailable` com zero bindings; `forge_project_repositories` retornou `forge_edition_repository_root_not_selected`, `executionAuthorized=false`; preflight confirmou `grantVerified=false`, URL de repositório não registrada e leitura autenticada indisponível. `forge_command_get` confirmou o histórico `command_fc74627a-d636-4524-8b0c-5a0e46fd4d3e` como `uncertain`/reconciliação requerida, sem replay. `forge_app_ui_inspect` e Computer Use em 1920×1017 mostraram o Canvas fechado com “Preview indisponível neste escopo”. Task permaneceu `ready`, zero Runs; claim gen97 foi liberada após readback. Nenhum grant, arquivo, processo ou conteúdo do Achegue-se foi alterado.
+ de homologação
 
 Revisão: 27/11/2026. Snapshot validado a partir da `main` remota; o renderer Markdown compartilhado está no commit `8e1a7b81a03ce9d21f245d25bda88540b6437d60`. A matriz acompanha evidências; os contratos executáveis continuam em `forge-contract.mjs`, nas projeções e nos testes.
 
