@@ -1,9 +1,22 @@
 # Forge MCP — matriz das ferramentas publicadas
 
-- Snapshot live: **2026-11-27 14:00 UTC**
+- Snapshot live: **2026-11-27 21:25 UTC**
 - Instância: **Forge Achegue-se** (`5441123d-00f8-4707-b67d-6720f0e2eb7f`)
-- **0.2.0-alpha.48** · catálogo: **43 ferramentas** · digest: `b22875c2d9031481c4e1f2f8f488bd92b97f4fd236820cdcc0cce1e2073abf2d`
-Contrato local inspecionado: `apps/forge/product/src/forge-contract.mjs`; revisão principal validada `d9e90ef232d992c8bc1586e90cd326d48f623aaa`.
+- **0.2.0-alpha.48** · catálogo: **43 ferramentas** · digest: `13cd2ea49a3779a2976ea2da1cdca938a3b75e9d4d912aa4d8baf609d052f36b`
+Contrato local inspecionado: `apps/forge/product/src/forge-contract.mjs`; checkout `main` em `9cce9907fee75ad5498933c27e04b17649ce93da`.
+
+## Releitura live e gates atuais — 2026-11-27 21:17 UTC
+
+- As 26 ferramentas read-only publicadas foram chamadas individualmente, em série, pela conexão OAuth vinculada. Todas retornaram respostas; 25 produziram leitura disponível e `forge_project_repositories` informou `available=false`, motivo `forge_edition_repository_root_not_selected`. As leituras cobriram status/projeto/DOM, preflight e contexto, Pages/revisões/vínculos, drafts/eventos, memória/handoff/atividade, coordenador/continuidade, repositório atribuído à Task, lista/plano/detalhe/mensagens e o receipt histórico. É evidência de disponibilidade e readback para este digest, não homologação integral.
+- Probes de identidade inexistente, mas válida no schema, produziram receipts de rejeição sem efeito: `forge_project_page_read` → `forge_page_unavailable` (`request_id` `05c6b4e9-5775-46de-975c-beb84f7c46e0`) e `forge_work_get` → `orchestrator_work_unavailable` (`request_id` `45a4e018-8b1a-4024-8603-09e7d15e9a34`). `forge_action_status` confirmou `requiresReconciliation=false`; a camada externa retornou envelope genérico `forge_action_rejected`, enquanto o receipt manteve o motivo tipado.
+- Claim do Task recusado com `forge_mcp_retry_correlation_required`; nenhuma lease foi concedida e não houve Page/memória/progresso escritos. Handoff permaneceu `ready`/`released`, geração 149. Root de repositório e portas Owner continuam indisponíveis. O receipt histórico de processo segue `uncertain`, sem replay.
+- Computer Use verificou separadamente o Workbench: Task única disponível, 30 relatos e zero solicitações pendentes; `vite.config.ts` rev1 salva no editor compartilhado. Canvas mostra bloqueio explícito de escopo DEV. Nenhuma alteração de Achegue-se foi feita. A contagem de homologação não muda: 32 PARCIAL, 10 NÃO TESTADA, 1 BLOQUEADA, zero APROVADA.
+
+## Comparação catálogo ↔ contrato local — 2026-11-27 21:25 UTC
+
+- O contrato canônico no commit `9cce9907fee75ad5498933c27e04b17649ce93da` contém 98 operações únicas. O catálogo atual contém 43 nomes únicos; todos existem na projeção local e não há nome extra publicado. As outras 55 operações não estão no catálogo desta edição.
+- Comparei por nome e igualdade estrutural as 43 `inputSchema`, `description` e `annotations` do catálogo live com `ORCHESTRATOR_TOOLS`: 43/43 correspondem, sem divergências. O digest live permaneceu `13cd2ea49a3779a2976ea2da1cdca938a3b75e9d4d912aa4d8baf609d052f36b`.
+- Esta verificação confirma paridade do contrato e projeção da edição. Não testa execução funcional, persistência, autoridade, falha/recuperação ou interface; não altera estados de homologação.
 
 ## Resultado do diff fonte ↔ live
 
