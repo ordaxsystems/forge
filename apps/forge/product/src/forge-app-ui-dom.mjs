@@ -73,8 +73,12 @@ export function inspectForgeAppUiDom(command={mode:'inspect'}){
     ...document.querySelectorAll(
       'main,section,aside,nav,div,ol,ul,pre,textarea,[role="region"],[role="list"],[role="textbox"]')]
     .filter(Boolean).filter((el,i,list)=>list.indexOf(el)===i)
-    .filter(el=>(el===document.scrollingElement||visible(el))&&
-      el.scrollHeight>el.clientHeight+8).slice(0,24);
+    .filter(el=>{
+      if(el!==document.scrollingElement&&!visible(el))return false;
+      if(el.scrollHeight<=el.clientHeight+8)return false;
+      if(el===document.scrollingElement)return true;
+      return ['auto','scroll','overlay'].includes(getComputedStyle(el).overflowY);
+    }).slice(0,24);
   const scrollable=scrollRaw.map((el,index)=>({
     index,id:clean(el.id),label:clean(el.getAttribute('aria-label')||
       el.getAttribute('role')||el.id||el.tagName),
