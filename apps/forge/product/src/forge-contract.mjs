@@ -124,7 +124,7 @@ export const ORCHESTRATOR_TOOLS = Object.freeze(definitions.map(([operation,desc
     ...(operation==='project_page_task_links'?{oneOf:[
       {required:['pageId'],not:{required:['taskId']}},
       {required:['taskId'],not:{required:['pageId']}}
-    ]}:{})},
+    ]}:operation==='project_presentation_set'?{not:{required:['pageId','taskId']}}:{})},
   annotations:{readOnlyHint:readOnly,destructiveHint:['repository_process_start','repository_process_stop','work_accept','project_delete','project_command_run','project_worktree_verify','project_worktree_integrate','app_ui_click'].includes(operation),
     idempotentHint:!['project_command_run','project_worktree_verify'].includes(operation),
     openWorldHint:['work_accept','repository_process_start','project_command_run','project_worktree_verify','app_ui_click','app_ui_fill'].includes(operation)}
@@ -162,6 +162,9 @@ function validateInputAgainstTool(tool,operation,input) {
     throw Error('orchestrator_invalid_input');
   if(operation==='project_page_task_links'&&Boolean(input.pageId)===Boolean(input.taskId))
     throw Error('forge_page_link_selector_required');
+  if(operation==='project_presentation_set'&&
+    Object.hasOwn(input,'pageId')&&Object.hasOwn(input,'taskId'))
+    throw Error('forge_presentation_selector_conflict');
   const normalized={};
   for(const [key,schema] of Object.entries(tool.inputSchema.properties)) {
     const value=input[key];

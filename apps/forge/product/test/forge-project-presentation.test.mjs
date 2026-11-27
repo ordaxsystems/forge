@@ -6,7 +6,7 @@ import path from 'node:path';
 import {isForgeCanvasRoute} from '../src/forge-canvas-route.mjs';
 import {Store} from '../src/store.mjs';
 import {OrchestratorService} from '../src/orchestrator-service.mjs';
-import {ORCHESTRATOR_TOOLS} from '../src/forge-contract.mjs';
+import {ORCHESTRATOR_TOOLS,validateOrchestratorInput} from '../src/forge-contract.mjs';
 import {FORGE_NODE_EDITION_OWNER_REMOTE_MCP_OPERATIONS} from '../src/forge-remote-mcp-owner.mjs';
 import {assertPassiveUiOperation} from '../src/forge-passive-ui-policy.mjs';
 
@@ -102,6 +102,19 @@ test('Forge MCP presents an existing Page and Task in one project-scoped SQLite 
 });
 
 test('passive UI cannot write MCP presentation, and remote catalog keeps the 64-tool budget',()=>{
+  const presentation=ORCHESTRATOR_TOOLS.find(tool=>tool.operation==='project_presentation_set');
+  assert.deepEqual(presentation.inputSchema.not,{required:['pageId','taskId']});
+  assert.throws(()=>validateOrchestratorInput('project_presentation_set',{
+    requestId:'invalid_presentation_selectors',projectId:'project_a',view:'pages',
+    pageId:'page_12345678-1234-1234-1234-123456789abc',taskId:'task_a'
+  }),/forge_presentation_selector_conflict/);
+  assert.equal(validateOrchestratorInput('project_presentation_set',{
+    requestId:'valid_presentation_page',projectId:'project_a',view:'pages',
+    pageId:'page_12345678-1234-1234-1234-123456789abc'
+  }).input.pageId,'page_12345678-1234-1234-1234-123456789abc');
+  assert.equal(validateOrchestratorInput('project_presentation_set',{
+    requestId:'valid_presentation_task',projectId:'project_a',view:'tasks',taskId:'task_a'
+  }).input.taskId,'task_a');
   assert.equal(FORGE_NODE_EDITION_OWNER_REMOTE_MCP_OPERATIONS.includes('project_presentation_set'),true);
   assert.equal(FORGE_NODE_EDITION_OWNER_REMOTE_MCP_OPERATIONS.includes('project_presentation_get'),false);
   assert.equal(FORGE_NODE_EDITION_OWNER_REMOTE_MCP_OPERATIONS.includes('project_activity'),true);
