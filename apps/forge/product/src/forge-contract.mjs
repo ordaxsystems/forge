@@ -13,7 +13,7 @@ const definitions = [
   ['projects_list','List accessible Forge projects.',{},[],true],
   ['app_view_status','Inspect the real Forge window and preview state, including whether it is minimized. No screenshot, project creation or focus change.',{},[],true],
   ['app_view_capture','Capture only the Forge application renderer pixels, never the Windows desktop. Does not raise or focus the window; native overlay Views are excluded.',{},[],true],
-  ['app_ui_inspect','Inspect the existing Forge app shell: Electron renderer or explicitly authorized Node Host browser tab. Returns visible controls, headings and scroll panes. No input values, pixels, focus changes or product/provider iframe content.',{},[],true],
+  ['app_ui_inspect','Inspect the Forge app shell: Electron renderer or explicitly authorized Node Host browser session. In Node Host mode, reads only the single session reporting visible and focused; multiple or missing foreground targets fail closed. Returns visible controls, headings and scroll panes. No input values, pixels, focus changes or product/provider iframe content.',{},[],true],
   ['app_ui_click','Click a previously inspected control in the real Forge Electron app shell (projects, administrators, Tasks, dialogs) without focusing the window. Exact DOM revision, control index and label are required; stores an idempotent receipt. No arbitrary JS or CSS selector.',{expectedRevision:{...text(64),pattern:'^[a-f0-9]{64}$'},controlIndex:{type:'integer',minimum:0,maximum:119},expectedLabel:text(120)},['expectedRevision','controlIndex','expectedLabel'],false],
   ['app_ui_fill','Fill a previously inspected non-sensitive text field or choose a listed option in the real Forge Electron shell. Preserves exact content but never echoes it. Password, token, payment, OTP, file, hidden or read-only controls are excluded; effect gets an idempotent receipt.',{expectedRevision:{...text(64),pattern:'^[a-f0-9]{64}$'},controlIndex:{type:'integer',minimum:0,maximum:119},expectedLabel:text(120),value:text(2000,0)},['expectedRevision','controlIndex','expectedLabel','value'],false],
   ['app_ui_scroll','Scroll one inspected native Forge pane by a bounded offset without focusing or scrolling the GPT provider window. Requires exact DOM revision and idempotent request ID.',{expectedRevision:{...text(64),pattern:'^[a-f0-9]{64}$'},scrollIndex:{type:'integer',minimum:0,maximum:23},deltaY:{type:'integer',minimum:-1200,maximum:1200}},['expectedRevision','scrollIndex','deltaY'],false],
@@ -253,3 +253,4 @@ export function validateNativeCommandReviewInput(input){
   return validateInputAgainstTool(NATIVE_COMMAND_REVIEW_TOOL,
     'command_close_unverified',input).input;
 }
+

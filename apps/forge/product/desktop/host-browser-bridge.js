@@ -155,7 +155,7 @@
     }
     eventSource.addEventListener('ui-inspection',async event=>{
       let request;try{request=JSON.parse(event.data);}catch{return;}
-      if(typeof request.id!=='string')return;
+      if(typeof request.id!=='string'||typeof request.clientId!=='string')return;
       let state=null,canvas=null;
       if(transportState==='ready'){
         try{
@@ -165,9 +165,12 @@
           if(state&&transportState==='ready')canvas=await inspectOpenCanvas();
         }catch{}
       }
+      const focused=typeof document.hasFocus==='function'&&document.hasFocus();
+      const visible=document.visibilityState==='visible';
       try{await fetch('/api/ui-inspection',{method:'POST',credentials:'same-origin',
         headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({id:request.id,available:Boolean(state)&&transportState==='ready',
+        body:JSON.stringify({id:request.id,clientId:request.clientId,focused,visible,
+          available:Boolean(state)&&transportState==='ready',
           ...(state&&transportState==='ready'?{state,canvas}:{})})});}catch{}
     });
     eventSource.addEventListener('confirm',event=>{
@@ -300,3 +303,4 @@
     }
   });
 })();
+

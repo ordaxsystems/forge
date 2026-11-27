@@ -334,15 +334,18 @@ test('browser shell inspection is a fresh bounded read tied to one session and o
     assert.deepEqual(await server.inspectBrowserUi(),{available:false,
       reason:'forge_browser_inspection_already_in_progress',physicalPixelsVerified:false},
     'no competing request');
-    assert.equal((await post(foreign,{id:request.id,available:false})).status,409);
-    assert.equal((await post(cookie,{id:request.id,available:false})).status,200);
+    assert.equal((await post(foreign,{id:request.id,clientId:request.clientId,
+      focused:true,visible:true,available:false})).status,409);
+    assert.equal((await post(cookie,{id:request.id,clientId:request.clientId,
+      focused:true,visible:true,available:false})).status,200);
     assert.equal(await result,null,'browser denied');
     result=server.inspectBrowserUi();request=await event(reader);
     const state={schema:'ordax.forge.app-ui-dom/1',title:'Forge',inputValuesIncluded:false,
       viewport:{width:1000,height:800},headings:[{tag:'h1',text:'Canvas'}],
       controls:[{index:0,tag:'button',label:'Preview',value:'SECRET',options:[{value:'SECRET'}]}],
       scrollable:[],cookie:'SECRET'};
-    assert.equal((await post(cookie,{id:request.id,available:true,state})).status,200);
+    assert.equal((await post(cookie,{id:request.id,clientId:request.clientId,
+      focused:true,visible:true,available:true,state})).status,200);
     const proof=await result;
     assert.equal(proof.source,'forge_browser_renderer_reported');
     assert.match(proof.revision,/^[a-f0-9]{64}$/);
@@ -350,11 +353,37 @@ test('browser shell inspection is a fresh bounded read tied to one session and o
     assert.equal(proof.nativeWindowStateVerified,false);
     assert.equal(proof.state.controls[0].label,'Preview');
     assert.doesNotMatch(JSON.stringify(proof),/SECRET/);
-    assert.equal((await post(cookie,{id:request.id,available:true,state})).status,409,'no replay');
+    assert.equal((await post(cookie,{id:request.id,clientId:request.clientId,
+      focused:true,visible:true,available:true,state})).status,409,'no replay');
     other=await open(foreign);
-    assert.deepEqual(await server.inspectBrowserUi(),{available:false,
+    result=server.inspectBrowserUi();
+    const focusedRequest=await event(reader),hiddenRequest=await event(other);
+    const focusedState={...state,headings:[{tag:'h1',text:'Focused tab'}]};
+    const hiddenState={...state,headings:[{tag:'h1',text:'Hidden tab'}]};
+    assert.equal((await post(cookie,{id:focusedRequest.id,clientId:focusedRequest.clientId,
+      focused:true,visible:true,available:true,state:focusedState})).status,200);
+    assert.equal((await post(foreign,{id:hiddenRequest.id,clientId:hiddenRequest.clientId,
+      focused:false,visible:false,available:true,state:hiddenState})).status,200);
+    assert.equal((await result).state.headings[0].text,'Focused tab',
+      'only the visible focused tab is selected');
+    result=server.inspectBrowserUi();
+    const first=await event(reader),second=await event(other);
+    assert.equal((await post(cookie,{id:first.id,clientId:first.clientId,focused:true,
+      visible:true,available:true,state})).status,200);
+    assert.equal((await post(foreign,{id:second.id,clientId:second.clientId,focused:true,
+      visible:true,available:true,state})).status,200);
+    assert.deepEqual(await result,{available:false,
       reason:'forge_browser_inspection_multiple_authorized_tabs',physicalPixelsVerified:false},
-    'ambiguous tab');
+    'two foreground sessions remain ambiguous');
+    result=server.inspectBrowserUi();
+    const backgroundOne=await event(reader),backgroundTwo=await event(other);
+    assert.equal((await post(cookie,{id:backgroundOne.id,clientId:backgroundOne.clientId,
+      focused:false,visible:true,available:true,state})).status,200);
+    assert.equal((await post(foreign,{id:backgroundTwo.id,clientId:backgroundTwo.clientId,
+      focused:false,visible:false,available:true,state})).status,200);
+    assert.deepEqual(await result,{available:false,
+      reason:'forge_browser_inspection_no_focused_authorized_tab',physicalPixelsVerified:false},
+    'no hidden session is selected');
     await other.cancel();other=null;
   }finally{
     await other?.cancel();await reader?.cancel();await server.close();
@@ -379,11 +408,12 @@ test('inspection revision includes the verified Canvas and rejects a stale proce
     async function inspect(line){
       const result=server.inspectBrowserUi();
       const event=new TextDecoder().decode((await reader.read()).value);
-      const {id}=JSON.parse(event.split('data: ')[1].split('\n')[0]);
+      const request=JSON.parse(event.split('data: ')[1].split('\n')[0]);
       const canvas={projectId,taskId,processId,inspection:{schema:'forge.canvas.inspection/2',path:'/ba/salvador',viewport:{width:390,height:768},inputValuesIncluded:false,
         elements:[{path:'/ba/salvador',tag:'h1',source:'src/Page.tsx',line,rect:{x:0,y:0,width:120,height:30}}]}};
       const response=await fetch(origin+'/api/ui-inspection',{method:'POST',
-        headers:{Origin:origin,Cookie:cookie,'Content-Type':'application/json'},body:JSON.stringify({id,available:true,state,canvas})});
+        headers:{Origin:origin,Cookie:cookie,'Content-Type':'application/json'},body:JSON.stringify({
+          id:request.id,clientId:request.clientId,focused:true,visible:true,available:true,state,canvas})});
       assert.equal(response.status,200);return result;
     }
     const first=await inspect(12),second=await inspect(13);
@@ -397,3 +427,4 @@ test('inspection revision includes the verified Canvas and rejects a stale proce
     assert.notEqual(stale.revision,second.revision);
   }finally{await reader?.cancel();await server.close();}
 });
+
