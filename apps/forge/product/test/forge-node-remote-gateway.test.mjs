@@ -226,6 +226,36 @@ test('Node Core uses canonical remote MCP for a gateway job, not browser or file
   assert.deepEqual(pageListAfterUnavailable.pages.map(item=>item.pageId),[page.pageId]);
   assert.equal(pageListAfterUnavailable.pages[0].revision,pageAfterStale.revision);
   assert.equal(pageListAfterUnavailable.pages[0].sha256,pageAfterStale.sha256);
+  await app.remoteGateway.executeJob(job('forge_project_pages_list',{
+    projectId:created.projectId,query:'',cursor:'not-a-real-cursor'
+  }));
+  const invalidCursorReport=calls.filter(c=>c.path==='/v1/forge/instance/report').at(-1).payload;
+  assert.equal(invalidCursorReport.succeeded,false);
+  assert.equal(invalidCursorReport.error_code,'forge_page_cursor_invalid');
+  assert.deepEqual(invalidCursorReport.result.structuredContent,{
+    schema:'ordax.forge.mcp-workflow-rejection/1',status:'rejected',
+    reason:'forge_page_cursor_invalid',
+    recovery:'This Page-list cursor is invalid for this project or query. Restart the listing without a cursor.',
+    requiresReconciliation:false
+  });
+  await app.remoteGateway.executeJob(job('forge_project_pages_list',{
+    projectId:created.projectId,query:'one two three four five six seven eight nine'
+  },undefined,3));
+  const invalidQueryReport=calls.filter(c=>c.path==='/v1/forge/instance/report').at(-1).payload;
+  assert.equal(invalidQueryReport.succeeded,false);
+  assert.equal(invalidQueryReport.error_code,'forge_page_query_invalid');
+  assert.deepEqual(invalidQueryReport.result.structuredContent,{
+    schema:'ordax.forge.mcp-workflow-rejection/1',status:'rejected',
+    reason:'forge_page_query_invalid',
+    recovery:'The Page search query is invalid. Use at most 120 characters and one to eight searchable terms, or clear it to list all Pages.',
+    requiresReconciliation:false
+  });
+  const pagesAfterInvalidSearch=await app.service.invoke(app.context,'project_pages_list',{
+    projectId:created.projectId
+  });
+  assert.deepEqual(pagesAfterInvalidSearch.pages.map(item=>item.pageId),[page.pageId]);
+  assert.equal(pagesAfterInvalidSearch.pages[0].revision,pageAfterStale.revision);
+  assert.equal(pagesAfterInvalidSearch.pages[0].sha256,pageAfterStale.sha256);
   await app.remoteGateway.executeJob(job('forge_work_memory_set',{
     ...shared,requestId:'forge_node_remote_memory_once',
     category:'fact',key:'node-core-continuity',
