@@ -1,15 +1,21 @@
 # Forge MCP — matriz das ferramentas publicadas
 
-- Snapshot live: **2026-11-28 00:59 UTC**
+- Snapshot live: **2026-11-28 01:19 UTC**
 - Instância: **Forge Achegue-se** (`5441123d-00f8-4707-b67d-6720f0e2eb7f`)
 - **0.2.0-alpha.48** · catálogo: **43 ferramentas** · digest: `1fd1a9f06dc6ec643b7308433d6634ab864c1a354175ed2e628f2a19d3b74247`
-Contrato local inspecionado: `apps/forge/product/src/forge-contract.mjs`; base `main` `c290ae7d83bb925cc793db46678b1bb9aad01376`; candidata `fix/pages-list-safe-diagnostics`.
+Contrato local inspecionado: `apps/forge/product/src/forge-contract.mjs`; `main` `f88bb258dc807f40ba1935ad193f1a5fe9686103`.
 
 ## Reteste live de Pages list — 2026-11-28 00:59 UTC
 
 - Após restart pelo launcher canônico, Forge MCP manteve a instância Achegue-se alpha48, catálogo 43 e digest `1fd1a9f06dc6ec643b7308433d6634ab864c1a354175ed2e628f2a19d3b74247`.
 - Cursor inválido retornou `forge_page_cursor_invalid` diretamente (request `efb08a71-b700-44d1-a8f3-2a351489dc01`); query de nove termos retornou `forge_page_query_invalid` (request `41783a1c-efec-4dc8-a024-f54b5deb85cf`). Os dois receipts confirmaram recovery fixo e `requiresReconciliation=false`.
 - As sondas não alteraram Pages; continuidade/matriz foram atualizadas por CAS para registrar a evidência. Auditoria permaneceu rev14 e Integração rev62. Task ready, zero Runs; a ferramenta segue PARCIAL.
+
+## Cursor vinculado à consulta e paginação live — 2026-11-28 01:19 UTC
+
+- Em `main` `f88bb258dc807f40ba1935ad193f1a5fe9686103`, o Forge MCP paginou as quatro Pages com `limit=1`: três continuações, sem IDs duplicados, e `hasMore=false` ao final. Readback independente confirmou os mesmos IDs, revisões e SHA-256.
+- Cursor válido da consulta vazia, reutilizado com `query=Integração`, retornou diretamente `forge_page_cursor_invalid` (request `76ab3bc9-d616-4387-a406-b9c8f4f2e692`). `forge_action_status` confirmou recovery fixo e `requiresReconciliation=false`.
+- Nenhum conteúdo funcional mudou; apenas Pages de continuidade/matriz foram atualizadas por CAS. Task ready/0 Runs. A ferramenta segue PARCIAL; projeto vazio, concorrência e cenários adicionais permanecem pendentes.
 
 ## Releitura live e gates atuais — 2026-11-27 21:42 UTC
 
@@ -52,7 +58,7 @@ Contrato local inspecionado: `apps/forge/product/src/forge-contract.mjs`; base `
 | `forge_discover` | PARCIAL | Escopo Achegue-se lido; chamada concorrente em par com context passou | Exercitar entradas inválidas e restart |
 | `forge_project_context` | PARCIAL | Projeto e capacidades lidos; nenhuma porta Owner disponível | Exercitar estados de erro e restart |
 | `forge_project_repositories` | BLOQUEADA | 12:29 UTC: `forge_edition_repository_root_not_selected`, catálogo vazio, `checkedOrigin=false`, `mainCommitVerified=false`, `executionAuthorized=false`, `externalGrantsVerified=false` | Somente Owner seleciona a raiz autorizada; depois validar grants reais |
-| `forge_project_pages_list` | PARCIAL | Pós-restart: 4 Pages; cursor inválido → `forge_page_cursor_invalid` e query de 9 termos → `forge_page_query_invalid` retornaram diretamente. `forge_action_status` confirmou recovery fixo, `requiresReconciliation=false`; Pages/revisões/SHA inalteradas. | Manter PARCIAL; faltam projeto vazio, concorrência e outros cenários de falha/recuperação/restart. |
+| `forge_project_pages_list` | PARCIAL | Live: `limit=1` percorreu 4 Pages em 3 continuações, sem duplicatas; readback independente IDs/revisões/SHA idênticos. Cursor real com query diferente → `forge_page_cursor_invalid`; query de 9 termos → `forge_page_query_invalid`. `forge_action_status` confirmou recovery fixa e `requiresReconciliation=false`. | Manter PARCIAL; faltam projeto vazio, concorrência e cenários adicionais de falha/recuperação/restart. |
 | `forge_project_page_read` | PARCIAL | Page matriz e integração relidas. Após restart do Host com o branch candidato, ID válido inexistente retornou `forge_page_unavailable` diretamente e em `forge_action_status`; recovery fixo, `requiresReconciliation=false`, quatro Pages/revisões/SHA inalterados. Request `c409204b-8814-4490-8123-bf60192a905c`. | CAS concorrente, falhas de leitura e persistência pós-restart |
 | `forge_project_page_revisions` | PARCIAL | 33 revisões; readback confirma a rev33, SHA-256 `bf40951eb6b5f1a807f61da552cc230100b7b82f8667e490a2d9880358307acd`. ID inválido previamente retornou `INVALID_ARGUMENT`. | Limites de histórico e falhas de leitura |
 | `forge_project_page_task_links` | PARCIAL | Um vínculo Page↔Task; `taskExecutionVerified=false`; seleção conjunta de `pageId` e `taskId` retornou `INVALID_ARGUMENT` | Estados sem vínculo e falhas de leitura |
