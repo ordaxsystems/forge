@@ -1127,7 +1127,7 @@ test('MCP safe workflow rejection returns bounded action diagnosis and never exp
   assert.equal(f.store.db.prepare('SELECT COUNT(*) n FROM messages').get().n,0);
 });
 
-test('MCP reports safe Page-list cursor and query validation failures',async t=>{
+test('MCP reports safe Page-list project, cursor and query rejections',async t=>{
   const f=fixture(t),a=await project(f);
   const mcp=createOrchestratorMcp({service:f.service,getContext:()=>f.context});
   const rpc=(id,args)=>mcp.handle({jsonrpc:'2.0',id,method:'tools/call',params:{
@@ -1138,7 +1138,18 @@ test('MCP reports safe Page-list cursor and query validation failures',async t=>
   assert.ok(initialized.result.serverInfo);
   await mcp.handle({jsonrpc:'2.0',method:'notifications/initialized'});
 
-  const invalidCursor=await rpc(2,{projectId:a.p,cursor:'not_a_valid_page_cursor',limit:1});
+  const unavailableProject=await rpc(2,{
+    projectId:'project_00000000-0000-4000-8000-000000000099',limit:1
+  });
+  assert.equal(unavailableProject.result.isError,true);
+  assert.deepEqual(unavailableProject.result.structuredContent,{
+    schema:'ordax.forge.mcp-workflow-rejection/1',status:'rejected',
+    reason:'orchestrator_project_unavailable',
+    recovery:'This project is unavailable in the current Forge session. Confirm its identity with forge_projects_list.',
+    requiresReconciliation:false
+  });
+
+  const invalidCursor=await rpc(3,{projectId:a.p,cursor:'not_a_valid_page_cursor',limit:1});
   assert.equal(invalidCursor.result.isError,true);
   assert.deepEqual(invalidCursor.result.structuredContent,{
     schema:'ordax.forge.mcp-workflow-rejection/1',status:'rejected',
@@ -1148,7 +1159,7 @@ test('MCP reports safe Page-list cursor and query validation failures',async t=>
   });
   assert.equal(JSON.stringify(invalidCursor).includes('not_a_valid_page_cursor'),false);
 
-  const invalidQuery=await rpc(3,{projectId:a.p,query:'*',limit:1});
+  const invalidQuery=await rpc(4,{projectId:a.p,query:'*',limit:1});
   assert.equal(invalidQuery.result.isError,true);
   assert.deepEqual(invalidQuery.result.structuredContent,{
     schema:'ordax.forge.mcp-workflow-rejection/1',status:'rejected',
