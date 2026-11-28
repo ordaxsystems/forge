@@ -23,17 +23,17 @@ function decodeCursor(cursor,projectId,query){
     throw Error('forge_page_cursor_invalid');
   try{
     const obj=JSON.parse(Buffer.from(cursor,'base64url').toString('utf8'));
-    if(obj?.version!==1||obj.projectId!==projectId||
-       obj.queryHash!==sha256(query)||typeof obj.updatedAt!=='string'||
-       !/^\d{4}-\d{2}-\d{2}T/.test(obj.updatedAt)||
-       Number.isNaN(Date.parse(obj.updatedAt))||!pagePattern.test(obj.pageId))
+    if(obj?.version!==2||obj.projectId!==projectId||
+       obj.queryHash!==sha256(query)||typeof obj.createdAt!=='string'||
+       !/^\d{4}-\d{2}-\d{2}T/.test(obj.createdAt)||
+       Number.isNaN(Date.parse(obj.createdAt))||!pagePattern.test(obj.pageId))
       throw Error('forge_page_cursor_invalid');
     return obj;
   }catch{throw Error('forge_page_cursor_invalid');}
 }
 function encodeCursor(projectId,query,row){
-  return Buffer.from(JSON.stringify({version:1,projectId,queryHash:sha256(query),
-    updatedAt:row.updated_at,pageId:row.id}),'utf8').toString('base64url');
+  return Buffer.from(JSON.stringify({version:2,projectId,queryHash:sha256(query),
+    createdAt:row.created_at,pageId:row.id}),'utf8').toString('base64url');
 }
 
 function requireProjectId(projectId) {
@@ -78,8 +78,9 @@ export class ForgeProjectPages {
         updated_at TEXT NOT NULL,
         UNIQUE(project_id,id)
       );
-      CREATE INDEX IF NOT EXISTS forge_project_pages_project
-        ON forge_project_pages(project_id,updated_at DESC,id);
+      CREATE INDEX IF NOT EXISTS forge_project_pages_created
+        ON forge_project_pages(project_id,created_at DESC,id);
+      DROP INDEX IF EXISTS forge_project_pages_project;
       CREATE TABLE IF NOT EXISTS forge_project_page_revisions (
         page_id TEXT NOT NULL REFERENCES forge_project_pages(id) ON DELETE CASCADE,
         revision INTEGER NOT NULL CHECK(revision>=1),
@@ -148,18 +149,21 @@ export class ForgeProjectPages {
     if(!Number.isSafeInteger(limit)||limit<1||limit>100)
       throw Error('forge_page_limit_invalid');
     const after=decodeCursor(cursor,projectId,query);
-    const scope=after?' AND (p.updated_at<? OR (p.updated_at=? AND p.id>?))':'';
-    const bounds=after?[after.updatedAt,after.updatedAt,after.pageId]:[];
+    // Page edits change updated_at. Using that mutable value as a keyset can
+    // move an unseen Page before the cursor and silently omit it mid-traversal.
+    // Creation time is immutable, so an edit cannot change a Page's position.
+    const scope=after?' AND (p.created_at<? OR (p.created_at=? AND p.id>?))':'';
+    const bounds=after?[after.createdAt,after.createdAt,after.pageId]:[];
     // SQL and FTS expression are static; inputs are always bound values.
     const rows=match
       ?this.db.prepare(`SELECT p.* FROM forge_project_pages p
           JOIN forge_project_page_fts ON forge_project_page_fts.rowid=p.rowid
           WHERE p.project_id=? AND forge_project_page_fts MATCH ?${scope}
-          ORDER BY p.updated_at DESC,p.id ASC LIMIT ?`)
+          ORDER BY p.created_at DESC,p.id ASC LIMIT ?`)
         .all(projectId,match,...bounds,limit+1)
       :this.db.prepare(`SELECT p.* FROM forge_project_pages p
           WHERE p.project_id=?${scope}
-          ORDER BY p.updated_at DESC,p.id ASC LIMIT ?`)
+          ORDER BY p.created_at DESC,p.id ASC LIMIT ?`)
         .all(projectId,...bounds,limit+1);
     const pageRows=rows.slice(0,limit),hasMore=rows.length>limit;
     return {schema:'forge.project-page-list/1',projectId,query,limit,
