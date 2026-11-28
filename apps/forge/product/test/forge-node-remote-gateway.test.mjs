@@ -207,6 +207,25 @@ test('Node Core uses canonical remote MCP for a gateway job, not browser or file
   assert.equal(pageAfterStale.content,'# Revision two');
   assert.equal(app.store.db.prepare('SELECT COUNT(*) n FROM lab_command_receipts WHERE request_id=?')
     .get(stalePageRequestId).n,0);
+  await app.remoteGateway.executeJob(job('forge_project_page_read',{
+    projectId:created.projectId,
+    pageId:'page_00000000-0000-4000-8000-000000000077'
+  },undefined,3));
+  const unavailablePageReport=calls.filter(c=>c.path==='/v1/forge/instance/report').at(-1).payload;
+  assert.equal(unavailablePageReport.succeeded,false);
+  assert.equal(unavailablePageReport.error_code,'forge_page_unavailable');
+  assert.deepEqual(unavailablePageReport.result.structuredContent,{
+    schema:'ordax.forge.mcp-workflow-rejection/1',status:'rejected',
+    reason:'forge_page_unavailable',
+    recovery:'This Page is unavailable in the selected project. Confirm its identity with forge_project_pages_list; no Page data was returned.',
+    requiresReconciliation:false
+  });
+  const pageListAfterUnavailable=await app.service.invoke(app.context,'project_pages_list',{
+    projectId:created.projectId
+  });
+  assert.deepEqual(pageListAfterUnavailable.pages.map(item=>item.pageId),[page.pageId]);
+  assert.equal(pageListAfterUnavailable.pages[0].revision,pageAfterStale.revision);
+  assert.equal(pageListAfterUnavailable.pages[0].sha256,pageAfterStale.sha256);
   await app.remoteGateway.executeJob(job('forge_work_memory_set',{
     ...shared,requestId:'forge_node_remote_memory_once',
     category:'fact',key:'node-core-continuity',
