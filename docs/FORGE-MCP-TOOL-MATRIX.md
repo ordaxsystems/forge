@@ -1,9 +1,9 @@
 # Forge MCP — matriz das ferramentas publicadas
 
-- Snapshot live: **2026-11-27 21:42 UTC**
+- Snapshot live: **2026-11-28 00:32 UTC**
 - Instância: **Forge Achegue-se** (`5441123d-00f8-4707-b67d-6720f0e2eb7f`)
 - **0.2.0-alpha.48** · catálogo: **43 ferramentas** · digest: `13cd2ea49a3779a2976ea2da1cdca938a3b75e9d4d912aa4d8baf609d052f36b`
-Contrato local inspecionado: `apps/forge/product/src/forge-contract.mjs`; checkout `main` em `9cce9907fee75ad5498933c27e04b17649ce93da`.
+Contrato local inspecionado: `apps/forge/product/src/forge-contract.mjs`; branch candidata baseada em `main` `c30ac9ebee44982e7a3b9dfc7b177357764c22f3`.
 
 ## Releitura live e gates atuais — 2026-11-27 21:42 UTC
 
@@ -47,7 +47,7 @@ Contrato local inspecionado: `apps/forge/product/src/forge-contract.mjs`; checko
 | `forge_project_context` | PARCIAL | Projeto e capacidades lidos; nenhuma porta Owner disponível | Exercitar estados de erro e restart |
 | `forge_project_repositories` | BLOQUEADA | 12:29 UTC: `forge_edition_repository_root_not_selected`, catálogo vazio, `checkedOrigin=false`, `mainCommitVerified=false`, `executionAuthorized=false`, `externalGrantsVerified=false` | Somente Owner seleciona a raiz autorizada; depois validar grants reais |
 | `forge_project_pages_list` | PARCIAL | Readback após restart: matriz rev36 (SHA prefixo `f1aaa3c5ad84`) e Integração e Validação rev62 (SHA-256 `754adf8daa2c4363f6435ed5be1586a902f665d77778e6026cd07a0205e63984`). Cursor e query inválidos foram identificados via `forge_action_status` como `forge_page_cursor_invalid` e `forge_page_query_invalid`, ambos `requiresReconciliation=false`; sem mutação de Page. | Manter PARCIAL; cobrir projeto vazio, paginação, falha e recuperação |
-| `forge_project_page_read` | PARCIAL | Page matriz rev33 relida com SHA-256 `bf40951eb6b5f1a807f61da552cc230100b7b82f8667e490a2d9880358307acd`; Page de integração rev62 com SHA-256 `754adf8daa2c4363f6435ed5be1586a902f665d77778e6026cd07a0205e63984`. | IDs inválidos, CAS concorrente e falha |
+| `forge_project_page_read` | PARCIAL | Page matriz e integração relidas. Após restart do Host com o branch candidato, ID válido inexistente retornou `forge_page_unavailable` diretamente e em `forge_action_status`; recovery fixo, `requiresReconciliation=false`, quatro Pages/revisões/SHA inalterados. Request `c409204b-8814-4490-8123-bf60192a905c`. | CAS concorrente, falhas de leitura e persistência pós-restart |
 | `forge_project_page_revisions` | PARCIAL | 33 revisões; readback confirma a rev33, SHA-256 `bf40951eb6b5f1a807f61da552cc230100b7b82f8667e490a2d9880358307acd`. ID inválido previamente retornou `INVALID_ARGUMENT`. | Limites de histórico e falhas de leitura |
 | `forge_project_page_task_links` | PARCIAL | Um vínculo Page↔Task; `taskExecutionVerified=false`; seleção conjunta de `pageId` e `taskId` retornou `INVALID_ARGUMENT` | Estados sem vínculo e falhas de leitura |
 | `forge_project_page_task_link_set` | PARCIAL | Receipt idempotente de vínculo já existente | Desvincular/revincular em dado isolado e recuperar falha |
