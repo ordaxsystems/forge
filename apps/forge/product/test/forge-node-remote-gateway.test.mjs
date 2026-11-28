@@ -8,6 +8,7 @@ import {fileURLToPath} from 'node:url';
 import {createHostApplication} from '../host/host-application.mjs';
 import {ForgeMcpOwnerTrust} from '../src/forge-mcp-owner-trust.mjs';
 import {FORGE_NODE_REMOTE_MCP_OPERATIONS} from '../src/forge-remote-mcp-owner.mjs';
+import {activateDedicatedForgeProject} from '../src/forge-dedicated-project.mjs';
 
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 const subject='11111111-2222-4333-8444-555555555555';
@@ -63,6 +64,40 @@ test('plain Node Host never starts a remote gateway without secure session autho
   assert.equal(app.remoteGateway,null);
   await assert.rejects(app.startRemoteGateway(),/forge_node_secure_session_port_unavailable/);
   assert.equal(app.store.db.prepare('PRAGMA quick_check').get().quick_check,'ok');
+});
+
+test('Node remote gateway reports dedicated-project scope rejection as safe unavailable project',async t=>{
+  const folder=await temporaryRoot(),profile=path.join(folder,'data');
+  const {fetchImpl,calls}=networkStub();
+  const app=createHostApplication({
+    productRoot:root,dataRoot:profile,remoteSession:sessionPort(),
+    remoteFetchImpl:fetchImpl,environment:{}
+  });
+  t.after(async()=>{app.close();await fs.rm(folder,{recursive:true,force:true})});
+  trustNativeOwner(app,profile);
+  const selected=activateDedicatedForgeProject(app.service);
+  await app.remoteGateway.register();
+
+  await app.remoteGateway.executeJob(job('forge_project_pages_list',{
+    projectId:'project_00000000-0000-4000-8000-000000000099',limit:1
+  }));
+
+  const report=calls.filter(c=>c.path==='/v1/forge/instance/report').at(-1).payload;
+  assert.equal(report.succeeded,false);
+  assert.equal(report.error_code,'orchestrator_project_unavailable');
+  assert.deepEqual(report.result.structuredContent,{
+    schema:'ordax.forge.mcp-workflow-rejection/1',status:'rejected',
+    reason:'orchestrator_project_unavailable',
+    recovery:'This project is unavailable in the current Forge session. Confirm its identity with forge_projects_list.',
+    requiresReconciliation:false
+  });
+  assert.equal(JSON.stringify(report).includes('project_00000000-0000-4000-8000-000000000099'),false,
+    'the diagnostic does not disclose the rejected project identifier');
+  assert.equal(app.store.db.prepare('SELECT COUNT(*) n FROM lab_projects').get().n,1);
+  assert.equal(app.store.db.prepare('SELECT COUNT(*) n FROM runs').get().n,0);
+  assert.equal(app.store.db.prepare('SELECT COUNT(*) n FROM forge_project_pages').get().n,0);
+  assert.equal(app.store.db.prepare('SELECT id FROM lab_projects WHERE id=?').get(selected.projectId).id,
+    selected.projectId);
 });
 
 test('Node Core uses canonical remote MCP for a gateway job, not browser or filesystem IPC',async t=>{

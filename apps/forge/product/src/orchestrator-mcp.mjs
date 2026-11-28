@@ -198,7 +198,12 @@ export function createOrchestratorMcp({service,getContext,version='0.2.0-alpha.2
             }
             return result(id,{content:[{type:'text',text:JSON.stringify(output)}],structuredContent:output});
           } catch (cause) {
-            const reason=typeof cause?.message==='string'?cause.message:'';
+            let reason=typeof cause?.message==='string'?cause.message:'';
+            // The dedicated-project guard rejects an out-of-scope project
+            // before dispatch. Keep its internal scope code behind the same
+            // stable, non-enumerating MCP diagnostic used for unavailable IDs.
+            if(reason==='forge_dedicated_project_scope_denied')
+              reason='orchestrator_project_unavailable';
             if(tool.operation==='app_view_capture'&&
                Object.hasOwn(SAFE_APP_CAPTURE_ERRORS,reason)){
               const diagnostic={
