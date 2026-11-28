@@ -666,7 +666,7 @@ R indica contrato read-only; W, operação com efeito ou mutação. sim/— desc
 - A revisão local confirmou que a UI já apresenta o teto de 64 KiB e valida tamanho UTF-8 antes de salvar; nenhuma lacuna de produção foi encontrada. Ampliei o fixture MCP de `orchestrator-service` para testar também atualização oversized e confirmar que revisão/conteúdo permanecem intactos. O estado live da matriz não muda: 32 PARCIAL, 10 NÃO TESTADA, 1 BLOQUEADA, zero APROVADA.
 
 
-## Encaminhamento seguro de erros em Pages list — 2026-11-28 2026-11-28 00:59 UTC
+## Encaminhamento seguro de erros em Pages list — 2026-11-28 00:59 UTC
 
 - Base de `main`: PR #79 integrada em `c290ae7d83bb925cc793db46678b1bb9aad01376`; a rejeição `forge_page_unavailable` já era encaminhada diretamente pelo gateway.
 - Novo gap: cursor inválido e consulta com nove termos produziam `forge_action_rejected` na chamada live, enquanto `forge_action_status` preservava os motivos específicos. A allowlist de rejeições sem efeito agora inclui `forge_page_cursor_invalid` e `forge_page_query_invalid`; o teste do gateway verifica ambos os códigos, recuperação segura, `requiresReconciliation=false` e Pages sem alteração.
@@ -674,3 +674,11 @@ R indica contrato read-only; W, operação com efeito ou mutação. sim/— desc
 - O Host Achegue-se anterior (PID 13792) foi encerrado por sessão HTTP autenticada e a build candidata foi aberta pelo launcher canônico em `fix/pages-list-safe-diagnostics` (Host PID 4120, porta 63917). Forge MCP permaneceu na instância `5441123d-00f8-4707-b67d-6720f0e2eb7f`, alpha48, catálogo 43, digest `1fd1a9f06dc6ec643b7308433d6634ab864c1a354175ed2e628f2a19d3b74247`; a inspeção UI mostrou “Forge Achegue-se”.
 - Pelo Forge MCP, cursor inválido retornou `forge_page_cursor_invalid` (request `efb08a71-b700-44d1-a8f3-2a351489dc01`) e nove termos retornaram `forge_page_query_invalid` (request `41783a1c-efec-4dc8-a024-f54b5deb85cf`). Os dois status confirmaram recovery fixo e `requiresReconciliation=false`. As quatro Pages continuaram inalteradas: continuidade rev14/SHA `5a9c4d08…`, matriz rev44/`c95bef0a…`, auditoria rev14/`6b189346…`, integração rev62/`754adf8d…`.
 - Task `task_03d8978f-848d-4b70-8f37-c02b2a4c205d` segue `ready`, zero Runs; claim gen162. `forge_project_pages_list` continua PARCIAL e os totais permanecem 32 PARCIAL / 10 NÃO TESTADA / 1 BLOQUEADA / 0 APROVADA. Código/teste/docs ainda aguardam commit, PR e validação remota.
+
+
+## Cursor vinculado à consulta e paginação live — 2026-11-28 01:19 UTC
+
+- Após PR #80, `main` está em `f88bb258dc807f40ba1935ad193f1a5fe9686103`; Forge MCP Achegue-se segue alpha48/43, digest `1fd1a9f06dc6ec643b7308433d6634ab864c1a354175ed2e628f2a19d3b74247`.
+- Read-only com `limit=1` percorreu quatro Pages em três continuações, sem duplicatas; a lista independente coincidiu nos IDs, revisões e SHA-256. Cursor real da busca vazia reutilizado com `query=Integração` retornou `forge_page_cursor_invalid` (request `76ab3bc9-d616-4387-a406-b9c8f4f2e692`); `forge_action_status` confirmou recovery fixo e `requiresReconciliation=false`.
+- Sem mutação de conteúdo funcional. Page de continuidade rev17/SHA `85a406c4edfeaf2ce9040988bafab306d5b146db233eacd41fb09a2b8e3a93df`; matriz rev48/SHA `a45da6d1c907927889d6446b8759082d0d311b3dc0352e494c535bf1dc1814c3`; auditoria rev14 e Integração rev62.
+- Task `task_03d8978f-848d-4b70-8f37-c02b2a4c205d` ready, zero Runs, claim gen163. `forge_project_pages_list` continua PARCIAL; totais 32 PARCIAL / 10 NÃO TESTADA / 1 BLOQUEADA / 0 APROVADA. Projeto vazio, concorrência e outros cenários de falha/restart continuam pendentes.
