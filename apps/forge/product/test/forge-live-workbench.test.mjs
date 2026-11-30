@@ -205,6 +205,9 @@ test('edition launcher distinguishes an existing booting Core from a missing Cor
   assert.match(source,/\$started\.HasExited/);
   assert.match(source,/forge_edition_host_start_exited:/);
   assert.match(source,/\$nodes\.Count -gt 1/);
+  assert.ok(source.includes('scripts/start-host.mjs'));
+  assert.ok(source.includes('-WorkingDirectory $productRoot'));
+  assert.equal(source.includes('product/scripts/start-host.mjs'),false);
 });
 
 test('edition launcher requires explicit native consent for read-only repository binding',()=>{

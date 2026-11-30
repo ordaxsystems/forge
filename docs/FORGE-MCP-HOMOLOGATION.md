@@ -731,3 +731,10 @@ R indica contrato read-only; W, operação com efeito ou mutação. sim/— desc
 - Validação local na revisão `4b1a290`: `npm run test:host` passou 17/17; `node --test --test-timeout=180000 test/forge-node-remote-gateway.test.mjs` passou 5/5; `npm run check` retornou `Lab-owned source syntax OK`. Não houve execução de CI remoto nesta rodada.
 - Readback Forge MCP: um único projeto Achegue-se, zero Runs ativos, uma operação histórica `uncertain`, execução autônoma desativada. O catálogo live não anunciou `repository_file_write`; anunciou `repository_document_open`, `repository_document_apply` e `repository_document_save`. Isso registra a projeção observada, não concede grants nem certifica escrita física.
 - Nenhuma Page, Task, grant ou arquivo funcional do produto Achegue-se foi alterado nesta validação. O receipt histórico `command_fc74627a-d636-4524-8b0c-5a0e46fd4d3e` permaneceu sem replay. A UI não foi promovida a homologada por ausência de inspeção visual autorizada.
+
+## Launcher de edição unificado — 2026-11-30
+
+- O launcher da edição agora inicia `scripts/start-host.mjs` com `product` como diretório de trabalho e identifica somente essa forma canônica. O caminho alternativo `product/scripts/start-host.mjs` foi removido do launcher; o pacote raiz ainda delega ao mesmo arquivo de produto pelo contexto de execução próprio, sem manter uma segunda implementação do Host.
+- O teste `forge-live-workbench.test.mjs` ganhou uma trava contra a reintrodução do caminho alternativo. A suíte direcionada passou **7/7**; `npm run check` passou; o parser PowerShell validou o launcher.
+- Homologação local real: `Get-ForgeEditionHostProcesses` encontrou somente o PID `15032`; `Find-ForgeEditionHost` resolveu `http://127.0.0.1:51793`; executar `open-edition-ui.ps1 -NoHostStart` retornou `FORGE_EDITION_UI_REUSED` para essa origem, sem iniciar novo Host.
+- A rota raiz permaneceu HTTP 200. Não houve push, release, alteração funcional do Achegue-se nem replay do receipt histórico incerto.

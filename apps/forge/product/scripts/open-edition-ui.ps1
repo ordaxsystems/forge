@@ -36,7 +36,8 @@ function Get-ForgeEditionHostProcesses {
   @(Get-CimInstance Win32_Process -Filter "Name='node.exe'" |
     Where-Object {
       $line = [string]$_.CommandLine
-      $line -match '(?:^|[\s"])(?:[^"\s]*[\\/])?product[\\/]scripts[\\/]start-host\.mjs(?:[\s"]|$)' -and
+      # Only the canonical product-root scripts/start-host.mjs entrypoint is owned here.
+      $line -match '(?:^|[\s"])scripts[\\/]start-host\.mjs(?:[\s"]|$)' -and
       $line -match ('(?:^|[\s"])' + [regex]::Escape($expectedEditionArg) + '(?:[\s"]|$)') -and
       $line -match '(?:^|[\s"])--forge-owner-core-approved(?:[\s"]|$)'
     })
@@ -124,8 +125,7 @@ if ($AuthorizeRepositoryRead.IsPresent) {
 }
 if ($null -eq $origin) {
   if ($NoHostStart.IsPresent) { throw 'forge_edition_host_not_running' }
-  $forgeApps = (Resolve-Path (Join-Path $productRoot '..')).Path
-  $argv = @('product/scripts/start-host.mjs',
+  $argv = @('scripts/start-host.mjs',
     '--forge-owner-core', '--forge-owner-core-approved', $expectedEditionArg)
   if ($RepositoryRoot -ne '') {
     # Quote the selected path as one Windows argv item, including spaces.
@@ -140,7 +140,7 @@ if ($null -eq $origin) {
   if ($pending.Count -gt 1) { throw 'forge_edition_multiple_host_candidates' }
   $started = $null
   if ($pending.Count -eq 0) {
-    $started = Start-Process -FilePath $nodeExecutable -ArgumentList $argv -WorkingDirectory $forgeApps -WindowStyle Hidden -PassThru
+    $started = Start-Process -FilePath $nodeExecutable -ArgumentList $argv -WorkingDirectory $productRoot -WindowStyle Hidden -PassThru
   }
   for ($attempt = 0; $attempt -lt 30 -and $null -eq $origin; $attempt++) {
     if ($null -ne $started -and $started.HasExited) {
