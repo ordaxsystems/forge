@@ -37,14 +37,37 @@ export function forgePreviewListenerMatches(rows,port,pid){
     rows[0]?.LocalAddress==='127.0.0.1'&&rows[0].LocalPort===port&&
     rows[0].OwningProcess===pid;
 }
+export function forgePreviewListenerRowsFromNetstat(output,port){
+  if(!Number.isSafeInteger(port)||port<1024||port>65535)return [];
+  const rows=[];
+  for(const line of String(output??'').split(/\r?\n/u)){
+    const match=line.match(/^\s*TCP\s+127\.0\.0\.1:(\d+)\s+\S+\s+(?:LISTENING|OUVINDO|ESCUTANDO)\s+(\d+)\s*$/iu);
+    if(!match||Number(match[1])!==port)continue;
+    rows.push({LocalAddress:'127.0.0.1',LocalPort:Number(match[1]),OwningProcess:Number(match[2])});
+  }
+  return rows;
+}
 async function inspectWindowsPreviewListener(port){
   if(process.platform!=='win32')throw Error('forge_preview_listener_platform_unavailable');
   if(!Number.isSafeInteger(port)||port<1024||port>65535)throw Error('forge_preview_port_invalid');
-  const exe=path.join(process.env.SystemRoot||process.env.SYSTEMROOT||'C:/Windows','System32','WindowsPowerShell','v1.0','powershell.exe');
-  const script="@(Get-NetTCPConnection -State Listen -LocalPort "+port+" -ErrorAction Stop | Select-Object LocalAddress,LocalPort,OwningProcess) | ConvertTo-Json -Compress";
-  const {stdout}=await execFileAsync(exe,['-NoProfile','-NonInteractive','-Command',script],{
-    windowsHide:true,timeout:12000,maxBuffer:32768,env:forgeExternalProcessEnvironment()});
-  const rows=JSON.parse(stdout.trim());return Array.isArray(rows)?rows:[rows];
+  const systemRoot=process.env.SystemRoot||process.env.SYSTEMROOT||'C:/Windows';
+  const env=forgeExternalProcessEnvironment();
+  const powershell=path.join(systemRoot,'System32','WindowsPowerShell','v1.0','powershell.exe');
+  const script="@ (Get-NetTCPConnection -State Listen -LocalPort "+port+" -ErrorAction Stop | Select-Object LocalAddress,LocalPort,OwningProcess) | ConvertTo-Json -Compress".replace("@ (","@(");
+  try{
+    const {stdout}=await execFileAsync(powershell,['-NoProfile','-NonInteractive','-Command',script],{
+      windowsHide:true,timeout:12000,maxBuffer:32768,env});
+    const parsed=JSON.parse(stdout.trim()||'[]');
+    const rows=Array.isArray(parsed)?parsed:(parsed?[parsed]:[]);
+    if(rows.length>0)return rows;
+  }catch{
+    // Some Windows images omit or restrict the NetTCPIP cmdlet. Fall back to
+    // netstat, but retain the exact IPv4 loopback/port/PID match below.
+  }
+  const netstat=path.join(systemRoot,'System32','netstat.exe');
+  const {stdout}=await execFileAsync(netstat,['-ano','-p','tcp'],{
+    windowsHide:true,timeout:12000,maxBuffer:65536,env});
+  return forgePreviewListenerRowsFromNetstat(stdout,port);
 }
 const iso=()=>new Date().toISOString();
 const same=(a,b)=>process.platform==='win32'

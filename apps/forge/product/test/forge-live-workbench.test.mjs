@@ -210,7 +210,7 @@ test('edition launcher distinguishes an existing booting Core from a missing Cor
   assert.equal(source.includes('product/scripts/start-host.mjs'),false);
 });
 
-test('edition launcher requires explicit native consent for read-only repository binding',()=>{
+test('edition launcher requires independent native consent for each repository grant',()=>{
   const source=read('scripts/open-edition-ui.ps1');
   assert.match(source,/\[switch\]\$AuthorizeRepositoryRead/);
   assert.match(source,/System\.Windows\.Forms\.FolderBrowserDialog/);
@@ -222,7 +222,13 @@ test('edition launcher requires explicit native consent for read-only repository
   assert.match(source,/'Pasta: ' \+ \$RepositoryRoot/);
   assert.match(source,/--forge-edition-repository-read-approve/);
   assert.match(source,/--forge-edition-repository-root="' \+ \$RepositoryRoot/);
-  assert.doesNotMatch(source,/--forge-edition-repository-(?:write|process)-approve/);
+  assert.match(source,/\[switch\]\$ApproveRepositoryWrite/);
+  assert.match(source,/\[switch\]\$ApproveRepositoryProcess/);
+  assert.match(source,/Autorizar escrita de arquivos pelo Forge MCP neste checkout/);
+  assert.match(source,/Autorizar execução de processos pelo Forge MCP neste checkout/);
+  assert.match(source,/Esta autorização não permite escrita nem execução de processos/);
+  assert.match(source,/if \(\$ApproveRepositoryWrite\.IsPresent\) \{\s*\$argv \+= '--forge-edition-repository-write-approve'/);
+  assert.match(source,/if \(\$ApproveRepositoryProcess\.IsPresent\) \{\s*\$argv \+= '--forge-edition-repository-process-approve'/);
   assert.ok(source.indexOf('forge_edition_owner_read_requires_host_stopped')<
     source.lastIndexOf('Start-Process -FilePath $nodeExecutable'));
 });
