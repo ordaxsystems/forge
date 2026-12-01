@@ -142,11 +142,9 @@ jobs:
       - name: Test fail-closed import and isolated version
         run: npm run validate --prefix apps/forge
 
-      - name: Validate the directly owned Lab product
+      - name: Validate Runtime contract against the pinned owner
         run: |
-          npm ci --prefix apps/forge/product
-          npm run check:runtime-contract --prefix apps/forge/product -- "$GITHUB_WORKSPACE/_runtime-contract"
-          npm run validate --prefix apps/forge/product
+          node apps/forge/product/scripts/check-runtime-contract.mjs "$GITHUB_WORKSPACE/_runtime-contract"
           test ! -e apps/forge/product/src/relay
           test ! -e apps/forge/product/apps
           test ! -e apps/forge/product/sql
