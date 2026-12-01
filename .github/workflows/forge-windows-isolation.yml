@@ -111,7 +111,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: ordaxsystems/ordax-runtime
-          ref: '9e213b8d29a3630c8c7f7bf8d5369b408e45568d'
+          ref: '9547107ae532fdfc0c3fccb8c223a5f86b5dc82c'
           path: _runtime-contract
           persist-credentials: false
 
@@ -180,6 +180,13 @@ jobs:
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '24'
+      - name: Use a plain local temp root for repository boundary tests
+        shell: pwsh
+        run: |
+          $testTemp = 'C:\forge-ci-tmp'
+          New-Item -ItemType Directory -Force -Path $testTemp | Out-Null
+          "TEMP=$testTemp" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "TMP=$testTemp" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
       - name: Clean-install and validate owned product on Windows
         shell: pwsh
         run: |
@@ -203,7 +210,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: ordaxsystems/ordax-runtime
-          ref: '9e213b8d29a3630c8c7f7bf8d5369b408e45568d'
+          ref: '9547107ae532fdfc0c3fccb8c223a5f86b5dc82c'
           path: .ordax/runtime-orchestrator-host
           persist-credentials: false
       - name: Python 3.12 for canonical Runtime client
