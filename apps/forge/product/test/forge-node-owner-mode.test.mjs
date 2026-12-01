@@ -58,12 +58,58 @@ test('Node owner resolves actual Windows Known Documents folder and rejects inva
       /forge_node_documents_windows_required/);
   }finally{fs.rmSync(target,{recursive:true,force:true})}
 });
+test('Node edition repository permissions remain distinct explicit Owner approvals',()=>{
+  const root=path.resolve(product,'../../..');
+  const base=[...selected,'--forge-edition=acheguese',
+    '--forge-edition-repository-root='+root];
+  const read=resolveForgeNodeHostMode({productRoot:product,
+    argv:argv(...base,'--forge-edition-repository-read-approve'),
+    environment:env,platform:'win32'});
+  assert.equal(read.approveEditionRepositoryRead,true);
+  assert.equal(read.approveEditionRepositoryWrite,false);
+  assert.equal(read.approveEditionRepositoryProcess,false);
+
+  const write=resolveForgeNodeHostMode({productRoot:product,
+    argv:argv(...base,'--forge-edition-repository-write-approve'),
+    environment:env,platform:'win32'});
+  assert.equal(write.approveEditionRepositoryRead,false);
+  assert.equal(write.approveEditionRepositoryWrite,true);
+  assert.equal(write.approveEditionRepositoryProcess,false);
+
+  const process=resolveForgeNodeHostMode({productRoot:product,
+    argv:argv(...base,'--forge-edition-repository-process-approve'),
+    environment:env,platform:'win32'});
+  assert.equal(process.approveEditionRepositoryRead,false);
+  assert.equal(process.approveEditionRepositoryWrite,false);
+  assert.equal(process.approveEditionRepositoryProcess,true);
+
+  for(const [approve,revoke] of [
+    ['--forge-edition-repository-write-approve','--forge-edition-repository-write-revoke'],
+    ['--forge-edition-repository-process-approve','--forge-edition-repository-process-revoke']
+  ])assert.throws(()=>resolveForgeNodeHostMode({productRoot:product,
+    argv:argv(...base,approve,revoke),environment:env,platform:'win32'}),
+    /forge_edition_repository_selection_ambiguous/);
+
+  const writeRevoke=resolveForgeNodeHostMode({productRoot:product,
+    argv:argv(...base,'--forge-edition-repository-write-revoke'),
+    environment:env,platform:'win32'});
+  assert.equal(writeRevoke.revokeEditionRepositoryWrite,true);
+  const processRevoke=resolveForgeNodeHostMode({productRoot:product,
+    argv:argv(...base,'--forge-edition-repository-process-revoke'),
+    environment:env,platform:'win32'});
+  assert.equal(processRevoke.revokeEditionRepositoryProcess,true);
+});
+
 test('Node Owner starts with existing sealed session; never embeds bearer in argv or env',()=>{
   const source=fs.readFileSync(path.join(product,'scripts/start-host.mjs'),'utf8');
   assert.match(source,/createForgeWindowsSafeStorage\(\{userRoot:mode\.credentialRoot\}\)/);
   assert.match(source,/createForgeProductSession\(\{/);
   assert.match(source,/acquireHostProfileLock\(dataRoot\)/);
-  assert.match(source,/if\(mode\.owner\)await application\.startRemoteGateway\(\)/);
+  assert.ok(source.indexOf('await server.listen()')<
+    source.indexOf('application.startRemoteGateway()'),
+    'local Host readiness must not wait for remote gateway registration');
+  assert.match(source,/void application\.startRemoteGateway\(\)\.catch\(error=>\{/);
+  assert.match(source,/FORGE_REMOTE_GATEWAY_START_DEFERRED=/);
   assert.ok(source.indexOf('await acquireHostProfileLock(dataRoot)')<
     source.indexOf('createHostApplication({productRoot,dataRoot,remoteSession,'));
   assert.doesNotMatch(source,/ORDAX_FORGE_HOST_REMOTE_BEARER|AUTH_TOKEN|ACCESS_TOKEN/);

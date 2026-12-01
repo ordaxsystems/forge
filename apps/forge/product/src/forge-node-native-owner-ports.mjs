@@ -26,7 +26,7 @@ export function createForgeNodeNativeOwnerPorts({
   // optional exact Task worktree; every native effect requires existing
   // Owner scope approval and the canonical Task claim/receipt.
   const workspaces=new ForgeLocalWorkspaces({
-    store,documentsDirectory,legacyRoot:path.join(dataRoot,'project-files'),
+    store,documentsDirectory,privateRoot:path.join(dataRoot,'project-files'),
     forbiddenRoots:[userRoot,path.dirname(process.execPath),
       environment.SystemRoot,environment.ProgramFiles,environment.ProgramData,
       environment['ProgramFiles(x86)']]

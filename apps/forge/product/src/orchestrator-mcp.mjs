@@ -47,7 +47,10 @@ const SAFE_WORKFLOW_REJECTION=Object.freeze({
 // context on EVERY call. This module opens no port, reads no database and owns
 // no authentication. Platform/Runtime must bind the remote transport/grants.
 export function createOrchestratorMcp({service,getContext,version='0.2.0-alpha.2',
-  allowedOperations=null,allowedProjectId=null,authorizeFileRead=null,afterToolInvoke=null}={}) {
+  allowedOperations=null,allowedProjectId=null,authorizeFileRead=null,afterToolInvoke=null,
+  // Owner-local ingress only: the Owner sees the Forge's real rejection code
+  // on their own machine. Remote/GPT callers keep the generic message.
+  exposeErrorReason=false}={}) {
   if(typeof service?.invoke!=='function'||typeof getContext!=='function')
     throw Error('orchestrator_mcp_ports_required');
   if(allowedOperations!==null&&typeof allowedOperations!=='function'&&
@@ -230,7 +233,8 @@ export function createOrchestratorMcp({service,getContext,version='0.2.0-alpha.2
                 content:[{type:'text',text:JSON.stringify(diagnostic)}],
                 structuredContent:diagnostic});
             }
-            return result(id,{isError:true,content:[{type:'text',text:'Command unavailable or input rejected. Inspect authorized state; do not repeat an uncertain effect.'}]});
+            return result(id,{isError:true,content:[{type:'text',text:'Command unavailable or input rejected. Inspect authorized state; do not repeat an uncertain effect.'+
+              (exposeErrorReason===true&&reason?' Reason: '+reason.replace(/[^\w .:/()-]/g,'_').slice(0,300):'')}]});
           }
         }
         return error(id,-32601,'Method not found');

@@ -1,11 +1,21 @@
 # Windows DEV launcher for the existing Forge Node Host and shared UI.
-# Never creates OAuth credentials, Owner consent or repository grants.
+# Owner grants require native confirmation unless the Owner's own launcher passes
+# -OwnerPreApproved; no path or manifest ever implies consent.
 param(
   [ValidatePattern('^[a-z][a-z0-9-]{1,39}$')]
   [string]$Edition = 'acheguese',
   [string]$RepositoryRoot = '',
   [switch]$AuthorizeRepositoryRead,
-  [switch]$NoHostStart
+  [switch]$ApproveRepositoryWrite,
+  [switch]$ApproveRepositoryProcess,
+  [switch]$RevokeRepositoryWrite,
+  [switch]$RevokeRepositoryProcess,
+  [switch]$NoHostStart,
+  # Owner pre-approval: passing this switch from the Owner's own launcher IS the
+  # consent for the READ/WRITE/PROCESS flags also passed, so the native Windows
+  # Yes/No box is skipped. Host-side checks (Git root + origin identity, Task
+  # scope, CAS, receipts) are unchanged. Never set by default.
+  [switch]$OwnerPreApproved
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
@@ -68,16 +78,39 @@ function Find-ForgeEditionHost {
   return $null
 }
 
+function Confirm-ForgeRepositoryOwnerGrant {
+  param([string]$Message, [string]$Title = 'Consentimento Owner · Forge MCP')
+  if ($OwnerPreApproved.IsPresent) { return $true }
+  $result = [System.Windows.Forms.MessageBox]::Show(
+    $Message, $Title,
+    [System.Windows.Forms.MessageBoxButtons]::YesNo,
+    [System.Windows.Forms.MessageBoxIcon]::Warning)
+  return $result -eq [System.Windows.Forms.DialogResult]::Yes
+}
+
+if (($ApproveRepositoryWrite.IsPresent -and $RevokeRepositoryWrite.IsPresent) -or
+    ($ApproveRepositoryProcess.IsPresent -and $RevokeRepositoryProcess.IsPresent)) {
+  throw 'forge_edition_repository_owner_action_ambiguous'
+}
+$ownerAuthorizationRequested = $AuthorizeRepositoryRead.IsPresent -or
+  $ApproveRepositoryWrite.IsPresent -or $ApproveRepositoryProcess.IsPresent -or
+  $RevokeRepositoryWrite.IsPresent -or $RevokeRepositoryProcess.IsPresent
 $origin = Find-ForgeEditionHost
 $pending = @(Get-ForgeEditionHostProcesses)
-if ($AuthorizeRepositoryRead.IsPresent) {
+if ($ownerAuthorizationRequested) {
   # Repository permissions are chosen by the native Windows Owner before the
   # dedicated Host starts. Never pass a browser/MCP path or infer consent.
   if ($null -ne $origin -or $pending.Count -gt 0) {
-    throw 'forge_edition_owner_read_requires_host_stopped'
+    if ($AuthorizeRepositoryRead.IsPresent) {
+      throw 'forge_edition_owner_read_requires_host_stopped'
+    }
+    throw 'forge_edition_owner_approval_requires_host_stopped'
   }
   if ($NoHostStart.IsPresent) {
-    throw 'forge_edition_owner_read_requires_host_start'
+    if ($AuthorizeRepositoryRead.IsPresent) {
+      throw 'forge_edition_owner_read_requires_host_start'
+    }
+    throw 'forge_edition_owner_approval_requires_host_start'
   }
   if ($RepositoryRoot -eq '') {
     Add-Type -AssemblyName System.Windows.Forms
@@ -86,7 +119,11 @@ if ($AuthorizeRepositoryRead.IsPresent) {
     $picker.ShowNewFolderButton = $false
     $picker.SelectedPath = [Environment]::GetFolderPath([Environment+SpecialFolder]::MyDocuments)
     if ($picker.ShowDialog() -ne [System.Windows.Forms.DialogResult]::OK) {
-      Write-Output 'FORGE_EDITION_OWNER_READ_CANCELLED=True'
+      if ($AuthorizeRepositoryRead.IsPresent) {
+        Write-Output 'FORGE_EDITION_OWNER_READ_CANCELLED=True'
+      } else {
+        Write-Output 'FORGE_EDITION_OWNER_APPROVAL_CANCELLED=True'
+      }
       exit 0
     }
     $RepositoryRoot = $picker.SelectedPath
@@ -102,19 +139,54 @@ if ($AuthorizeRepositoryRead.IsPresent) {
   $RepositoryRoot = (Resolve-Path -LiteralPath $RepositoryRoot).Path
   Add-Type -AssemblyName System.Windows.Forms
   $lineBreak = [Environment]::NewLine
-  $consent = [System.Windows.Forms.MessageBox]::Show(
-    ('Autorizar somente leitura do checkout selecionado pelo Forge MCP?' +
-      $lineBreak + $lineBreak +
-      'Repositório: ' + $editionManifest.primaryRepository + $lineBreak +
-      'Pasta: ' + $RepositoryRoot + $lineBreak + $lineBreak +
+  $target = 'Repositório: ' + $editionManifest.primaryRepository + $lineBreak +
+    'Pasta: ' + $RepositoryRoot + $lineBreak + $lineBreak
+  if ($AuthorizeRepositoryRead.IsPresent) {
+    $message = 'Autorizar somente leitura do checkout selecionado pelo Forge MCP?' +
+      $lineBreak + $lineBreak + $target +
       'O Forge verificará a raiz Git e a origem antes de gravar o vínculo. ' +
-      'Esta autorização não permite escrita nem execução de processos.'),
-    'Consentimento Owner · Forge MCP',
-    [System.Windows.Forms.MessageBoxButtons]::YesNo,
-    [System.Windows.Forms.MessageBoxIcon]::Warning)
-  if ($consent -ne [System.Windows.Forms.DialogResult]::Yes) {
-    Write-Output 'FORGE_EDITION_OWNER_READ_CANCELLED=True'
-    exit 0
+      'Esta autorização não permite escrita nem execução de processos.'
+    if (-not (Confirm-ForgeRepositoryOwnerGrant -Message $message)) {
+      Write-Output 'FORGE_EDITION_OWNER_READ_CANCELLED=True'
+      exit 0
+    }
+  }
+  if ($ApproveRepositoryWrite.IsPresent) {
+    $message = 'Autorizar escrita de arquivos pelo Forge MCP neste checkout?' +
+      $lineBreak + $lineBreak + $target +
+      'Permite criar e atualizar arquivos pelas portas Owner WRITE, sob escopo da Task e recibos. ' +
+      'Não autoriza execução de processos.'
+    if (-not (Confirm-ForgeRepositoryOwnerGrant -Message $message)) {
+      Write-Output 'FORGE_EDITION_OWNER_WRITE_CANCELLED=True'
+      exit 0
+    }
+  }
+  if ($ApproveRepositoryProcess.IsPresent) {
+    $message = 'Autorizar execução de processos pelo Forge MCP neste checkout?' +
+      $lineBreak + $lineBreak + $target +
+      'Comandos nativos podem usar os privilégios da conta Windows. O escopo Task/repositório e os recibos são verificados, mas isso não é um sandbox do Windows.'
+    if (-not (Confirm-ForgeRepositoryOwnerGrant -Message $message)) {
+      Write-Output 'FORGE_EDITION_OWNER_PROCESS_CANCELLED=True'
+      exit 0
+    }
+  }
+  if ($RevokeRepositoryWrite.IsPresent) {
+    $message = 'Revogar a autorização de escrita do Forge MCP neste checkout?' +
+      $lineBreak + $lineBreak + $target +
+      'A revogação impede novas operações Owner WRITE após a reinicialização do Host.'
+    if (-not (Confirm-ForgeRepositoryOwnerGrant -Message $message)) {
+      Write-Output 'FORGE_EDITION_OWNER_WRITE_REVOCATION_CANCELLED=True'
+      exit 0
+    }
+  }
+  if ($RevokeRepositoryProcess.IsPresent) {
+    $message = 'Revogar a autorização de execução de processos do Forge MCP neste checkout?' +
+      $lineBreak + $lineBreak + $target +
+      'A revogação impede novas operações Owner PROCESS após a reinicialização do Host.'
+    if (-not (Confirm-ForgeRepositoryOwnerGrant -Message $message)) {
+      Write-Output 'FORGE_EDITION_OWNER_PROCESS_REVOCATION_CANCELLED=True'
+      exit 0
+    }
   }
 } elseif ($RepositoryRoot -ne '') {
   if (-not [IO.Path]::IsPathRooted($RepositoryRoot) -or
@@ -133,6 +205,18 @@ if ($null -eq $origin) {
   }
   if ($AuthorizeRepositoryRead.IsPresent) {
     $argv += '--forge-edition-repository-read-approve'
+  }
+  if ($ApproveRepositoryWrite.IsPresent) {
+    $argv += '--forge-edition-repository-write-approve'
+  }
+  if ($ApproveRepositoryProcess.IsPresent) {
+    $argv += '--forge-edition-repository-process-approve'
+  }
+  if ($RevokeRepositoryWrite.IsPresent) {
+    $argv += '--forge-edition-repository-write-revoke'
+  }
+  if ($RevokeRepositoryProcess.IsPresent) {
+    $argv += '--forge-edition-repository-process-revoke'
   }
   # A live process without a verified listener can be booting. Never spawn
   # another Core merely because its HTTP readiness check is not ready.

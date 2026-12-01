@@ -125,7 +125,7 @@ const forgeLocalWorkspaces=new ForgeLocalWorkspaces({
   // independent staged candidate tree, away from the production SQLite.
   store,documentsDirectory:resolveForgeWorkspaceDocumentsDirectory({
     staged:stagedProfile,userRoot,windowsDocuments:app.getPath('documents')}),
-  legacyRoot:path.join(dataRoot,'project-files'),
+  privateRoot:path.join(dataRoot,'project-files'),
   forbiddenRoots:[userRoot,path.dirname(process.execPath),process.env.SystemRoot,
     process.env.ProgramFiles,process.env.ProgramData,process.env['ProgramFiles(x86)']]
     .filter(value=>typeof value==='string'&&path.isAbsolute(value))
@@ -1681,24 +1681,6 @@ registerUiHandler('ordax:forge:repository-owner:revoke',async(event,repository)=
     catalogSynchronized=state.catalogSynchronized===true;
   }catch{/* Remote may still list stale tools; all local calls fail closed. */}
   return {...revoked,catalogSynchronized};
-});
-registerUiHandler('ordax:forge:workspace:migrate',async(event,projectId)=>{
-  requireTrustedSupervisorRenderer(event);
-  if(hostBrowserMode)throw Error('forge_workspace_native_ui_only');
-  orchestratorService.requireAccess(localOrchestratorContext,'project_file_write',projectId);
-  if(readDedicatedForgeProject(store))throw Error('forge_dedicated_repository_executor_required');
-  const status=forgeLocalWorkspaces.status(projectId);
-  if(status.configured||!status.legacyMigrationRequired)
-    throw Error('forge_workspace_migration_not_applicable');
-  const accepted=await confirmInActiveUi({
-    title:'Migrar arquivos antigos do Forge',
-    message:'Mover os arquivos privados anteriores para a pasta oficial deste projeto?',
-    detail:'Os arquivos serão MOVIMENTADOS (não copiados) para Documentos/Forge. O Forge verifica SHA-256 e vincula a pasta ao projeto existente no mesmo SQLite. A operação não altera conversas, credenciais ou outros projetos. Se a pasta estiver em outro disco ou a verificação falhar, o movimento será bloqueado ou revertido.',
-    approveLabel:'Migrar arquivos'
-  });
-  if(!accepted)return {cancelled:true};
-  orchestratorService.requireAccess(localOrchestratorContext,'project_file_write',projectId);
-  return forgeLocalWorkspaces.migrateLegacy(projectId);
 });
 // Native Owner approval of a project terminal is separate from app MCP OAuth.
 // It persists for the verified physical folder, is revocable, and is never

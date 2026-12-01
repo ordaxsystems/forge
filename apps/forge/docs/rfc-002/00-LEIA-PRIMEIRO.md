@@ -1,6 +1,6 @@
 # Comece por aqui — OrdaX Orchestrator Lab / RFC-002
 
-> **HISTÓRICO / SUPERSEDED.** Esta pasta registra a RFC-002 e o estado do Orchestrator Lab de 19–21/10/2026. **Não é mais ponto de entrada, SSOT nem playbook para nova IA/chat.** Trabalho atual do Forge começa em [../README.md](../README.md) e no [roadmap GPT-first](../FORGE-GPT-FIRST-ADMINISTRADOR-ROADMAP.md), além do código/contratos/recibos vigentes. [STATUS-ATUAL.md](STATUS-ATUAL.md) também é snapshot histórico. As instruções abaixo preservam a ordem original da RFC e não autorizam ressuscitar Groq-obrigatória, Project-First, branches antigas ou filas P0–P12.
+> **HISTÓRICO / SUPERSEDED.** Esta pasta registra a RFC-002 e o estado do Orchestrator Lab de 19–21/10/2026. **Não é mais ponto de entrada, SSOT nem playbook para nova IA/chat.** Trabalho atual do Forge começa em [../README.md](../README.md) e no [roadmap GPT-first](../FORGE-GPT-FIRST-ADMINISTRADOR-ROADMAP.md), além do código/contratos/recibos vigentes. As instruções abaixo preservam a ordem original da RFC e não autorizam ressuscitar Groq-obrigatória, Project-First, branches antigas ou filas P0–P12.
 
 **Pacote histórico de arquitetura, decisões e execução.** Criado em 19/10/2026, com base em leitura estática dos repositórios e nos debates do proprietário com GPT, Google/Gemini e Claude. **Não é código implementado, PR integrado nem release.**
 
@@ -20,7 +20,7 @@ O conjunto de arquivos é autossuficiente: não depende da conversa original e c
 - **Supervisor não é dono da segurança nem do ciclo de vida**; Orchestrator governa estados, Runtime executa sob grants reais, texto da IA vira proposta.
 - **Não reenviar operação incerta.** Envio, resposta observada, resposta completa, patch aplicado e efeito verificado são fatos diferentes.
 - **Interface definida:** três colunas redimensionáveis, trabalho/conversas à esquerda, chat humano+agentes no centro, preview/workspace com abas à direita. Blender/Unity são posteriores; não apagá-los do objetivo.
-- **Esclarecimento de produto em 21/10/2026:** o chat central é entre **usuário e IA Orquestradora (inicialmente Groq)**, que coordena as conversas do ChatGPT Web como sessões subordinadas. Selecionar "Professor de Matemática" ou "Arquiteto OrdaX" em uma Task do ChatGPT **não é** a UX aprovada. Configuração de persona/chave pertence ao Orquestrador, não à sessão do provedor. Leia a seção `Retificação de produto — chat com o Orquestrador` em `STATUS-ATUAL.md` antes de implementar. **Não executar automações ou modelos só por esta retificação.**
+- **Esclarecimento de produto em 21/10/2026:** o chat central é entre **usuário e IA Orquestradora (inicialmente Groq)**, que coordena as conversas do ChatGPT Web como sessões subordinadas. Selecionar "Professor de Matemática" ou "Arquiteto OrdaX" em uma Task do ChatGPT **não é** a UX aprovada. Configuração de persona/chave pertence ao Orquestrador, não à sessão do provedor. O texto da retificação está no histórico Git (STATUS-ATUAL.md foi removido da árvore). **Não executar automações ou modelos só por esta retificação.**
 - **Agente de Compatibilidade permanece no roadmap**, mas propõe correções testadas e revisadas, sem autoreparo irrestrito ou ping oculto não autorizado.
 - **Apenas fatos verificados são implementação.** O primeiro gate é uma Task real com ChatGPT Web real, queda e recuperação sem duplicação.
 

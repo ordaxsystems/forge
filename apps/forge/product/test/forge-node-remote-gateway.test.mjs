@@ -351,3 +351,15 @@ test('Node-only advertised operations remain a subset of the canonical app MCP c
     'project_file_write','project_worktree_verify','project_delete'])
     assert.equal(FORGE_NODE_REMOTE_MCP_OPERATIONS.includes(operation),false);
 });
+
+test('local Node Host listens before remote gateway registration and reconnects independently',()=>{
+  const start=readFileSync(path.join(root,'scripts/start-host.mjs'),'utf8');
+  const listen=start.indexOf('await server.listen()');
+  const gateway=start.indexOf('application.startRemoteGateway()');
+  assert.ok(listen>=0&&gateway>listen,
+    'local UI readiness cannot wait on the remote Forge MCP network');
+  assert.match(start,/void application\.startRemoteGateway\(\)\.catch\(error=>\{/);
+  assert.match(start,/FORGE_REMOTE_GATEWAY_START_DEFERRED=/);
+  assert.match(start,/process\.once\('SIGINT'/);
+  assert.match(start,/process\.once\('SIGTERM'/);
+});

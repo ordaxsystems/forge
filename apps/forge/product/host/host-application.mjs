@@ -21,6 +21,11 @@ import {FORGE_NATIVE_OAUTH_CLIENT_ID} from '../src/forge-product-session.mjs';
 import {parseEditionManifest} from '../src/forge-edition-config.mjs';
 import {loadForgeEditionWorkspaceGuide} from '../src/forge-edition-workspace-guide.mjs';
 import {createForgeEditionRepositoryCatalog} from '../src/forge-edition-repository-catalog.mjs';
+import {createForgeLoopbackMcp,FORGE_APP_MCP_SCOPE} from '../src/forge-loopback-mcp.mjs';
+import {createOrchestratorMcp} from '../src/orchestrator-mcp.mjs';
+import {dedicatedForgeMcpOperations} from '../src/forge-dedicated-project.mjs';
+import {observeMcpToolCall} from '../src/forge-mcp-observation.mjs';
+import {recordOwnerAction} from '../src/forge-owner-action-log.mjs';
 
 const MIME_EXT=new Map([['image/png','png'],['image/jpeg','jpg'],['image/webp','webp'],['image/gif','gif'],['image/avif','avif']]);
 const providerUnavailable=()=>{throw Error('provider_transport_unavailable_on_host');};
@@ -258,20 +263,71 @@ export function createHostApplication({productRoot,dataRoot,environment=process.
           physicalPixelsVerified:false};
       }});
   }
+  const ownerMcpOperations=native?FORGE_NODE_NATIVE_REMOTE_MCP_OPERATIONS:
+    (selectedEdition?.id==='acheguese'||editionOwnerRoots)?editionMcpOperations:
+      FORGE_NODE_REMOTE_MCP_OPERATIONS;
   const remote=remoteSession===null?null:createForgeRemoteMcpOwner({
     store,service,getContext:()=>context,ownerTrust:remoteOwnerTrust,
     session:remoteSession,version:remoteVersion,
     displayName:selectedEdition?.label??'OrdaX Forge',
-    allowedOperations:native?FORGE_NODE_NATIVE_REMOTE_MCP_OPERATIONS:
-       (selectedEdition?.id==='acheguese'||editionOwnerRoots)?editionMcpOperations:
-        FORGE_NODE_REMOTE_MCP_OPERATIONS,
+    allowedOperations:ownerMcpOperations,
     onOwnerIdentityBound:restoreEditionOwnerPorts,
     authorizeFileRead:native?native.authorizeFileRead:()=>false,
     fetchImpl:remoteFetchImpl,
-    onMutation:({operation,output})=>{
-      if(ORCHESTRATOR_TOOLS.some(tool=>tool.operation===operation&&!tool.readOnly))notify();
+    onMutation:({operation,args,output})=>{
+      // The GPT's calls through the remote gateway are shown live too: the
+      // Forge is the only path to the repository, whoever the hand is.
+      if(!['work_progress','repository_process_status','status','project_activity'].includes(operation)){
+        const tool=ORCHESTRATOR_TOOLS.find(item=>item.operation===operation);
+        try{recordOwnerAction(store,{operation,toolName:tool?.name??null,args:args??{},
+          output,ingress:'remote_gateway'});}catch{}
+        notify();
+      }else if(ORCHESTRATOR_TOOLS.some(tool=>tool.operation===operation&&!tool.readOnly))notify();
       return output;
     }
+  });
+  // Owner-local ingress ("the hand passes through the pen"): the SAME Forge
+  // MCP the GPT gateway uses (same tools, ports, claims, CAS and receipts),
+  // bound to 127.0.0.1 only for the trusted Owner Host. Every tools/call is
+  // recorded on the Task timeline, so nothing reaches the repository without
+  // showing up in the App. No new authority: Owner ports stay as granted.
+  const recordOwnerCall=(operation,toolName,args,output,error)=>{
+    // work_progress is already shown as the progress itself; status polls
+    // carry no change and would bury the real output under noise.
+    if(['work_progress','repository_process_status','status','project_activity'].includes(operation))return;
+    try{recordOwnerAction(store,{operation,toolName,args,output,error});}catch{}
+    notify();
+  };
+  const ownerLocal=remoteOwnerTrust===null?null:createForgeLoopbackMcp({
+    createMcp:()=>{
+      const base=createOrchestratorMcp({
+        service,getContext:()=>context,version:remoteVersion??'node-host',
+        allowedOperations:()=>dedicatedForgeMcpOperations(store,ownerMcpOperations,
+          {repositoryReadPortAvailable:Boolean(service.repositoryReadPort),
+           repositoryWritePortAvailable:Boolean(service.repositoryWritePort),
+           repositoryProcessPortAvailable:Boolean(service.repositoryProcessPort)}),
+        authorizeFileRead:native?native.authorizeFileRead:()=>false,
+        exposeErrorReason:true,
+        afterToolInvoke:({operation,args,output})=>{
+          try{observeMcpToolCall({store,operation,output,ingress:'owner_loopback'});}catch{}
+          const tool=ORCHESTRATOR_TOOLS.find(item=>item.operation===operation);
+          recordOwnerCall(operation,tool?.name??null,args,output,null);
+          return output;
+        }
+      });
+      return Object.freeze({async handle(message,receipt=null){
+        const result=await base.handle(message,receipt);
+        if(message?.method==='tools/call'&&result?.result?.isError===true){
+          const tool=ORCHESTRATOR_TOOLS.find(item=>item.name===message.params?.name);
+          const text=result.result.content?.find?.(item=>item?.type==='text')?.text??'tool_error';
+          if(tool)recordOwnerCall(tool.operation,tool.name,message.params?.arguments??{},null,
+            String(text).slice(0,600));
+        }
+        return result;
+      }});
+    },
+    authorizeProject:projectId=>projectId===FORGE_APP_MCP_SCOPE&&
+      remoteOwnerTrust.isAppTrusted()
   });
 
   add('ordax:orchestrator:invoke',async(_event,payload)=>{
@@ -386,6 +442,15 @@ export function createHostApplication({productRoot,dataRoot,environment=process.
       return remote.start();
     },
     async stopRemoteGateway(){return remote?.stop()??null;},
+    // Started only by the trusted Owner launcher (start-host). Returns the
+    // loopback endpoint and RAM bearer for the Owner's own local client.
+    async startOwnerLocalMcp(){
+      if(!ownerLocal)throw Error('forge_owner_local_mcp_unavailable');
+      if(!remoteOwnerTrust.isAppTrusted())throw Error('forge_mcp_app_untrusted');
+      return ownerLocal.start(FORGE_APP_MCP_SCOPE);
+    },
+    async stopOwnerLocalMcp(){return ownerLocal?.stop()??null;},
+    ownerLocalMcpStatus(){return ownerLocal?.status()??null;},
     close(){
       if(remote?.gateway.status().running)throw Error('forge_node_gateway_shutdown_required');
       hostServer=null;store.close();

@@ -51,6 +51,39 @@ test('only native Owner picker may create or revoke a local repository root',()=
   assert.match(remote,/repositoryProcessPortAvailable:Boolean\(service\.repositoryProcessPort\)/);
   assert.match(host,/service\.repositoryWritePort=new ForgeRepositoryOwnerWritePort/);
 });
+test('Node Host launcher exposes separate native Owner READ WRITE and PROCESS consent',()=>{
+  const launcher=read('../scripts/open-edition-ui.ps1');
+  const mode=read('../host/host-owner-mode.mjs');
+  const host=read('../host/host-application.mjs');
+  for(const flag of [
+    '$AuthorizeRepositoryRead','$ApproveRepositoryWrite',
+    '$ApproveRepositoryProcess','$RevokeRepositoryWrite',
+    '$RevokeRepositoryProcess'
+  ])assert.ok(launcher.includes(flag),flag);
+  assert.match(launcher,/function Confirm-ForgeRepositoryOwnerGrant/);
+  // Owner's own launcher may pre-approve; default stays a native Yes/No box.
+  assert.match(launcher,/\[switch\]\$OwnerPreApproved/);
+  assert.match(launcher,/if \(\$OwnerPreApproved\.IsPresent\) \{ return \$true \}/);
+  assert.doesNotMatch(launcher,/\$OwnerPreApproved\s*=\s*\$true/);
+  assert.match(launcher,/Autorizar somente leitura/);
+  assert.match(launcher,/Autorizar escrita de arquivos/);
+  assert.match(launcher,/Autorizar execução de processos/);
+  assert.match(launcher,/Comandos nativos podem usar os privilégios da conta Windows/);
+  assert.match(launcher,/forge_edition_owner_approval_requires_host_stopped/);
+  assert.match(launcher,/forge_edition_owner_approval_requires_host_start/);
+  assert.match(launcher,/--forge-edition-repository-read-approve/);
+  assert.match(launcher,/--forge-edition-repository-write-approve/);
+  assert.match(launcher,/--forge-edition-repository-process-approve/);
+  assert.match(launcher,/--forge-edition-repository-write-revoke/);
+  assert.match(launcher,/--forge-edition-repository-process-revoke/);
+  assert.match(mode,/--forge-edition-repository-write-approve/);
+  assert.match(mode,/--forge-edition-repository-process-approve/);
+  assert.ok(host.includes('editionOwnerRoots.approveWrite(args)'));
+  assert.ok(host.includes('editionOwnerRoots.approveProcess(args)'));
+  assert.ok(host.includes('editionOwnerRoots.revokeWrite(args)'));
+  assert.ok(host.includes('editionOwnerRoots.revokeProcess(args)'));
+});
+
 test('local permissions remain distinct from remote Runtime attestation',()=>{
   const reader=read('../src/forge-repository-owner-read-port.mjs');
   const local=read('../src/forge-local-repository-owner-bindings.mjs');

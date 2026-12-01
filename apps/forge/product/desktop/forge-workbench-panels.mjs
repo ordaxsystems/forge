@@ -94,6 +94,43 @@ export function mountForgeWorkbenchPanels({api,getProjectId,onPreviewChange}={})
     older.hidden=true;
     selectDraft(null,null);renderDraft();
   }
+  // Owner-local Forge MCP action: the Forge is the pen, so every command,
+  // read, edit and Git query appears here with its real output.
+  const OWNER_ACTION_LABEL={
+    repository_process_start:'Terminal · comando',repository_process_logs:'Terminal · saída',
+    repository_process_status:'Terminal · estado',repository_process_list:'Terminal · processos',
+    repository_process_stop:'Terminal · parado',repository_file_read:'Leitura',
+    repository_files_list:'Pasta',repository_inspect:'Repositório',
+    repository_git_status:'Git status',repository_git_diff:'Git diff',
+    repository_git_log:'Git log',repository_git_branches:'Git branches',
+    repository_document_open:'Arquivo aberto',repository_document_apply:'Edição',
+    repository_document_save:'Arquivo salvo',work_claim:'Claim da Task',
+    work_memory_set:'Memória',work_accept:'Aceite',status:'Status do Forge'
+  };
+  function renderOwnerAction(entry,isLatest){
+    const li=document.createElement('li');li.className='fd-workbench-message fd-owner-action';
+    li.dataset.author='owner';li.dataset.outcome=/^(failed|rejected|uncertain)$/.test(entry.outcome)?'failed':'ok';
+    if(isLatest)li.dataset.latest='true';
+    const head=document.createElement('div');head.className='fd-workbench-message-head';
+    const actor=document.createElement('strong');
+    actor.textContent=OWNER_ACTION_LABEL[entry.operation]||entry.operation;
+    const label=document.createElement('small');
+    label.textContent=(entry.target?entry.target+' · ':'')+(entry.outcome||'ok')+
+      ' · executado pelo Forge'+(entry.ingress==='remote_gateway'?' · via GPT':' · via agente local');
+    const stamp=document.createElement('time');stamp.textContent=time(entry.createdAt);
+    head.append(actor,label,stamp);
+    const pre=document.createElement('pre');pre.className='fd-owner-action-output';
+    pre.textContent=entry.content;
+    li.append(head);
+    if(entry.content.length>320||entry.content.split('\n').length>8){
+      const detail=document.createElement('details'),summary=document.createElement('summary');
+      summary.textContent=isLatest?'Recolher saída':'Ver saída ('+entry.content.split('\n').length+' linha(s))';
+      detail.open=isLatest;
+      detail.addEventListener('toggle',()=>{summary.textContent=detail.open?'Recolher saída':'Ver saída';});
+      detail.append(summary,pre);li.append(detail);
+    }else li.append(pre);
+    return li;
+  }
   function show({historyPage=false}={}){
     // Follow fresh GPT/MCP updates only while the reader was at the end.
     // Older-page insertion preserves the current reading position instead.
@@ -105,18 +142,20 @@ export function mountForgeWorkbenchPanels({api,getProjectId,onPreviewChange}={})
       .filter(x=>!selectedTask||x.taskId===selectedTask)
       .sort((a,b)=>a.seq-b.seq);
     const latest=ordered.findLast(entry=>entry.source==='forge_mcp_claimed_work_progress');
+    const lastAction=ordered.findLast(entry=>entry.source==='forge_owner_local_mcp');
     for(const entry of ordered){
       if(!Number.isSafeInteger(entry.seq)||entry.seq<1||
         typeof entry.content!=='string'||entry.content.length>2000||
-        !['forge_mcp_claimed_work_progress','forge_local_user_note'].includes(entry.source)||
+        !['forge_mcp_claimed_work_progress','forge_local_user_note','forge_owner_local_mcp'].includes(entry.source)||
         entry.providerReplyVerified!==false||
         entry.externalEffectVerified!==false)continue;
+      if(entry.source==='forge_owner_local_mcp'){list.append(renderOwnerAction(entry,entry===lastAction));continue;}
       const li=document.createElement('li');li.className='fd-workbench-message';
       const head=document.createElement('div');head.className='fd-workbench-message-head';
       const actor=document.createElement('strong');
       const userNote=entry.source==='forge_local_user_note';
       li.dataset.author=userNote?'user':'gpt';
-      actor.textContent=userNote?'Você':'GPT · Forge MCP';
+      actor.textContent=userNote?'Você':'Agente · Forge MCP';
       if(entry===latest)li.dataset.latest='true';
       const label=document.createElement('small');label.textContent=userNote
         ?(entry.replyState==='answered'
@@ -149,7 +188,7 @@ export function mountForgeWorkbenchPanels({api,getProjectId,onPreviewChange}={})
     }
     if(!list.children.length){
       const empty=document.createElement('li');empty.className='fd-workbench-empty';
-      empty.textContent='Nenhum relato enviado pelo GPT a esta Task. O GPT pode publicar suas explicações pelo forge_work_progress.';
+      empty.textContent='Nenhuma atividade nesta Task ainda. Cada comando, leitura, edição e relato feito pelo Forge MCP aparece aqui.';
       list.append(empty);
     }
     status.textContent=(list.querySelectorAll('.fd-workbench-message').length)+
@@ -214,7 +253,7 @@ export function mountForgeWorkbenchPanels({api,getProjectId,onPreviewChange}={})
       if(draft===state)noteText.value='';
       state.message='Registrado na Task. O GPT poderá ler pelo Forge MCP; ainda não foi notificado automaticamente.';
       try{
-        const feed=await api.orchestratorInvoke('project_activity',{projectId:scope,maxUpdates:30});
+        const feed=await api.orchestratorInvoke('project_activity',{projectId:scope,maxUpdates:80});
         if(draft===state&&project===scope&&getProjectId()===scope&&selectedTask===taskId)
           update(feed,{projectId:scope,taskId});
       }catch{/* Receipt already confirmed. */}
@@ -235,7 +274,7 @@ export function mountForgeWorkbenchPanels({api,getProjectId,onPreviewChange}={})
     const scope=project,at=cursor;
     try{
       const feed=await api.orchestratorInvoke('project_activity',{
-        projectId:scope,beforeUpdateSeq:at,maxUpdates:30
+        projectId:scope,beforeUpdateSeq:at,maxUpdates:80
       });
       if(getProjectId()!==scope||project!==scope)return;
       const page=feed?.workUpdates;

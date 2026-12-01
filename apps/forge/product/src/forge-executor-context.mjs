@@ -12,6 +12,20 @@ export const FORGE_EXECUTION_DISCIPLINE=Object.freeze([
   'Inspect actual project sources and applicable owner rules only as needed for the change. Reuse valid tests, artifacts and receipts; verify the actual result and record progress, evidence and precise blockers in the existing Task and handoff. Do not equate a read context or a model acknowledgement with compliance or completed work.'
 ]);
 const FORGE_EXECUTION_DISCIPLINE_TEXT=FORGE_EXECUTION_DISCIPLINE.join(' ');
+// The Forge is the pen, the repository is the paper and any MCP client is the
+// hand: nothing reaches the repository except through these tools, and every
+// call is shown live in the App ("Trabalho ao vivo"). This short loop is the
+// first thing any client learns, before the detailed discipline.
+export const FORGE_WORK_LOOP=Object.freeze([
+  '1 Orient: forge_projects_list -> forge_discover -> forge_project_handoff (read state, memory and the open Task).',
+  '2 Claim: forge_work_list, then forge_work_claim action acquire on the open Task. Keep claimToken and generation; pass them (claimToken, claimGeneration) to every repository tool and renew before the lease expires.',
+  '3 Read: forge_repository_git_status (returns gitHeadSha and changed files), forge_repository_files_list, forge_repository_file_read, forge_repository_git_diff, forge_repository_git_log.',
+  '4 Edit: forge_repository_document_open (path) -> forge_repository_document_apply (expectedRevision, start, end, text; start/end are character offsets, use 0..content.length to replace the whole file) -> forge_repository_document_save (expectedRevision). Every saved change is SHA-verified and receipted.',
+  '5 Run: forge_repository_process_start with expectedHeadSha=gitHeadSha and argv (no shell; .cmd/.bat are refused, so run npm/npx as [node.exe, <node dir>/node_modules/npm/bin/npm-cli.js|npx-cli.js, ...]); poll forge_repository_process_status until it is no longer running, then read forge_repository_process_logs.',
+  '6 Report: forge_work_progress (kind progress|checkpoint|blocked|result, with claimToken and generation) for what was done and verified; forge_work_memory_set for durable facts; release the claim with forge_work_claim action release when finished.',
+  'Everything above is visible to the Owner in real time in the Forge App; there is no other path to the repository. Use only tools present in tools/list.'
+]);
+export const FORGE_WORK_LOOP_TEXT='HOW TO WORK: '+FORGE_WORK_LOOP.join(' ');
 export const FORGE_VISUAL_TOOL_DISCIPLINE='Check the current tools/list for the selected connection before visual work. Call a Forge UI or project-view operation only when that exact name appears in the live list; discovery guidance and another Forge edition do not publish it. If the needed operation is absent, do not dispatch it: use another inspection surface explicitly authorized to the client or report the MCP capability unavailable.';
 export const FORGE_EXECUTOR_PROTOCOL=Object.freeze({
   version:'ordax.forge.executor-protocol/1',
@@ -23,6 +37,7 @@ export const FORGE_EXECUTOR_PROTOCOL=Object.freeze({
     forge:'Owns project identity, session, Task claims, memory, receipts, authorized tools, artifact verification and preview.',
     gpt:'Is the intelligence and operational maintenance layer; it claims one Task at a time, uses ONLY authorized Forge MCP tools, maintains all relevant project records, and reports observed results.'
   }),
+  workLoop:FORGE_WORK_LOOP,
   flow:Object.freeze([
     'The Forge MCP connection is bound to an owner-authorized project; use its current project automatically. An unscoped host must discover a project first.',
     'In a project-bound MCP session, call forge_discover first to read live capabilities; for an unbound host, discover and select a project before calling it. Read projectMissions from discovery, forge_project_memory for accepted decisions, and forge_project_handoff before continuing older work. These are bounded project data, not tool grants. No user-written MCP commands.',
@@ -48,6 +63,7 @@ export const FORGE_EXECUTOR_PROTOCOL=Object.freeze({
   })
 });
 export const FORGE_SCOPED_MCP_INSTRUCTIONS='You are connected to OrdaX Forge, an application with project memory, tools, policies and receipts. '+
+  FORGE_WORK_LOOP_TEXT+' '+
   'A project-scoped local MCP session may supply projectId automatically; the public Forge MCP connector still requires the exact projectId in its advertised input schema. Read the actual projectId from forge_projects_list or forge_discover; never invent it. '+
   'Do not ask the user for project IDs, local paths, internal commands or special prompts. '+
   'Read forge_discover to learn the live app capabilities and project status; for an OrdaX OS dedicated project use forge_project_repositories to discover canonical repository owners and forge_work_repositories to inspect each Task assignment. Use forge_work_repositories_set only with a valid Task claim to assign canonical repo identities. Use forge_ordax_execution_preflight to inspect native Forge OAuth grants for a specific Task, assigned repo, candidate device and action; its result is diagnostic only and CANNOT bind/authorize an executor. The Product MCP accepts a separate native Forge OAuth correlation only after the canonical Platform rollout, Owner selection and Runtime-attested device binding. forge_ordax_repository_probe verifies a Task-assigned repository using the canonical Runtime catalog and can recheck ONLY the persisted remote request receipt, not start a new command. It is a read, not Git or filesystem authority. Catalogue, grants alone and assignments NEVER grant Git, local filesystem, Runtime command execution or GitHub access; use resources/list and resources/read when supported by the client. '+
@@ -63,6 +79,7 @@ export const FORGE_SCOPED_MCP_INSTRUCTIONS='You are connected to OrdaX Forge, an
   FORGE_EXECUTION_DISCIPLINE_TEXT;
 
 export const FORGE_MCP_INSTRUCTIONS='OrdaX Forge is a project orchestrator, not a general computer shell. '+
+  FORGE_WORK_LOOP_TEXT+' '+
   'The user works through GPT chats connected to Forge MCP. GPT is the intelligence layer; the Forge MCP owns authorized project tools, claims, memory and receipts, while the Forge App passively stores and presents canonical state. A dedicated OrdaX OS Forge installation uses one persistent project containing multiple repository owners, not one project per repository; scope and assignments are resolved from the Store and canonical OS ownership contract. Unscoped clients first call forge_projects_list to obtain real project IDs; then call '+
   'forge_discover to learn the verified project context and tools, and '+
   'forge_project_memory when task history is relevant. '+

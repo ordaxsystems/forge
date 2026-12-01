@@ -102,7 +102,7 @@ export function forgeProjectActivityView(store,projectId,{maxEvents=40,beforeUpd
   // the immutable events table, written only by the owner of the Task claim.
   // Expose a strict, project-scoped, bounded projection without claim tokens
   // or raw gateway payloads. A tool-submitted claim is NOT a verified GPT Run.
-  const pageSize=Math.min(50,Math.max(1,Number(maxUpdates)||30));
+  const pageSize=Math.min(150,Math.max(1,Number(maxUpdates)||30));
   if(beforeUpdateSeq!==undefined&&(!Number.isSafeInteger(beforeUpdateSeq)||beforeUpdateSeq<1))
     throw Error('forge_activity_cursor_invalid');
   const progressRows=db.prepare(`SELECT e.seq,e.kind AS eventKind,e.task_id AS taskId,t.title,
@@ -116,7 +116,8 @@ export function forgeProjectActivityView(store,projectId,{maxEvents=40,beforeUpd
     FROM events e JOIN lab_task_bindings b ON b.task_id=e.task_id
     JOIN tasks t ON t.id=e.task_id
     WHERE b.project_id=? AND t.workspace_session_id=?
-      AND b.kind='work' AND e.kind IN ('forge.work_progress.recorded','forge.user_note.recorded')
+      AND b.kind='work' AND e.kind IN ('forge.work_progress.recorded','forge.user_note.recorded',
+        'forge.owner_action.recorded')
       AND (? IS NULL OR e.seq<?)
     ORDER BY e.seq DESC LIMIT ?`)
     .all(projectId,session,beforeUpdateSeq??null,beforeUpdateSeq??null,pageSize+1);
@@ -124,6 +125,23 @@ export function forgeProjectActivityView(store,projectId,{maxEvents=40,beforeUpd
   const workUpdates=progressRows.slice(0,pageSize).flatMap(row=>{
     let payload;try{payload=JSON.parse(row.payload)}catch{return []}
     if(payload?.projectId!==projectId)return [];
+    // Owner-local MCP ingress: every tool call made through the Forge (the
+    // "pen"), including terminal output and file edits. A Forge-side record
+    // of the tool call, not a GPT transcript.
+    if(row.eventKind==='forge.owner_action.recorded'){
+      if(payload.taskId!==row.taskId||payload.source!=='forge_owner_local_mcp'||
+        typeof payload.operation!=='string'||!/^[a-z_]{2,80}$/.test(payload.operation))return [];
+      const detail=typeof payload.detail==='string'?payload.detail.slice(0,2000):'';
+      return [{seq:row.seq,taskId:row.taskId,taskTitle:row.title,
+        createdAt:row.createdAt,kind:'action',content:detail||payload.operation,
+        operation:payload.operation,
+        target:typeof payload.target==='string'?payload.target.slice(0,300):'',
+        outcome:typeof payload.outcome==='string'?payload.outcome.slice(0,40):'ok',
+        commandId:typeof payload.commandId==='string'?payload.commandId:null,
+        ingress:payload.ingress==='remote_gateway'?'remote_gateway':'owner_loopback',
+        source:'forge_owner_local_mcp',isChatGptTranscript:false,
+        providerReplyVerified:false,externalEffectVerified:false}];
+    }
     if(row.eventKind==='forge.user_note.recorded'){
       if(payload.taskId!==row.taskId||payload.source!=='forge_local_user_note'||
         payload.authorSource!=='local_app_user'||payload.kind!=='request'||

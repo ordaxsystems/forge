@@ -3,7 +3,6 @@
 // a second repository, or permission for a model to select a computer path.
 import fs from 'node:fs';
 import path from 'node:path';
-import {moveForgeLegacyWorkspace} from './forge-legacy-workspace-migration.mjs';
 
 const PROJECT=/^project_[A-Za-z0-9-]{1,100}$/;
 const TASK=/^task_[A-Za-z0-9-]{1,120}$/;
@@ -53,12 +52,12 @@ export function resolveForgeWorkspaceDocumentsDirectory({staged=false,userRoot,w
 }
 
 export class ForgeLocalWorkspaces {
-  constructor({store,documentsDirectory,legacyRoot=null,forbiddenRoots=[]}={}) {
+  constructor({store,documentsDirectory,privateRoot=null,forbiddenRoots=[]}={}) {
     if(!store?.db||typeof documentsDirectory!=='string'||!path.isAbsolute(documentsDirectory))
       throw Error('forge_workspace_owner_ports_required');
     this.store=store;this.db=store.db;
     this.base=path.resolve(documentsDirectory,'Forge');
-    this.legacyRoot=legacyRoot?path.resolve(legacyRoot):null;
+    this.privateRoot=privateRoot?path.resolve(privateRoot):null;
     this.forbiddenRoots=forbiddenRoots.map(item=>path.resolve(item));
     this.initialized=false;
   }
@@ -194,19 +193,9 @@ export class ForgeLocalWorkspaces {
     if(changed!==1)throw Error('forge_worktree_state_conflict');
     return this.taskWorktree(projectId,taskId);
   }
-  legacyStatus(projectId){
-    if(!this.legacyRoot)return {legacyMigrationRequired:false};
-    const root=path.join(this.legacyRoot,projectId);
-    if(!fs.existsSync(root))return {legacyMigrationRequired:false};
-    try{
-      if(!same(liveDirectory(root),root))throw Error('forge_workspace_legacy_reparse_denied');
-      return {legacyMigrationRequired:fs.readdirSync(root).length>0};
-    }catch{return {legacyMigrationRequired:false,legacyWorkspaceBlocked:true};}
-  }
   status(projectId) {
     const binding=this.binding(projectId);
-    if(!binding)return {...unbound,projectId,defaultParent:this.base,
-      ...this.legacyStatus(projectId)};
+    if(!binding)return {...unbound,projectId,defaultParent:this.base};
     try {
       const live=liveDirectory(binding.root);
       if(!same(live,binding.root)||physicalIdentity(live)!==binding.identity)
@@ -217,14 +206,6 @@ export class ForgeLocalWorkspaces {
         verified:false,reason:'workspace_missing_or_moved'};
     }
   }
-  assertNoLegacyFiles(projectId){
-    if(!this.legacyRoot)return;
-    const old=path.join(this.legacyRoot,projectId);
-    if(!fs.existsSync(old))return;
-    if(!same(liveDirectory(old),old))throw Error('forge_workspace_legacy_reparse_denied');
-    if(fs.readdirSync(old).length)
-      throw Error('forge_workspace_migration_required');
-  }
   record(projectId,folder,kind){
     this.projectRow(projectId);
     const existing=this.binding(projectId);
@@ -232,10 +213,9 @@ export class ForgeLocalWorkspaces {
       if(!same(existing.root,folder))throw Error('forge_workspace_already_bound');
       return this.status(projectId);
     }
-    this.assertNoLegacyFiles(projectId);
     const root=liveDirectory(folder);
     if(within(root,this.base))throw Error('forge_workspace_root_too_broad');
-    if(this.legacyRoot&&within(this.legacyRoot,root))throw Error('forge_workspace_appdata_denied');
+    if(this.privateRoot&&within(this.privateRoot,root))throw Error('forge_workspace_appdata_denied');
     const otherRoots=this.db.prepare(
       'SELECT canonical_root AS root FROM forge_local_project_roots WHERE project_id<>?'
     ).all(projectId);
@@ -256,57 +236,12 @@ export class ForgeLocalWorkspaces {
     if(current)throw Error('forge_workspace_already_bound');
     return this.record(projectId,folder,'selected');
   }
-  assertMigrationIdle(projectId){
-    const project=this.projectRow(projectId);
-    const observed=this.db.prepare('SELECT observation_requested FROM lab_projects WHERE id=?')
-      .get(projectId);
-    if(observed?.observation_requested===1)throw Error('forge_workspace_migration_observation_active');
-    if(this.db.prepare("SELECT 1 FROM lab_command_active_unresolved WHERE project_id=? AND status IN ('running','uncertain') LIMIT 1")
-      .get(projectId))throw Error('forge_workspace_migration_command_unresolved');
-    if(this.db.prepare("SELECT 1 FROM runs r JOIN lab_task_bindings b ON b.task_id=r.task_id WHERE b.project_id=? AND r.status='running' LIMIT 1")
-      .get(projectId))throw Error('forge_workspace_migration_run_active');
-    return project;
-  }
-  // Requires a fresh explicit native Owner confirmation. Moves the previous
-  // Forge-private folder; it does not copy, delete, or overwrite user files.
-  migrateLegacy(projectId){
-    const project=this.assertMigrationIdle(projectId);
-    if(this.binding(projectId))throw Error('forge_workspace_already_bound');
-    if(!this.legacyStatus(projectId).legacyMigrationRequired)
-      throw Error('forge_workspace_migration_source_unavailable');
-    fs.mkdirSync(this.base,{recursive:true});
-    if(!same(liveDirectory(this.base),this.base))
-      throw Error('forge_workspace_default_root_changed');
-    const source=path.join(this.legacyRoot,projectId);
-    const proposed=slug(project.name);
-    for(let i=0;i<32;i++){
-      const folder=path.join(this.base,i===0?proposed:proposed+'-'+projectId.slice(-8)+(i===1?'':'-'+i));
-      if(fs.existsSync(folder))continue;
-      // Atomic rename on the same drive; cross-drive migration is blocked to
-      // avoid an unverified second copy. The broker blocks private writes.
-      return moveForgeLegacyWorkspace({source,target:folder,bind:target=>{
-        this.assertMigrationIdle(projectId);
-        try{
-          const verified=this.record(projectId,target,'default');
-          if(!verified.verified)throw Error('forge_workspace_migration_binding_unverified');
-          return verified;
-        }catch(error){
-          // Keep the DB unbound if we must roll the physical move back.
-          this.db.prepare('DELETE FROM forge_local_project_roots WHERE project_id=? AND canonical_root=?')
-            .run(projectId,target);
-          throw error;
-        }
-      }});
-    }
-    throw Error('forge_workspace_default_collision_limit');
-  }
   // Owner creates a new project; new default workspaces never take over an
   // existing unrelated folder. No automatic deletion if a project is removed.
   createDefault(projectId) {
     const project=this.projectRow(projectId);
     const existing=this.binding(projectId);
     if(existing)return this.status(projectId);
-    this.assertNoLegacyFiles(projectId);
     fs.mkdirSync(this.base,{recursive:true});
     if(!same(liveDirectory(this.base),this.base))
       throw Error('forge_workspace_default_root_changed');

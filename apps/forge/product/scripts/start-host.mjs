@@ -1,4 +1,5 @@
 import path from 'node:path';
+import fs from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {createHostApplication} from '../host/host-application.mjs';
 import {PRODUCT_NAME} from '../src/product-brand.mjs';
@@ -42,6 +43,11 @@ if(mode.owner){
 }
 // Acquire the single on-disk profile lock BEFORE creating the SQLite Store.
 const releaseLock=await acquireHostProfileLock(dataRoot);
+// Owner-local Forge MCP connection (loopback endpoint + RAM bearer of THIS
+// process). Lives next to the Owner's private SQLite profile and is removed on
+// shutdown; a stale file is useless once the process and its bearer are gone.
+const ownerLocalFile=path.join(path.dirname(dataRoot),'owner-local-mcp.json');
+try{fs.rmSync(ownerLocalFile,{force:true});}catch{}
 let application;
 let server;
 let stopping=null;
@@ -49,6 +55,8 @@ const shutdown=()=>{
   if(stopping)return stopping;
   stopping=(async()=>{
     await server?.close();
+    await application?.stopOwnerLocalMcp().catch(()=>{});
+    try{fs.rmSync(ownerLocalFile,{force:true});}catch{}
     // When this Node process becomes the authenticated gateway owner, stop
     // remote claiming/reporting BEFORE closing the unique SQLite Core.
     await application?.stopRemoteGateway();
@@ -76,13 +84,36 @@ try {
     });
     trust.trustApp({expectedScopeHash:trust.appScopeHash()});
   }
-  if(mode.owner)await application.startRemoteGateway();
+  // Local Forge readiness must not depend on remote gateway registration.
+  // The gateway owns its bounded retry/backoff and can recover in background;
+  // start the authenticated Owner service only after the local Core is ready.
   server=application.createServer({onShutdown:()=>{void shutdown();}});
   const {url}=await server.listen();
   process.stdout.write(`ORDAX_HOST_BROWSER_URL=${url}\n`);
-  process.stdout.write(`${PRODUCT_NAME} Node host iniciado. Core único; gateway remoto: ${mode.owner?'autorizado':'desativado'}. Nenhum executor GPT no App.\n`);
+  process.stdout.write(`${PRODUCT_NAME} Node host iniciado. Core único; gateway remoto: ${mode.owner?'reconectando':'desativado'}. Nenhum executor GPT no App.\n`);
   process.once('SIGINT',()=>{void shutdown().finally(()=>process.exit(0));});
   process.once('SIGTERM',()=>{void shutdown().finally(()=>process.exit(0));});
+  if(mode.owner){
+    void application.startRemoteGateway().catch(error=>{
+      const reason=String(error?.message||'forge_remote_gateway_start_failed');
+      const code=/^[a-z][a-z0-9_]{1,119}$/i.test(reason)
+        ?reason:'forge_remote_gateway_start_failed';
+      process.stderr.write(`FORGE_REMOTE_GATEWAY_START_DEFERRED=${code}\n`);
+    });
+    // Owner-local Forge MCP: every action the Owner's local agent takes goes
+    // through this Forge and is recorded on the Task, like the GPT gateway.
+    try{
+      const local=await application.startOwnerLocalMcp();
+      fs.writeFileSync(ownerLocalFile,JSON.stringify({schema:'ordax.forge.owner-local-mcp/1',
+        endpoint:local.endpoint,token:local.token,pid:process.pid,
+        edition:mode.edition?.id??null,startedAt:new Date().toISOString()},null,2),
+        {encoding:'utf8',mode:0o600});
+      process.stdout.write(`FORGE_OWNER_LOCAL_MCP=${local.endpoint}\n`);
+    }catch(error){
+      const reason=String(error?.message||'forge_owner_local_mcp_start_failed');
+      process.stderr.write(`FORGE_OWNER_LOCAL_MCP_UNAVAILABLE=${reason.replace(/[^\w .:'()-]/g,'_').slice(0,200)}\n`);
+    }
+  }
 } catch(error) {
   await shutdown().catch(()=>{});
   throw error;

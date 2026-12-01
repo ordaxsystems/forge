@@ -8,7 +8,7 @@
 
 ## 0. Não reutilizar resultados como se fossem certificados
 
-O registro histórico `docs/audits/ORCHESTRATOR-VESTE-REAL-2026-10-21.md` comprova um primeiro envio real GPT com resposta longa parcial e recibo **incerto** na alpha.7. Ele **não** comprova arquivo em disco nem funcionamento do site. A frente de revisão curta teve Run confirmado, e um MVP menor foi solicitado separadamente. O E2E deste documento começa com **diretório de fixture novo e isolado** e não repete, cancela ou altera o envio incerto anterior. Qualquer artefato pré-existente deve ser localizado e atestado pelo Runtime antes de reutilizar.
+O registro histórico o relatório histórico ORCHESTRATOR-VESTE-REAL-2026-10-21 (removido da árvore; recuperável no Git) comprova um primeiro envio real GPT com resposta longa parcial e recibo **incerto** na alpha.7. Ele **não** comprova arquivo em disco nem funcionamento do site. A frente de revisão curta teve Run confirmado, e um MVP menor foi solicitado separadamente. O E2E deste documento começa com **diretório de fixture novo e isolado** e não repete, cancela ou altera o envio incerto anterior. Qualquer artefato pré-existente deve ser localizado e atestado pelo Runtime antes de reutilizar.
 
 ## 1. Pré-condições
 

@@ -2559,6 +2559,13 @@ body.forge-dedicated-dashboard[data-forge-edition="acheguese"] a.fd-source-link:
 .fd-workbench-messages{display:flex;flex-direction:column;gap:0;list-style:none;padding:0 2px 4px;margin:0;flex:1;min-height:250px;overflow-y:auto;max-height:calc(100vh - 410px)}
 .fd-workbench-message{padding:14px 4px;border:0;border-bottom:1px solid #343b35;background:transparent;border-radius:0;color:#e2ede5;min-width:0}
 .fd-workbench-message[data-author="user"]{background:#303830;border:0;border-radius:8px;padding:12px;margin:6px 0}
+.fd-owner-action{padding:8px 4px}
+.fd-owner-action .fd-workbench-message-head strong{color:#f2c14e;font-size:12px;letter-spacing:.02em;text-transform:uppercase}
+.fd-owner-action .fd-workbench-message-head small{font-family:ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
+.fd-owner-action[data-outcome="failed"] .fd-workbench-message-head strong{color:#ff8a7a}
+.fd-owner-action[data-latest="true"]{box-shadow:inset 3px 0 0 #f2c14e;padding-left:10px}
+.fd-owner-action-output{margin:6px 0 0;padding:8px 10px;max-height:320px;overflow:auto;background:#121512;border:1px solid #2b322c;border-radius:6px;color:#cfe3d4;font:12px/1.45 ui-monospace,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+.fd-owner-action details>summary{cursor:pointer;color:#9fb3a5;font-size:12px;margin-top:4px}
 .fd-workbench-message details summary{cursor:pointer;font-size:13px;color:#d6dcd4;line-height:1.65;overflow-wrap:anywhere}
 .fd-workbench-message details[open] summary{margin-bottom:8px;color:var(--muted);font-size:12px}
 .fd-workbench-message-head{display:flex;gap:5px 9px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
