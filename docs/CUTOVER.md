@@ -14,7 +14,11 @@ Origem histórica: ordaxsystems/ordax-apps, snapshot 405c2dce3f08449169553edcb2a
 | Instância e janela dedicada | Achegue-se comprovado; não equivale ao corte de todas as instalações |
 | Core/MCP e fluxo visual | Consultar contratos Canvas/Pages e provas atuais |
 | E2E físico de duas edições, instalação/reboot e distribuição | Não certificado integralmente |
-| Repontar consumidores externos, instaladores, workflows e ownership | Conferir com cada owner; não realizado neste ciclo local |
+| Forge CI workflows (Windows/isolation + pinned baseline) | Em PR [forge#89](https://github.com/ordaxsystems/forge/pull/89) |
+| Runtime Forge contract pin | Em PR [ordax-runtime#511](https://github.com/ordaxsystems/ordax-runtime/pull/511); source commit/blob agora apontam para ordaxsystems/forge |
+| Retirada da cópia de Forge em Apps | Em PR [ordax-apps#641](https://github.com/ordaxsystems/ordax-apps/pull/641); merge depende do CI do Forge |
+| Ownership SSOT no OS | Em PR [ordax-os#2693](https://github.com/ordaxsystems/ordax-os/pull/2693) |
+| Instaladores e demais consumidores externos | Ainda pendente; validar antes de declarar corte integral |
 | Remoção definitiva da origem e código antigo | Depende dos consumidores reais e gates; não declarar concluída |
 
 ## Evidências de migração

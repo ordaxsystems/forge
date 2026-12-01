@@ -30,7 +30,8 @@ export function validateRuntimeContract({runtimeLock,runtimeContract,contractByt
   catch { fail('runtime_contract_json_invalid'); }
   if(compatibilityPin.schema!=='ordax.forge-runtime-compatibility/1'||
     compatibilityPin.runtimeRepository!=='ordaxsystems/ordax-runtime'||
-    compatibilityPin.sourceRepository!=='ordaxsystems/ordax-apps'||
+    compatibilityPin.sourceRepository!=='ordaxsystems/forge'||
+    compatibilityPin.sourcePath!=='apps/forge/product/src/forge-contract.mjs'||
     compatibilityPin.authority!=='none'||runtimeLock?.schema!=='ordax.forge-contract-pin/1'||
     runtimeLock.repository!==compatibilityPin.sourceRepository||runtimeLock.sourceCommit!==compatibilityPin.sourceCommit||
     runtimeLock.sourcePath!==compatibilityPin.sourcePath||runtimeLock.sourceBlob!==compatibilityPin.sourceBlob||

@@ -30,8 +30,8 @@ function fixture() {
   const runtimeContractSha256=createHash('sha256').update(contractBytes).digest('hex');
   const compatibilityPin={schema:'ordax.forge-runtime-compatibility/1',runtimeRepository:'ordaxsystems/ordax-runtime',
     runtimeLockPath:'contracts/orchestrator-app.lock.json',runtimeContractPath:'ordax_dev_agent/assets/orchestrator_app_contract.json',
-    runtimeContractSha256,sourceRepository:'ordaxsystems/ordax-apps',sourceCommit:'a'.repeat(40),
-    sourcePath:'forge/product/src/forge-contract.mjs',sourceBlob:'b'.repeat(40),
+    runtimeContractSha256,sourceRepository:'ordaxsystems/forge',sourceCommit:'a'.repeat(40),
+    sourcePath:'apps/forge/product/src/forge-contract.mjs',sourceBlob:'b'.repeat(40),
     contract:ORCHESTRATOR_CONTRACT,authority:'none'};
   const runtimeLock={schema:'ordax.forge-contract-pin/1',repository:compatibilityPin.sourceRepository,
     sourceCommit:compatibilityPin.sourceCommit,sourcePath:compatibilityPin.sourcePath,sourceBlob:compatibilityPin.sourceBlob,
