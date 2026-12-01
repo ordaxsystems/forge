@@ -137,10 +137,10 @@ jobs:
           node --check apps/forge/tests/version.test.mjs
 
       - name: Verify canonical version and pinned Flow baseline
-        run: npm run version:check --prefix forge
+        run: npm run version:check --prefix apps/forge
 
       - name: Test fail-closed import and isolated version
-        run: npm run validate --prefix forge
+        run: npm run validate --prefix apps/forge
 
       - name: Validate the directly owned Lab product
         run: |
@@ -159,7 +159,7 @@ jobs:
 
       - name: No direct Flow repo modification or imported credentials
         run: |
-          if grep -R -nE 'ORDAX_(OPENAI|GROQ|GITHUB)_TOKEN=|OPENAI_API_KEY=[^[:space:]]|sk-[[:alnum:]]{16}' forge --include='*.mjs' --include='*.json'; then
+          if grep -R -nE 'ORDAX_(OPENAI|GROQ|GITHUB)_TOKEN=|OPENAI_API_KEY=[^[:space:]]|sk-[[:alnum:]]{16}' apps/forge --include='*.mjs' --include='*.json'; then
             echo 'Possible embedded secret found' >&2
             exit 1
           fi
