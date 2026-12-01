@@ -53,15 +53,15 @@ let cleanupFailurePhase=null;
     const before=await evaluate(`(async()=>({status:await window.ordax.orchestratorInvoke('status'),
       projects:(await window.ordax.orchestratorInvoke('projects_list')).projects.length,
       taskCount:(await window.ordax.listTasks()).length,
-      analysisButton:!!document.getElementById('analyzeWorks'),
-      analysisDisabled:document.getElementById('analyzeWorks')?.disabled,
-      prepareDisabled:document.getElementById('prepareWork')?.disabled,
+      analysisBlocked:!document.getElementById('analyzeWorks')||document.getElementById('analyzeWorks').disabled,
+      prepareBlocked:!document.getElementById('prepareWork')||document.getElementById('prepareWork').disabled,
       proposalsPresent:!!document.getElementById('coordinatorProposals'),
       analysisHint:document.getElementById('analysisScopeHint')?.textContent||''}))()`);
     if(before.projects!==0||before.taskCount!==0||before.status.analysisAvailable!==true||
       before.status.analysisMode!=='app_owned'||Object.hasOwn(before.status,'coordinatorAvailable')||
-      before.status.autonomousExecution!==false||!before.analysisButton||before.analysisDisabled!==true||
-      !before.analysisHint.includes('Análise por IA externa foi removida')||before.prepareDisabled!==true||!before.proposalsPresent)throw Error('fresh_disabled_profile_required');
+      before.status.autonomousExecution!==false||before.analysisBlocked!==true||
+      !before.analysisHint.includes('diagnóstico lê somente estado local e recibos')||
+      before.prepareBlocked!==true||!before.proposalsPresent)throw Error('fresh_disabled_profile_required');
     phase='global_settings_without_project';
     await evaluate(`document.getElementById('openAppSettings').click()`);
     const globalSettings=await evaluate(`(()=>{
@@ -173,8 +173,8 @@ let cleanupFailurePhase=null;
         analysisAvailable:(await window.ordax.orchestratorInvoke('status')).analysisAvailable===true,
         analysisMode:(await window.ordax.orchestratorInvoke('status')).analysisMode,
         scopedWorkCount:document.querySelectorAll('#orchestratorWorks .work-card').length,
-        analysisDisabled:document.getElementById('analyzeWorks')?.disabled===true,
-        prepareBlocked:document.getElementById('prepareWork')?.disabled===true
+        analysisDisabled:!document.getElementById('analyzeWorks')||document.getElementById('analyzeWorks').disabled===true,
+        prepareBlocked:!document.getElementById('prepareWork')||document.getElementById('prepareWork').disabled===true
       };
     })()`);
     if(!gptOnly?.keyRoutesAbsent||!gptOnly?.modelRoutesAbsent||
@@ -240,7 +240,7 @@ let cleanupFailurePhase=null;
       projectItems:document.querySelectorAll('#projectNavList button').length,
       orchestratorItems:document.querySelectorAll('#orchestratorNavList button').length,
       conversationCards:document.querySelectorAll('#orchestratorWorks .work-card').length,
-      analysisDisabled:document.getElementById('analyzeWorks').disabled}))()`);
+      analysisDisabled:!document.getElementById('analyzeWorks')||document.getElementById('analyzeWorks').disabled}))()`);
     phase='final_layout_verify';
     if(layoutResult.openedWork!=='Frente criada pela interface'||layoutResult.conversationCards!==2||
       layoutResult.analysisDisabled!==true)

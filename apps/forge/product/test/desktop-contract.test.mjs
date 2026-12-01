@@ -916,6 +916,12 @@ test('new missions are local drafts and never silently start a GPT work conversa
   assert.match(main,/projectAssetCleanupScope/);
   assert.match(main,/pruneDeletedProjectAssets/);
   assert.match(packagedSmoke,/missionDraftPreserved/);
+  assert.ok(packagedSmoke.includes("analysisBlocked:!document.getElementById('analyzeWorks')"),
+    'packaged E2E treats the removed direct-analysis action as safely unavailable');
+  assert.ok(packagedSmoke.includes("prepareBlocked:!document.getElementById('prepareWork')"),
+    'packaged E2E treats the removed direct-prepare action as safely unavailable');
+  assert.match(packagedSmoke,/diagnóstico lê somente estado local e recibos/,
+    'packaged E2E follows the current passive App diagnostic contract');
   assert.match(packagedSmoke,/mission_draft_not_persisted/);
   assert.match(packagedSmoke,/conversationCards!==2/);
   assert.match(packagedSmoke,/phase='work_list_refresh'/);
