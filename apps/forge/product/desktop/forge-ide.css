@@ -1,0 +1,126 @@
+/* Forge IDE shell — layout layer. Theme-agnostic (neutral alphas over inherited colors). */
+/* 3 columns TOTAL, counting the app's own sidebar: [Sidebar] [Editor] [Prévia], like Codex/Lovable. */
+.fd-ide { --fd-ide-line: rgba(128,128,128,.28); --fd-ide-soft: rgba(128,128,128,.08); --fd-ide-accent: #4f8cff; display: flex; flex-direction: column; min-height: 72vh; }
+
+/* .fd-workbench-columns itself now holds only 2 of the 3 columns (Editor,
+   Prévia) — the sidebar is the 1st column of the 3, handled separately below. */
+.fd-ide .fd-workbench-columns.fd-ide-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(320px, 1.15fr);
+  gap: 10px;
+  flex: 1;
+  min-height: 0;
+  align-items: stretch;
+}
+.fd-ide-col { min-width: 0; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+.fd-ide-col-editor, .fd-ide-col-preview { border: 1px solid var(--fd-ide-line); border-radius: 10px; overflow: hidden; }
+.fd-ide-col-editor { background: transparent; }
+.fd-ide-col-preview { background: var(--fd-ide-soft); }
+
+/* ---- Sidebar extras (Explorer + Atividade + Evidências), mounted inside
+   .left-rail below the app's own nav — this makes the sidebar itself the
+   1st of the 3 columns, instead of a separate 4th column. */
+.left-rail { display: flex; flex-direction: column; min-height: 0; }
+/* The app assigns flexbox `order` to its own sidebar sections (brand-row:0,
+   project-hub:1, nav:2 ... left-footer:8) to control stacking; order:99
+   guarantees this new block renders last regardless of those values. */
+.fd-ide-rail-extra { order: 99; flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 10px; margin-top: 12px; overflow: hidden; }
+
+.fd-ide-explorer { border: 1px solid var(--fd-ide-line); border-radius: 10px; background: var(--fd-ide-soft); overflow: auto; max-height: 34vh; flex: 0 0 auto; }
+.fd-ide-pane-head { display: flex; justify-content: space-between; align-items: center; padding: 8px 10px; font-size: 11px; letter-spacing: .08em; border-bottom: 1px solid var(--fd-ide-line); position: sticky; top: 0; background: inherit; backdrop-filter: blur(6px); }
+.fd-ide-badge { font-size: 11px; padding: 1px 7px; border-radius: 999px; border: 1px solid var(--fd-ide-line); }
+.fd-ide-tree, .fd-ide-tree ul { list-style: none; margin: 0; padding: 0; }
+.fd-ide-tree { padding: 6px; }
+.fd-ide-folder-name { display: block; padding: 4px 6px; font-size: 11px; opacity: .7; }
+.fd-ide-folder ul { padding-left: 10px; }
+.fd-ide-file { display: block; width: 100%; text-align: left; padding: 4px 8px; border: 0; border-radius: 6px; background: transparent; color: inherit; font: inherit; font-size: 12.5px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fd-ide-file:hover { background: var(--fd-ide-soft); }
+.fd-ide-file[aria-selected="true"] { background: rgba(79,140,255,.18); box-shadow: inset 2px 0 0 var(--fd-ide-accent); }
+.fd-ide-empty { padding: 10px; font-size: 12px; opacity: .65; }
+
+/* Atividade ao vivo (chat/relatos), reparented under the explorer in the sidebar */
+.fd-ide-activity { flex: 1 1 auto; min-height: 0; overflow: auto; border: 1px solid var(--fd-ide-line); border-radius: 10px; }
+
+/* Evidências: collapsible drawer tucked under the activity feed, not a column */
+.fd-ide-evidence-toggle { flex: 0 0 auto; text-align: left; padding: 6px 10px; border: 1px solid var(--fd-ide-line); border-radius: 8px; background: transparent; color: inherit; font: inherit; font-size: 12px; cursor: pointer; }
+.fd-ide-evidence-toggle:hover { background: var(--fd-ide-soft); }
+.fd-ide-evidence-wrap { flex: 0 0 auto; max-height: 30vh; overflow: auto; border: 1px solid var(--fd-ide-line); border-radius: 8px; }
+.fd-ide-evidence-wrap[hidden] { display: none; }
+
+/* The editor and preview panes were reparented out of .fd-workbench-inspector
+   into their own grid columns, so the now-empty wrapper (and its tab bar /
+   canvas-width slider, redundant with standing columns) is taken out of the
+   grid entirely rather than left as a stray extra implicit column. Its own
+   listeners stay harmless — the node itself is just not laid out anymore. */
+.fd-ide .fd-workbench-inspector.fd-ide-inspector-collapsed { display: none !important; }
+
+/* Editor pane fills its column entirely */
+.fd-ide-col-editor #forgeLiveEditorPane { display: flex !important; flex-direction: column; flex: 1; min-height: 0; }
+.fd-ide #forgeLiveDocumentText { flex: 1; min-height: 0; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 13px; line-height: 1.55; tab-size: 2; }
+
+/* Preview toolbar + pane fill their column entirely. The toolbar now wraps
+   onto 2 rows: chips (presets, incl. custom "areas") + reload/route, then a
+   free-form width/height row — this is the "não travado" responsive picker. */
+.fd-ide-previewbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 6px 8px; border-bottom: 1px solid var(--fd-ide-line); flex: 0 0 auto; }
+.fd-ide-chips { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+.fd-ide-chip-group { display: inline-flex; align-items: stretch; }
+.fd-ide-chip { padding: 3px 10px; border-radius: 999px; border: 1px solid var(--fd-ide-line); background: transparent; color: inherit; font: inherit; font-size: 12px; cursor: pointer; }
+.fd-ide-chip:hover { background: var(--fd-ide-soft); }
+.fd-ide-chip[aria-pressed="true"] { background: rgba(79,140,255,.2); border-color: var(--fd-ide-accent); }
+.fd-ide-chip-group .fd-ide-chip { border-radius: 999px 0 0 999px; border-right: 0; }
+.fd-ide-chip-x { width: 20px; border-radius: 0 999px 999px 0; border: 1px solid var(--fd-ide-line); background: transparent; color: inherit; cursor: pointer; font-size: 12px; line-height: 1; opacity: .7; }
+.fd-ide-chip-x:hover { opacity: 1; background: rgba(220,80,80,.25); }
+.fd-ide-route { margin-left: auto; font-size: 12px; opacity: .75; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 46%; }
+.fd-ide-sizerow { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; width: 100%; padding-top: 2px; }
+.fd-ide-size-input, .fd-ide-name-input { box-sizing: border-box; padding: 3px 8px; border-radius: 8px; border: 1px solid var(--fd-ide-line); background: transparent; color: inherit; font: inherit; font-size: 12px; }
+.fd-ide-size-input { width: 92px; }
+.fd-ide-name-input { width: 150px; min-width: 110px; }
+.fd-ide-size-input::placeholder, .fd-ide-name-input::placeholder { color: inherit; opacity: .5; }
+.fd-ide-size-input[aria-invalid="true"], .fd-ide-name-input[aria-invalid="true"] { border-color: rgba(220, 80, 80, .8); }
+.fd-ide-col-preview #forgeLivePreviewPane { display: flex !important; flex-direction: column; flex: 1; min-height: 0; }
+.fd-ide #forgeLivePreviewPane .work-surface-viewport { flex: 1; min-height: 0; display: flex; justify-content: flex-start; align-items: flex-start; background: repeating-conic-gradient(rgba(128,128,128,.07) 0 25%, transparent 0 50%) 0 0 / 16px 16px; overflow: auto; }
+.fd-ide #forgeLivePreviewPane .work-surface-viewport iframe { width: var(--fd-ide-device-width, 100%); height: var(--fd-ide-device-height, 100%); min-height: 0; border: 1px solid var(--fd-ide-line); border-radius: 6px; transition: width .18s ease, height .18s ease; }
+
+.fd-ide-statusbar { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 10px; padding: 5px 12px; border: 1px solid var(--fd-ide-line); border-radius: 8px; background: var(--fd-ide-soft); font-size: 12px; }
+.fd-ide-status-item:empty { display: none; }
+.fd-ide-status-item[data-k="mode"] { margin-left: auto; opacity: .7; }
+.fd-ide-state[hidden] { display: none; }
+
+/* Collapsible left rail (Visão geral / Tarefas / Agentes / ...). Collapsing it
+   frees width from the app's own outer grid for the Editor/Prévia columns —
+   mostly Prévia — so the MCP gets a wider, more responsive view of the
+   running pages. The Explorer/Atividade/Evidências block collapses with it,
+   since there's no room to show it usefully at icon-only width. */
+.app-shell { transition: grid-template-columns .18s ease; }
+.left-rail { transition: width .18s ease; position: relative; }
+.fd-ide-rail-toggle {
+  position: absolute; top: 10px; right: -12px; z-index: 5;
+  width: 24px; height: 24px; border-radius: 999px; border: 1px solid var(--fd-ide-line, rgba(128,128,128,.28));
+  background: var(--fd-ide-soft, rgba(128,128,128,.12)); color: inherit; font: inherit; font-size: 12px;
+  cursor: pointer; display: grid; place-items: center;
+}
+.fd-ide-rail-toggle:hover { background: rgba(79,140,255,.2); }
+/* !important + the tripled class here is deliberate: the app's own
+   dashboard-mode rule for .app-shell is itself `!important` at a higher
+   selector specificity (body with 2 chained classes), so a plain single-class
+   override ties or loses to it regardless of stylesheet load order. */
+body.fd-ide-rail-collapsed.fd-ide-rail-collapsed.fd-ide-rail-collapsed .app-shell { grid-template-columns: 64px minmax(0, 1fr) !important; }
+body.fd-ide-rail-collapsed .left-rail { width: 64px !important; padding: 14px 8px !important; overflow: hidden !important; }
+body.fd-ide-rail-collapsed .left-rail .brand-copy,
+body.fd-ide-rail-collapsed .left-rail .project-hub,
+body.fd-ide-rail-collapsed .left-rail .workspace-modes,
+body.fd-ide-rail-collapsed .left-rail .orchestration-navigation,
+body.fd-ide-rail-collapsed .left-rail .app-settings-trigger,
+body.fd-ide-rail-collapsed .left-rail .fd-ide-rail-extra { display: none !important; }
+body.fd-ide-rail-collapsed .left-rail .brand-row { justify-content: center !important; padding: 0 0 10px !important; }
+body.fd-ide-rail-collapsed #forgeDashboardNav { display: flex !important; flex-direction: column !important; gap: 4px !important; align-items: center !important; }
+body.fd-ide-rail-collapsed #forgeDashboardNav button { justify-content: center !important; padding: 9px !important; width: 40px !important; }
+body.fd-ide-rail-collapsed #forgeDashboardNav button span:not(.fd-nav-icon) { display: none !important; }
+
+@media (max-width: 1180px) {
+  .fd-ide .fd-workbench-columns.fd-ide-columns { grid-template-columns: 1fr; }
+  .fd-ide-col-preview { min-height: 50vh; }
+}
+@media (max-width: 760px) {
+  .fd-ide-rail-extra { max-height: 40vh; }
+}
