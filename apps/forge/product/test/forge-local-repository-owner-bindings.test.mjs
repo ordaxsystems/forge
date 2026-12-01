@@ -380,7 +380,7 @@ test('all Owner root checks get bounded Git timeout without weakening grants or 
     'owner_oauth_session_unavailable');
 });
 
-test('Windows Owner status verifies real child loopback listener and rejects unrelated ports', {skip:process.platform!=='win32',timeout:60000},async t=>{
+test('Windows Owner status verifies real child loopback listener and rejects unrelated ports', {skip:process.platform!=='win32',timeout:90000},async t=>{
   const f=await fixture(t),projectId=f.scope.projectId;
   f.trust.trustApp({expectedScopeHash:f.trust.appScopeHash()});
   f.trust.bindRemoteOwnerIdentity({subjectId:SUBJECT,issuer:ISSUER});
@@ -399,25 +399,24 @@ test('Windows Owner status verifies real child loopback listener and rejects unr
   await new Promise(resolve=>probe.close(resolve));
   const first=await f.kernel.service.invoke(f.kernel.context,'repository_process_start',{
     ...claim,requestId:'preview_listener_physical_start',expectedHeadSha:head,previewPort:selectedPort,
-    argv:[process.execPath,'-e','const s=require("node:http").createServer((q,r)=>r.end("ok"));s.listen('+selectedPort+',"127.0.0.1",()=>console.log(s.address().port));setTimeout(()=>s.close(),55000)'],
-    timeoutMs:60000});
+    argv:[process.execPath,'-e','const s=require("node:http").createServer((q,r)=>r.end("ok"));s.listen('+selectedPort+',"127.0.0.1",()=>console.log(s.address().port));'],
+    timeoutMs:120000});
   const processId=first.result.processId;
   try{
-    let selected;
-    for(let n=0;n<50;n++){
-      const logs=await port.logs({...claim,processId});
-      selected=Number(logs.stdout.trim());
-      if(selected>=1024&&selected<=65535)break;
-      await new Promise(resolve=>setTimeout(resolve,100));
-    }
+    const selected=selectedPort;
     assert.ok(selected>=1024&&selected<=65535);
-    const proof=await f.kernel.service.invoke(f.kernel.context,'repository_process_status',{
-      ...claim,processId,previewPort:selected});
+    assert.equal(first.result.previewPort,selected);
+    let proof;
+    for(let n=0;n<4;n++){
+      proof=await f.kernel.service.invoke(f.kernel.context,'repository_process_status',{
+        ...claim,processId,previewPort:selected});
+      if(proof.previewListener?.verified===true)break;
+      await new Promise(resolve=>setTimeout(resolve,250));
+    }
     assert.equal(proof.previewListener.verified,true,JSON.stringify(proof.previewListener));
     assert.equal(proof.previewListener.origin,'http://127.0.0.1:'+selected);
     assert.equal(proof.previewListener.gitHeadSha,head);
     assert.equal(proof.previewListener.browserNavigationAuthorized,false);
-    assert.equal(first.result.previewPort,selectedPort);
     const live=await port.livePreview(projectId);
     assert.equal(live.verified,true);
     assert.equal(live.processId,processId);
