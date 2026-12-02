@@ -249,9 +249,28 @@ let cleanupFailurePhase=null;
         missionDraftPreserved:missionTask?.draft==='Criar missão isolada sem enviar ao provedor'&&missionTask?.draft_revision===1};
     })()`);
     // Native Forjador sends stay UI-only; MCP cannot recursively send to GPT.
-    if(summary.projectId!==projectId||summary.toolCount!==ORCHESTRATOR_TOOLS.filter(tool=>tool.operation!=='forjador_send').length||!summary.continuationAvailable||!summary.commandSucceeded||!summary.rendererMcpWriteBlocked||
-      !summary.idempotent||summary.workCount!==2||!summary.missionDraftPreserved||summary.coordinatorMessages!==0)
+    const nativeMcpDiagnostic={
+      projectScopeMatches:summary.projectId===projectId,
+      toolCount:summary.toolCount,
+      expectedToolCount:ORCHESTRATOR_TOOLS.filter(tool=>tool.operation!=='forjador_send').length,
+      continuationAvailable:summary.continuationAvailable===true,
+      commandSucceeded:summary.commandSucceeded===true,
+      rendererMcpWriteBlocked:summary.rendererMcpWriteBlocked===true,
+      idempotent:summary.idempotent===true,
+      workCount:summary.workCount,
+      missionDraftPreserved:summary.missionDraftPreserved===true,
+      coordinatorMessages:summary.coordinatorMessages
+    };
+    if(!nativeMcpDiagnostic.projectScopeMatches||
+      nativeMcpDiagnostic.toolCount!==nativeMcpDiagnostic.expectedToolCount||
+      !nativeMcpDiagnostic.continuationAvailable||!nativeMcpDiagnostic.commandSucceeded||
+      !nativeMcpDiagnostic.rendererMcpWriteBlocked||!nativeMcpDiagnostic.idempotent||
+      nativeMcpDiagnostic.workCount!==2||!nativeMcpDiagnostic.missionDraftPreserved||
+      nativeMcpDiagnostic.coordinatorMessages!==0){
+      console.error(JSON.stringify({schema:'ordax.lab.packaged-native-mcp-diagnostic.v1',
+        phase:'mcp_work_create',diagnostics:nativeMcpDiagnostic}));
       throw Error('native_mcp_state_mismatch');
+    }
     phase='work_list_refresh';
     await wait("[...document.querySelectorAll('#tasks .task strong')].some(n=>n.textContent==='Frente registrada pelo App')");
     phase='work_open';
