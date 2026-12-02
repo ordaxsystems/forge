@@ -22,7 +22,7 @@ let phase='startup';
 let scenarioFailurePhase=null;
 let cleanupFailurePhase=null;
 (async()=>{
-  const {ORCHESTRATOR_TOOLS}=await import('../src/forge-contract.mjs');
+  const {FORGE_APP_LOOPBACK_MCP_OPERATIONS}=await import('../src/forge-loopback-mcp.mjs');
   phase='app_start';
   const tab=await waitForLabUiTarget();
   const ws=new WebSocket(tab.webSocketDebuggerUrl);
@@ -252,7 +252,7 @@ let cleanupFailurePhase=null;
     const nativeMcpDiagnostic={
       projectScopeMatches:summary.projectId===projectId,
       toolCount:summary.toolCount,
-      expectedToolCount:ORCHESTRATOR_TOOLS.filter(tool=>tool.operation!=='forjador_send').length,
+      expectedToolCount:FORGE_APP_LOOPBACK_MCP_OPERATIONS.length,
       continuationAvailable:summary.continuationAvailable===true,
       commandSucceeded:summary.commandSucceeded===true,
       rendererMcpWriteBlocked:summary.rendererMcpWriteBlocked===true,

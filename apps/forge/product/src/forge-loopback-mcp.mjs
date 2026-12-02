@@ -27,7 +27,11 @@ const APP_MCP_EXCLUDED=new Set([
 ]);
 export const FORGE_APP_MCP_OPERATIONS=Object.freeze(ORCHESTRATOR_TOOLS
   .map(tool=>tool.operation).filter(op=>!APP_MCP_EXCLUDED.has(op)));
-export const FORGE_LOCAL_MCP_OPERATIONS=Object.freeze(FORGE_APP_MCP_OPERATIONS
+// Stable name for the App-local/global loopback surface. The public remote
+// ChatGPT projection may be narrower; this Owner-authorized local catalog is
+// the one exercised by the packaged App MCP bridge.
+export const FORGE_APP_LOOPBACK_MCP_OPERATIONS=FORGE_APP_MCP_OPERATIONS;
+export const FORGE_LOCAL_MCP_OPERATIONS=Object.freeze(FORGE_APP_LOOPBACK_MCP_OPERATIONS
   .filter(op=>op!=='mission_create'));
 const MAX_REQUEST_BYTES=180_000;
 const MAX_RESPONSE_BYTES=450_000;
@@ -205,7 +209,7 @@ export function createForgeLoopbackMcp({createMcp,authorizeProject,
         newSessionId=randomUUID();
         session=createMcp({projectId:grant.projectId===FORGE_APP_MCP_SCOPE?null:grant.projectId,
           allowedOperations:grant.projectId===FORGE_APP_MCP_SCOPE
-            ?FORGE_APP_MCP_OPERATIONS
+            ?FORGE_APP_LOOPBACK_MCP_OPERATIONS
             :FORGE_LOCAL_MCP_OPERATIONS.filter(op=>op!=='projects_list')});
       }else{
         if(typeof sessionId!=='string'||!SESSION.test(sessionId))

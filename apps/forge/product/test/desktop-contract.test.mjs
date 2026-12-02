@@ -5,6 +5,7 @@ import path from 'node:path';
 import {createRequire} from 'node:module';
 import {resolveProjectOnboardingMission,describeExecutionMonitor,describeUncertainReceiptNotice} from '../desktop/orchestrator-ui.mjs';
 import {PRODUCT_NAME,PRODUCT_SHORT_NAME} from '../src/product-brand.mjs';
+import {FORGE_APP_MCP_OPERATIONS,FORGE_APP_LOOPBACK_MCP_OPERATIONS} from '../src/forge-loopback-mcp.mjs';
 const root = path.resolve(import.meta.dirname, '..');
 const pkg = JSON.parse(fs.readFileSync(path.join(root,'package.json'),'utf8'));
 const bootstrap = JSON.parse(fs.readFileSync(path.join(root,'..','package.json'),'utf8'));
@@ -930,6 +931,10 @@ test('new missions are local drafts and never silently start a GPT work conversa
     'packaged E2E never enables an App-owned GPT analysis dispatcher');
   assert.ok(packagedSmoke.includes("analysisMode!=='gpt_via_forge_mcp'"),
     'packaged E2E requires the GPT-via-Forge-MCP execution surface');
+  assert.ok(packagedSmoke.includes('expectedToolCount:FORGE_APP_LOOPBACK_MCP_OPERATIONS.length'),
+    'packaged E2E compares tools/list to the actual App-local loopback catalog');
+  assert.deepEqual(FORGE_APP_LOOPBACK_MCP_OPERATIONS,FORGE_APP_MCP_OPERATIONS,
+    'App-local loopback catalog stays distinct by name from the future remote projection');
   assert.match(packagedSmoke,/mission_draft_not_persisted/);
   assert.match(packagedSmoke,/conversationCards!==2/);
   assert.match(packagedSmoke,/phase='work_list_refresh'/);
