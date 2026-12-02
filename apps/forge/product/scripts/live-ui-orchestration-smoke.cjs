@@ -200,12 +200,18 @@ let cleanupFailurePhase=null;
         prepareBlocked:!document.getElementById('prepareWork')||document.getElementById('prepareWork').disabled===true
       };
     })()`);
-    if(!gptOnly?.keyRoutesAbsent||!gptOnly?.modelRoutesAbsent||
+    // mission_create owns the sole first Work draft. It must remain visible
+    // without enabling an App-owned GPT dispatcher or any legacy model route.
+    const gptOnlyInvalid=!gptOnly?.keyRoutesAbsent||!gptOnly?.modelRoutesAbsent||
       !gptOnly.gptWebLoginPresent||!gptOnly.keyInputAbsent||
       gptOnly.provider!=='chatgpt_web'||gptOnly.legacyConfigured!==false||
       !gptOnly.groqFlagAbsent||!gptOnly.analysisAvailable||gptOnly.analysisMode!=='app_owned'||
-      gptOnly.scopedWorkCount!==0||!gptOnly.analysisDisabled||!gptOnly.prepareBlocked)
+      gptOnly.scopedWorkCount!==1||!gptOnly.analysisDisabled||!gptOnly.prepareBlocked;
+    if(gptOnlyInvalid){
+      console.error(JSON.stringify({schema:'ordax.lab.packaged-gpt-only-diagnostic.v1',
+        phase:'gpt_only_model_contract',diagnostics:gptOnly}));
       throw Error('retired_model_api_exposed');
+    }
     phase='mcp_work_create';
     const summary=await evaluate(`(async()=>{
       const p=document.getElementById('projectSelect').value;
