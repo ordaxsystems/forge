@@ -205,7 +205,7 @@ let cleanupFailurePhase=null;
     const gptOnlyInvalid=!gptOnly?.keyRoutesAbsent||!gptOnly?.modelRoutesAbsent||
       !gptOnly.gptWebLoginPresent||!gptOnly.keyInputAbsent||
       gptOnly.provider!=='chatgpt_web'||gptOnly.legacyConfigured!==false||
-      !gptOnly.groqFlagAbsent||!gptOnly.analysisAvailable||gptOnly.analysisMode!=='app_owned'||
+      !gptOnly.groqFlagAbsent||gptOnly.analysisAvailable!==false||gptOnly.analysisMode!=='gpt_via_forge_mcp'||
       gptOnly.scopedWorkCount!==1||!gptOnly.analysisDisabled||!gptOnly.prepareBlocked;
     if(gptOnlyInvalid){
       console.error(JSON.stringify({schema:'ordax.lab.packaged-gpt-only-diagnostic.v1',

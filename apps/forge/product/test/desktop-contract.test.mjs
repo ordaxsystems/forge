@@ -926,6 +926,10 @@ test('new missions are local drafts and never silently start a GPT work conversa
     'packaged E2E rejects an enabled background supervisor');
   assert.match(packagedSmoke,/diagnóstico lê somente estado local e recibos/,
     'packaged E2E follows the current passive App diagnostic contract');
+  assert.ok(packagedSmoke.includes('analysisAvailable!==false'),
+    'packaged E2E never enables an App-owned GPT analysis dispatcher');
+  assert.ok(packagedSmoke.includes("analysisMode!=='gpt_via_forge_mcp'"),
+    'packaged E2E requires the GPT-via-Forge-MCP execution surface');
   assert.match(packagedSmoke,/mission_draft_not_persisted/);
   assert.match(packagedSmoke,/conversationCards!==2/);
   assert.match(packagedSmoke,/phase='work_list_refresh'/);
