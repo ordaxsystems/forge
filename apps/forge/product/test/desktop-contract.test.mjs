@@ -920,6 +920,10 @@ test('new missions are local drafts and never silently start a GPT work conversa
     'packaged E2E treats the removed direct-analysis action as safely unavailable');
   assert.ok(packagedSmoke.includes("prepareBlocked:!document.getElementById('prepareWork')"),
     'packaged E2E treats the removed direct-prepare action as safely unavailable');
+  assert.match(packagedSmoke,/freshProfileDiagnostics/,
+    'packaged E2E records safe fresh-profile diagnostics before failing');
+  assert.ok(packagedSmoke.includes('supervisorEnabled:safeStatus.supervisorEnabled===true'),
+    'packaged E2E rejects an enabled background supervisor');
   assert.match(packagedSmoke,/diagnóstico lê somente estado local e recibos/,
     'packaged E2E follows the current passive App diagnostic contract');
   assert.match(packagedSmoke,/mission_draft_not_persisted/);

@@ -57,11 +57,24 @@ let cleanupFailurePhase=null;
       prepareBlocked:!document.getElementById('prepareWork')||document.getElementById('prepareWork').disabled,
       proposalsPresent:!!document.getElementById('coordinatorProposals'),
       analysisHint:document.getElementById('analysisScopeHint')?.textContent||''}))()`);
-    if(before.projects!==0||before.taskCount!==0||before.status.analysisAvailable!==true||
-      before.status.analysisMode!=='app_owned'||Object.hasOwn(before.status,'coordinatorAvailable')||
-      before.status.autonomousExecution!==false||before.analysisBlocked!==true||
-      !before.analysisHint.includes('diagnóstico lê somente estado local e recibos')||
-      before.prepareBlocked!==true||!before.proposalsPresent)throw Error('fresh_disabled_profile_required');
+    const safeStatus=before.status&&typeof before.status==='object'?before.status:{};
+    const freshProfileDiagnostics={projects:before.projects,taskCount:before.taskCount,
+      analysisAvailable:safeStatus.analysisAvailable===true,
+      analysisMode:typeof safeStatus.analysisMode==='string'?safeStatus.analysisMode:null,
+      coordinatorAvailable:safeStatus.coordinatorAvailable===true,
+      autonomousExecution:safeStatus.autonomousExecution===true,
+      supervisorEnabled:safeStatus.supervisorEnabled===true,
+      analysisBlocked:before.analysisBlocked===true,prepareBlocked:before.prepareBlocked===true,
+      proposalsPresent:before.proposalsPresent===true,
+      analysisHintMatches:before.analysisHint.includes('diagnóstico lê somente estado local e recibos')};
+    if(!before.status||typeof before.status!=='object'||before.projects!==0||before.taskCount!==0||
+      safeStatus.autonomousExecution===true||safeStatus.supervisorEnabled===true||
+      safeStatus.coordinatorAvailable===true||!freshProfileDiagnostics.analysisBlocked||
+      !freshProfileDiagnostics.analysisHintMatches||!freshProfileDiagnostics.prepareBlocked||
+      !freshProfileDiagnostics.proposalsPresent){
+      console.error(JSON.stringify({schema:'ordax.lab.packaged-orchestration-diagnostic.v1',phase:'fresh_profile',diagnostics:freshProfileDiagnostics}));
+      throw Error('fresh_disabled_profile_required');
+    }
     phase='global_settings_without_project';
     await evaluate(`document.getElementById('openAppSettings').click()`);
     const globalSettings=await evaluate(`(()=>{
