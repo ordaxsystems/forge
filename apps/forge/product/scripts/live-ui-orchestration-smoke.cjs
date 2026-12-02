@@ -157,13 +157,23 @@ let cleanupFailurePhase=null;
       !workspace.evidence.includes('Nenhum snapshot verificado'))
       throw Error('workspace_grant_absence_not_visible');
     phase='coordinator_create';
-    await evaluate(`(()=>{
-      document.getElementById('newOrchestratorForm').closest('details').open=true;
-      document.getElementById('orchestratorName').value='Coordenador E2E';
-      document.getElementById('missionInput').value='Analisar somente este projeto';
-      document.getElementById('newOrchestratorForm').requestSubmit();
+    // The packaged App is intentionally passive: it no longer exposes a
+    // manual coordinator form. mission_create above atomically created the
+    // sole coordinator and first Work. Verify that canonical result and open
+    // its real navigation entry instead of exercising retired DOM controls.
+    const coordinatorReady=await evaluate(`(async()=>{
+      const p=document.getElementById('projectSelect').value;
+      const coordinators=(await window.ordax.orchestratorInvoke('orchestrators_list',{projectId:p})).orchestrators;
+      const selected=document.getElementById('orchestratorSelect');
+      return {count:coordinators.length,id:coordinators[0]?.id,
+        selected:coordinators[0]?.id===selected.value,
+        nav:[...document.querySelectorAll('#orchestratorNavList button')].some(b=>
+          b.dataset.orchestratorId===coordinators[0]?.id)};
     })()`);
-    await wait("document.getElementById('orchestratorSelect').value && !document.getElementById('orchestrationPanel').hidden");
+    if(coordinatorReady.count!==1||!coordinatorReady.id||!coordinatorReady.selected||
+      !coordinatorReady.nav)throw Error('coordinator_workspace_layout_missing');
+    await evaluate(`document.querySelector('#orchestratorNavList button.active')?.click()`);
+    await wait("!document.getElementById('orchestrationPanel').hidden");
     const coordinatorLayout=await evaluate(`(()=>({focus:document.body.classList.contains('orchestrator-focus'),rail:!document.getElementById('orchestratorWorkRail').hidden,selected:[...document.querySelectorAll('#orchestratorNavList button')].some(b=>b.getAttribute('aria-pressed')==='true')}))()`);
     if(!coordinatorLayout.focus||!coordinatorLayout.rail||!coordinatorLayout.selected)throw Error('coordinator_workspace_layout_missing');
     phase='gpt_only_model_contract';
