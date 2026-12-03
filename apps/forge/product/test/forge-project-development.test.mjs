@@ -10,18 +10,18 @@ import {ForgeProjectDevelopment} from '../src/forge-project-development.mjs';
 import {ForgeProjectFiles} from '../src/forge-project-files.mjs';
 import {ForgeLocalWorkspaces} from '../src/forge-local-workspaces.mjs';
 import {ForgeMcpOwnerTrust} from '../src/forge-mcp-owner-trust.mjs';
-import {FORGE_APP_MCP_OPERATIONS} from '../src/forge-loopback-mcp.mjs';
+import {FORGE_APP_LOOPBACK_MCP_OPERATIONS} from '../src/forge-loopback-mcp.mjs';
 import {createOrchestratorMcp} from '../src/orchestrator-mcp.mjs';
 
 test('full Forge MCP catalog reuses app operations while preventing recursive GPT dispatch',()=>{
-  assert.ok(FORGE_APP_MCP_OPERATIONS.length>40);
+  assert.ok(FORGE_APP_LOOPBACK_MCP_OPERATIONS.length>40);
   for(const name of ['project_delete',
     'project_development_status','project_worktree_prepare','project_worktree_review',
     'project_worktree_verify','project_worktree_integrate','project_command_run','workspace_bind',
     'project_file_write','project_context','command_get'])
-    assert.ok(FORGE_APP_MCP_OPERATIONS.includes(name),'tool missing '+name);
+    assert.ok(FORGE_APP_LOOPBACK_MCP_OPERATIONS.includes(name),'tool missing '+name);
   for(const name of ['work_send','forjador_send','proposal_send','autonomous_dialogue_continue','project_rename','project_repository_set','project_observation_set','project_create','project_quick_create','project_auto_title','autonomous_dialogue_status'])
-    assert.equal(FORGE_APP_MCP_OPERATIONS.includes(name),false);
+    assert.equal(FORGE_APP_LOOPBACK_MCP_OPERATIONS.includes(name),false);
 });
 
 test('one native owner grant enables real terminal, Git and revoke through the same SQLite receipts',async t=>{
@@ -139,7 +139,7 @@ test('one native owner grant enables real terminal, Git and revoke through the s
     projectId:id,requestId:'native_after_revoke',command:'echo NEVER_EXECUTE'
   }),/forge_development_owner_approval_required/);
   const mcp=createOrchestratorMcp({service:svc,getContext:()=>context,
-    allowedOperations:FORGE_APP_MCP_OPERATIONS});
+    allowedOperations:FORGE_APP_LOOPBACK_MCP_OPERATIONS});
   await mcp.handle({jsonrpc:'2.0',id:1,method:'initialize',
     params:{protocolVersion:'2025-06-18',capabilities:{},clientInfo:{name:'test',version:'1'}}});
   await mcp.handle({jsonrpc:'2.0',method:'notifications/initialized'});

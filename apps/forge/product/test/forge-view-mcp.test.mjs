@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {ORCHESTRATOR_TOOLS,validateOrchestratorInput} from '../src/forge-contract.mjs';
 import {inspectForgeLiveViewDom} from '../src/forge-live-view-dom.mjs';
 import {createOrchestratorMcp} from '../src/orchestrator-mcp.mjs';
-import {FORGE_APP_MCP_OPERATIONS} from '../src/forge-loopback-mcp.mjs';
+import {FORGE_APP_LOOPBACK_MCP_OPERATIONS} from '../src/forge-loopback-mcp.mjs';
 
 const imageData=Buffer.from('test-jpeg-bytes').toString('base64');
 const project='project_VisualTest';
@@ -12,7 +12,7 @@ test('one canonical tool catalog publishes bounded app and scoped preview views'
   const tools=new Map(ORCHESTRATOR_TOOLS.map(tool=>[tool.name,tool]));
   for(const name of ['forge_app_view_status','forge_app_view_capture','forge_project_view_capture','forge_project_view_probe','forge_project_view_live_inspect']){
     assert.equal(tools.get(name)?.readOnly,true);
-    assert.equal(FORGE_APP_MCP_OPERATIONS.includes(name.slice(6)),true);
+    assert.equal(FORGE_APP_LOOPBACK_MCP_OPERATIONS.includes(name.slice(6)),true);
   }
   assert.deepEqual(tools.get('forge_project_view_capture').inputSchema.required,['projectId','target']);
   assert.match(tools.get('forge_project_view_capture').inputSchema.properties.target.pattern,
@@ -23,16 +23,16 @@ test('one canonical tool catalog publishes bounded app and scoped preview views'
     ['projectId','target','expectedSha256','controlIndex','expectedLabel']);
   const live=tools.get('forge_project_view_live_click');
   assert.equal(live.readOnly,false);
-  assert.ok(FORGE_APP_MCP_OPERATIONS.includes('project_view_live_click'));
+  assert.ok(FORGE_APP_LOOPBACK_MCP_OPERATIONS.includes('project_view_live_click'));
   assert.deepEqual(live.inputSchema.required,['requestId','projectId','taskId','assetId',
     'expectedRevision','controlIndex','expectedLabel']);
   const fill=tools.get('forge_project_view_live_fill');
   assert.equal(fill.readOnly,false);
-  assert.equal(FORGE_APP_MCP_OPERATIONS.includes('project_view_live_fill'),true);
+  assert.equal(FORGE_APP_LOOPBACK_MCP_OPERATIONS.includes('project_view_live_fill'),true);
   assert.deepEqual(fill.inputSchema.required,['requestId','projectId','taskId','assetId',
     'expectedRevision','controlIndex','expectedLabel','value']);
   for(const operation of ['app_ui_inspect','app_ui_click','app_ui_fill','app_ui_scroll'])
-    assert.ok(FORGE_APP_MCP_OPERATIONS.includes(operation),'not in MCP: '+operation);
+    assert.ok(FORGE_APP_LOOPBACK_MCP_OPERATIONS.includes(operation),'not in MCP: '+operation);
   assert.equal(tools.get('forge_app_ui_inspect').readOnly,true);
   assert.equal(tools.get('forge_app_ui_click').readOnly,false);
   assert.deepEqual(tools.get('forge_app_ui_click').inputSchema.required,
