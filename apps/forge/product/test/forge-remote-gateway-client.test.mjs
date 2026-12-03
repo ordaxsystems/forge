@@ -6,6 +6,8 @@ import path from 'node:path';
 import {createForgeProductSession,FORGE_SUPABASE_URL,FORGE_NATIVE_OAUTH_CLIENT_ID} from '../src/forge-product-session.mjs';
 import {ForgeRemoteGatewayClient,forgeRemoteCatalogDigest} from '../src/forge-remote-gateway-client.mjs';
 import {Store} from '../src/store.mjs';
+import {ORCHESTRATOR_TOOLS} from '../src/forge-contract.mjs';
+import {FORGE_REMOTE_GATEWAY_ORIGIN} from '../src/forge-remote-gateway-client.mjs';
 
 const subject='11111111-2222-4333-8444-555555555555';
 function jwt({exp=Math.floor(Date.now()/1000)+3600,client_id,sub=subject}={}){
@@ -428,4 +430,16 @@ test('parallel start calls register once; stop during registration cannot revive
   assert.equal(presenceOffline,1);
   assert.equal(claims,0);
   assert.equal(client.status().running,false);
+});
+
+
+test('Forge App uses the canonical OrdaX MCP control-plane origin',()=>{
+  assert.equal(FORGE_REMOTE_GATEWAY_ORIGIN,'https://mcp.ordax.com.br');
+});
+
+test('Forge App status has a unique tool name beside the native OrdaX forge_status',()=>{
+  const status=ORCHESTRATOR_TOOLS.find(tool=>tool.operation==='status');
+  assert.equal(status?.name,'forge_app_status');
+  assert.equal(ORCHESTRATOR_TOOLS.some(tool=>tool.name==='forge_status'),false);
+  assert.equal(new Set(ORCHESTRATOR_TOOLS.map(tool=>tool.name)).size,ORCHESTRATOR_TOOLS.length);
 });

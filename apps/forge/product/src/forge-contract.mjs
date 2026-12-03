@@ -117,7 +117,7 @@ const definitions = [
   ['command_get','Inspect a previously accepted command without repeating it.',{commandId:id},['commandId'],true]
 ];
 export const ORCHESTRATOR_TOOLS = Object.freeze(definitions.map(([operation,description,properties,required,readOnly]) => ({
-  name:operation.startsWith('forge_')?operation:'forge_'+operation,operation,description,readOnly,
+  name:operation==='status'?'forge_app_status':operation.startsWith('forge_')?operation:'forge_'+operation,operation,description,readOnly,
   inputSchema:{type:'object',additionalProperties:false,
     properties:{...(!readOnly?{requestId}:{}),...properties},
     required:[...(!readOnly?['requestId']:[]),...required],
