@@ -70,7 +70,7 @@ test('two editions register independent instances on the SAME existing Forge MCP
   });
   const fakeFetch=async(url,opts)=>{
     const pathname=new URL(url).pathname;
-    assert.equal(new URL(url).origin,'https://forge-mcp.ordax.com.br');
+    assert.equal(new URL(url).origin,'https://mcp.ordax.com.br');
     assert.equal(opts.headers.authorization,'Bearer EDITION_TEST_ONLY_FAKE_BEARER_NEVER_REAL');
     const payload=JSON.parse(opts.body);
     calls.push({pathname,payload});

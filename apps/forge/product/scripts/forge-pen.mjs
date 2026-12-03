@@ -231,7 +231,7 @@ const [command,...rest]=argv;
 try{
   await open();
   switch(command){
-    case 'status':print(await call('forge_status',{}));break;
+    case 'status':print(await call('forge_app_status',{}));break;
     case 'tools':print((await rpc('tools/list',{})).tools.map(t=>t.name).join('\n'));break;
     case 'claim':print(await claim(rest.join(' ')||undefined));break;
     case 'release':{
