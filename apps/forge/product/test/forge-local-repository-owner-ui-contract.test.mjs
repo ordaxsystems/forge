@@ -38,7 +38,7 @@ test('only native Owner picker may create or revoke a local repository root',()=
   assert.match(host,/resolveOwnerBinding:scope=>localRoots\.resolve\(scope\)/);
   assert.match(main,/forgeLocalRepositoryOwners\.approveWrite\(\{projectId,repository\}\)/);
   assert.match(main,/forgeLocalRepositoryOwners\.revokeWrite\(\{projectId,repository\}\)/);
-  assert.match(main,/title:'Autorizar escrita local pelo Forge MCP'/);
+  assert.match(main,/title:'Autorizar escrita local pelo OrdaX MCP'/);
   assert.match(preload,/forgeRepositoryOwnerApproveWrite: repo => ipcRenderer\.invoke\('ordax:forge:repository-owner:write-approve',repo\)/);
   assert.match(preload,/forgeRepositoryOwnerRevokeWrite: repo => ipcRenderer\.invoke\('ordax:forge:repository-owner:write-revoke',repo\)/);
   assert.match(ui,/writeGranted\?api\.forgeRepositoryOwnerRevokeWrite/);
