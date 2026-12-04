@@ -107,11 +107,12 @@ jobs:
         with:
           persist-credentials: false
 
+      # Temporary pin to Runtime #524 draft head for CI verification; replace with merged Runtime main SHA before merge.
       - name: Checkout canonical Runtime contract owner
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: ordaxsystems/ordax-runtime
-          ref: 'a485b6f68ad7ff8fd3c9110a3882768d9060414f'
+          ref: '499825d4b72fcd95a852453c39e59f8359f03758'
           path: _runtime-contract
           persist-credentials: false
 
@@ -206,11 +207,12 @@ jobs:
           node apps/forge/product/scripts/run-packaged-orchestration-e2e.cjs
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
+      # Temporary pin to Runtime #524 draft head for CI verification; replace with merged Runtime main SHA before merge.
       - name: Checkout pinned Runtime managed Orchestrator host
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: ordaxsystems/ordax-runtime
-          ref: 'a485b6f68ad7ff8fd3c9110a3882768d9060414f'
+          ref: '499825d4b72fcd95a852453c39e59f8359f03758'
           path: .ordax/runtime-orchestrator-host
           persist-credentials: false
       - name: Python 3.12 for canonical Runtime client
