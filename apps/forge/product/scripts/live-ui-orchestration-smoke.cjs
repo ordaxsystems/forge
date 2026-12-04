@@ -12,6 +12,7 @@ const scenarioReasons=new Set([
   'mission_draft_not_persisted','workspace_grant_absence_not_visible','coordinator_workspace_layout_missing',
   'retired_model_api_exposed','prepare_action_unavailable','mcp_initialization_failed',
   'native_mcp_state_mismatch','work_conversation_layout_failed',
+  'dedicated_project_work_creation_policy_mismatch','scoped_work_controls_unavailable','ui_condition_timeout',
   'lab_e2e_multiple_visible_app_windows','lab_e2e_multiple_app_windows',
   'lab_e2e_provider_fallback_not_app_test','lab_e2e_profile_proof_unavailable','lab_e2e_profile_mismatch',
   'lab_e2e_app_mode_not_ready','lab_e2e_app_mode_required',
@@ -287,20 +288,13 @@ let cleanupFailurePhase=null;
     phase='coordinator_reopen';
     await evaluate(`document.querySelector('#orchestratorNavList button.active').click()`);
     await wait("!document.getElementById('orchestrationPanel').hidden && document.getElementById('taskPanel').classList.contains('hidden')");
-    phase='scoped_work_create';
-    await evaluate(`document.getElementById('newScopedWorkButton').click()`);
-    await wait("document.getElementById('newScopedWorkDetails').open");
-    await evaluate(`(()=>{document.getElementById('scopedWorkTitle').value='Frente criada pela interface';document.getElementById('newScopedWorkForm').requestSubmit()})()`);
-    await wait("document.querySelectorAll('#orchestratorWorks .work-card').length===2 && !document.getElementById('taskPanel').classList.contains('hidden') && document.getElementById('taskTitle').textContent==='Frente criada pela interface'");
-    const layoutResult=await evaluate(`(()=>({openedWork:document.getElementById('taskTitle').textContent,
-      projectItems:document.querySelectorAll('#projectNavList button').length,
-      orchestratorItems:document.querySelectorAll('#orchestratorNavList button').length,
-      conversationCards:document.querySelectorAll('#orchestratorWorks .work-card').length,
-      analysisDisabled:!document.getElementById('analyzeWorks')||document.getElementById('analyzeWorks').disabled}))()`);
-    phase='final_layout_verify';
-    if(layoutResult.openedWork!=='Frente criada pela interface'||layoutResult.conversationCards!==2||
-      layoutResult.analysisDisabled!==true)
-      throw Error('work_conversation_layout_failed');
+    phase='dedicated_project_work_creation_policy';
+    const dedicatedControls=await evaluate(`(()=>({
+      buttonHidden:document.getElementById('newScopedWorkButton')?.hidden===true,
+      detailsHidden:document.getElementById('newScopedWorkDetails')?.hidden===true
+    }))()`);
+    if(!dedicatedControls.buttonHidden||!dedicatedControls.detailsHidden)
+      throw Error('dedicated_project_work_creation_policy_mismatch');
     phase='project_switch_real';
     // On the same packaged Electron profile, create a second project with
     // the actual sidebar command and return to the first via its visible row.
@@ -344,6 +338,37 @@ let cleanupFailurePhase=null;
     })()`);
     if(!Array.isArray(alternateWorks)||alternateWorks.length!==0)
       throw Error('project_switch_not_isolated'); // Blank GPT-first project creates no Work or Run.
+    phase='scoped_work_controls';
+    const scopedControls=await evaluate(`(()=>({
+      buttonVisible:!!document.getElementById('newScopedWorkButton')&&!document.getElementById('newScopedWorkButton').hidden,
+      detailsVisible:!!document.getElementById('newScopedWorkDetails')&&!document.getElementById('newScopedWorkDetails').hidden,
+      title:!!document.getElementById('scopedWorkTitle'),form:!!document.getElementById('newScopedWorkForm')
+    }))()`);
+    if(!scopedControls.buttonVisible||!scopedControls.detailsVisible||!scopedControls.title||!scopedControls.form){
+      console.error(JSON.stringify({schema:'ordax.lab.scoped-work-controls.v1',diagnostics:scopedControls}));
+      throw Error('scoped_work_controls_unavailable');
+    }
+    phase='scoped_work_open_form';
+    await evaluate(`document.getElementById('newScopedWorkButton').click()`);
+    await wait("document.getElementById('newScopedWorkDetails')?.open===true");
+    phase='scoped_work_submit';
+    await evaluate(`(()=>{
+      const title=document.getElementById('scopedWorkTitle'),form=document.getElementById('newScopedWorkForm');
+      if(!title||!form)throw Error('scoped_work_controls_unavailable');
+      title.value='Frente criada pela interface';form.requestSubmit();
+    })()`);
+    phase='scoped_work_wait_created';
+    await wait("document.querySelectorAll('#orchestratorWorks .work-card').length===1 && document.getElementById('taskPanel')?.classList.contains('hidden')===false && document.getElementById('taskTitle')?.textContent==='Frente criada pela interface'");
+    const layoutResult=await evaluate(`(()=>({openedWork:document.getElementById('taskTitle')?.textContent,
+      projectItems:document.querySelectorAll('#projectNavList button').length,
+      orchestratorItems:document.querySelectorAll('#orchestratorNavList button').length,
+      conversationCards:document.querySelectorAll('#orchestratorWorks .work-card').length,
+      analysisDisabled:!document.getElementById('analyzeWorks')||document.getElementById('analyzeWorks').disabled}))()`);
+    phase='final_layout_verify';
+    if(layoutResult.openedWork!=='Frente criada pela interface'||layoutResult.conversationCards!==1||
+      layoutResult.analysisDisabled!==true)
+      throw Error('work_conversation_layout_failed');
+
     phase='project_switch_return_first';
     // Project notifications may rebuild the sidebar after the previous
     // asynchronous work_list call. Choose the exact project's real button,
@@ -367,10 +392,10 @@ let cleanupFailurePhase=null;
       return {first:first.map(w=>w.title),
         otherVisible:[...document.querySelectorAll('#projectNavList button')].some(b=>b.dataset.projectId==='${secondProjectId}')};
     })()`);
-    if(!Array.isArray(restored?.first)||restored.first.length!==3||
+    if(!Array.isArray(restored?.first)||restored.first.length!==2||
       !restored.first.includes('Primeira frente')||
       !restored.first.includes('Frente registrada pelo App')||
-      !restored.first.includes('Frente criada pela interface')||!restored.otherVisible)
+      restored.first.includes('Frente criada pela interface')||!restored.otherVisible)
       throw Error('project_switch_lost_scoped_work');
     successReport={schema:'ordax.lab.orchestration-app-e2e.v1',ok:true,
       appMode:true,runtimeVerified:true,toolCount:summary.toolCount,sharedStateVerified:true,
