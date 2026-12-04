@@ -1,6 +1,8 @@
 # Forge MCP — matriz de homologação
 
-Revisão: 28/11/2026. PR #87 está integrada em `main` no commit `4b1a290875e7e1c12b00c1be56cd4b6e14aacb3c`. Esta documentação registra homologação do catálogo live Achegue-se; Forge MCP é o canal exclusivo para operar o produto. OrdaX MCP é opcional no desenvolvimento do Forge. Os contratos executáveis continuam em `forge-contract.mjs`, nas projeções e nos testes.
+**Conectividade ChatGPT vigente (ADR-033, 01/12/2026):** OrdaX MCP é a única entrada MCP pública; a Platform projeta o catálogo live de ferramentas do Forge App e encaminha as operações ao owner Forge. Não registrar um segundo MCP Forge no ChatGPT. Esta matriz homologa os contratos/operations Forge-owned, tanto na projeção pública quanto na entrada Owner-local; não transfere Tasks, estado, claims, memória ou recibos de domínio para a Platform/Runtime.
+
+Revisão: 28/11/2026. PR #87 está integrada em `main` no commit `4b1a290875e7e1c12b00c1be56cd4b6e14aacb3c`. Os contratos executáveis continuam em `forge-contract.mjs`, nas projeções e nos testes.
 
 ## Snapshot live atualizado — 2026-11-28 04:11 UTC
 
