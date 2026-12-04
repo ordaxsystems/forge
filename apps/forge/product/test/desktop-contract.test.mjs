@@ -22,6 +22,7 @@ const ui = fs.readFileSync(path.join(root,'desktop','ui.js'),'utf8');
 const uiHtml = fs.readFileSync(path.join(root,'desktop','ui.html'),'utf8');
 const e2eLock = fs.readFileSync(path.join(root,'scripts','e2e-lock.cjs'),'utf8');
 const liveText = fs.readFileSync(path.join(root,'scripts','live-ui-text-smoke.cjs'),'utf8');
+const runtimeBridgeTest = fs.readFileSync(path.join(root,'test','orchestrator-runtime-bridge.test.mjs'),'utf8');
 
 test('unknown terminal review reuses pre-granted DEV Owner intent; production still confirms natively',()=>{
   const preload=fs.readFileSync(path.join(root,'desktop','preload.cjs'),'utf8');
@@ -957,8 +958,13 @@ test('new missions are local drafts and never silently start a GPT work conversa
   assert.match(packagedSmoke,/cleanupReasons\.has\(error\?\.message\)/);
   assert.match(packagedSmoke,/app_orchestration_scenario_failed/);
   assert.match(packagedSmoke,/phase:reportedPhase,reason/);
-  assert.match(hostFixture,/workRows\.length!==3/);
-  assert.match(hostFixture,/work\.title==='Primeira frente'/);
+  assert.match(hostFixture,/alternateWorkRows.length!==1/);
+  assert.match(hostFixture,/alternateWork.provider_segments!==0/);
+  assert.match(hostFixture,/alternateWork.latest_run_status!==null/);
+  assert.match(hostFixture,/workRows.length!==2/);
+  assert.match(hostFixture,/work.title==='Primeira frente'/);
+  assert.match(hostFixture,/projectIsolationVerified:true/);
+  assert.match(runtimeBridgeTest,/Runtime read bridge preserves the App-created two-project Work boundary/);
 });
 
 test('drafts are scoped to a Task, revision-guarded and saved without entering provider memory', () => {

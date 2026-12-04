@@ -93,7 +93,10 @@ async function verifyHostFixture({child,root,profile,exchange}) {
     const alternateWorkRows=alternateWorks.result?.works||[];
     const alternateWork=alternateWorkRows.find(work=>
       work.title==='Frente criada pela interface');
-    if(alternateWorks.ok!==true||alternateWorkRows.length!==1||!alternateWork) {
+    if(alternateWorks.ok!==true||alternateWorkRows.length!==1||!alternateWork||
+      alternateWork.provider_segments!==0||alternateWork.latest_run_status!==null||
+      Number(alternateWork.running_runs)!==0||
+      alternateWorkRows.some(work=>['Primeira frente','Frente registrada pelo App'].includes(work.title))) {
       console.error(JSON.stringify({schema:'ordax.lab.runtime-host-project-diagnostic.v1',
         alternateWorkListSucceeded:alternateWorks.ok===true,
         alternateWorkCount:alternateWorkRows.length,
@@ -108,9 +111,9 @@ async function verifyHostFixture({child,root,profile,exchange}) {
     const works=await exchange(request('work_list',{projectId}));
     const workRows=works.result?.works||[];
     const mcpWork=workRows.find(work=>work.title==='Frente registrada pelo App');
-    if(works.ok!==true||workRows.length!==3||!mcpWork||
+    if(works.ok!==true||workRows.length!==2||!mcpWork||
       !workRows.some(work=>work.title==='Primeira frente')||
-      !workRows.some(work=>work.title==='Frente criada pela interface'))
+      workRows.some(work=>work.title==='Frente criada pela interface'))
       throw Error('host_shared_work_missing');
     const taskId=mcpWork.id;
     const work=await exchange(request('work_get',{projectId,taskId}));
@@ -127,7 +130,7 @@ async function verifyHostFixture({child,root,profile,exchange}) {
     if(messages.ok!==true||messages.result?.total_messages!==0)throw Error('host_unexpected_provider_message');
     console.log(JSON.stringify({schema:'ordax.lab.runtime-host-app-e2e.v1',ok:true,
       packagedApp:true,runtimeIdentityVerified:true,privatePipe:true,sharedProjectVerified:true,
-      sharedWorkVerified:true,signatureVerified:true,replayRejected:true,writeRejected:true,
+      sharedWorkVerified:true,projectIsolationVerified:true,secondaryWorkReadOnly:true,signatureVerified:true,replayRejected:true,writeRejected:true,
       providerMessagesSent:0,authorizationFixture:true,externalMcpConnected:false}));
   }finally{key.fill(0);}
 }
