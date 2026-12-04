@@ -2314,3 +2314,5 @@ diagnosticButton.addEventListener('click', async () => {
     diagnosticButton.disabled = false;
   }
 });
+// Explicit readiness signal for packaged E2E: all synchronous App UI listeners are registered.
+document.documentElement.dataset.forgeUiReady='true';
