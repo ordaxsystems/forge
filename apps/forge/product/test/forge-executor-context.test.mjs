@@ -38,7 +38,7 @@ test('canonical instructions reference only real typed MCP tool names, never inv
   assert.match(FORGE_MCP_INSTRUCTIONS,/The user works through GPT chats connected to the single canonical OrdaX MCP entry/);
   assert.match(FORGE_MCP_INSTRUCTIONS,/Platform owns public OAuth, instance routing and remote dispatch/);
   assert.match(FORGE_MCP_INSTRUCTIONS,/Forge App remains owner of project semantics, Tasks, claims, memory, receipts and canonical Store state/);
-  assert.match(FORGE_MCP_INSTRUCTIONS,/OrdaX MCP is the only public ChatGPT entry/);
+  assert.match(FORGE_MCP_INSTRUCTIONS,/single canonical OrdaX MCP entry/);
   assert.match(scoped,/never (?:grants a lease|grants a claim)/);
   assert.match(scoped,/never (?:wakes|wake)/i);
   assert.match(scoped,/never (?:triggers a notification|trigger a notification)/i);
@@ -119,6 +119,7 @@ test('every GPT using Forge-owned tools evaluates and records continuous improve
   const rule=FORGE_EXECUTION_DISCIPLINE.find(x=>x.startsWith('Continuously improve Forge'));
   assert.ok(rule);
   assert.match(rule,/standing responsibility of every GPT/i);
+  assert.match(rule,/Every GPT must surface non-duplicate proposals/);
   assert.match(rule,/canonical OrdaX MCP projection/);
   assert.match(rule,/non-duplicate proposals/);
   assert.match(rule,/existing Task, project memory or handoff/);
