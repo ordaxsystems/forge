@@ -45,6 +45,16 @@ test('Runtime read operations are validated against the App catalog without a co
   assert.deepEqual(result.runtimeReadOperations,readTools.map(tool=>tool.operation).sort());
 });
 
+test('Runtime engine status and Forge App status remain separate scoped tools',()=>{
+  const f=fixture();
+  const appStatus=ORCHESTRATOR_TOOLS.find(tool=>tool.operation==='status');
+  assert.equal(appStatus?.name,'forge_app_status');
+  const result=validateRuntimeContract({...f,appTools:ORCHESTRATOR_TOOLS});
+  assert.ok(result.runtimeReadOperations.includes('status'));
+  const colliding=ORCHESTRATOR_TOOLS.map(tool=>tool.operation==='status'?{...tool,name:'forge_status'}:tool);
+  assert.throws(()=>validateRuntimeContract({...f,appTools:colliding}),/runtime_read_operation_schema_mismatch/);
+});
+
 test('Runtime contract drift, missing App operation, and newly writable operation fail closed',()=>{
   const base=fixture();
   const changed=clone(base.runtimeContract);
