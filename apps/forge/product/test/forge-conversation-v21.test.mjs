@@ -25,6 +25,7 @@ test('empty project activity stays passive and does not mount draft suggestions'
   const js=read('orchestrator-ui.mjs'),html=read('ui.html'),css=read('ui.css');
   assert.match(js,/Nenhum registro neste projeto/);
   assert.match(js,/As tarefas e eventos aparecerão aqui quando forem registrados pelo OrdaX MCP/);
+  assert.match(read('ui.js'),/document\.documentElement\.dataset\.forgeUiReady='true'/);
   const start=js.indexOf('if(page.messages.length===0)');
   const end=js.indexOf('for(const message of page.messages)',start);
   assert.ok(start>=0&&end>start);
