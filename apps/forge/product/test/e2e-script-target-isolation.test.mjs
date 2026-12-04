@@ -148,13 +148,21 @@ test('packaged orchestration smoke waits for the newly created work to open befo
     'live diagnostics use an allowlist of stable synthetic failure codes');
   assert.match(normalizedSource,/scenarioReasons\.has\(error\?\.message\)\?error\.message:'app_orchestration_scenario_failed'/,
     'arbitrary process errors are not printed into the E2E receipt');
-  const scopedCreate=source.match(/phase='scoped_work_create';([\s\S]*?)phase='final_layout_verify';/);
-  assert.ok(scopedCreate,'the scoped-work creation phase is present');
+  const dedicatedPolicy=source.match(/phase='dedicated_project_work_creation_policy';([\s\S]*?)phase='project_switch_real';/);
+  assert.ok(dedicatedPolicy,'the dedicated project creation policy is explicitly checked');
+  assert.match(dedicatedPolicy[1],/buttonHidden:document\.getElementById\('newScopedWorkButton'\)\?\.hidden===true/);
+  assert.match(dedicatedPolicy[1],/detailsHidden:document\.getElementById\('newScopedWorkDetails'\)\?\.hidden===true/);
+  assert.match(source,/phase='mission_persisted';/,
+    'mission_create proves the first Work draft is persisted before navigation checks');
+  const scopedCreate=source.match(/phase='scoped_work_controls';([\s\S]*?)phase='final_layout_verify';/);
+  assert.ok(scopedCreate,'the scoped-work controls, submission and completion phases are present');
+  assert.match(scopedCreate[1],/phase='scoped_work_open_form'/);
+  assert.match(scopedCreate[1],/phase='scoped_work_submit'/);
   const wait=[...scopedCreate[1].matchAll(/await wait\("([^"]+)"\)/g)]
     .map(match=>match[1]).find(predicate=>predicate.includes('#orchestratorWorks .work-card'));
-  assert.ok(wait,'the E2E waits for the asynchronous work creation and open to finish');
-  assert.match(wait,/querySelectorAll\('#orchestratorWorks \.work-card'\)\.length===2/);
-  assert.match(wait,/getElementById\('taskTitle'\)\.textContent==='Frente criada pela interface'/,
+  assert.ok(wait,'the E2E waits for the newly created Work to render and open');
+  assert.match(wait,/querySelectorAll\('#orchestratorWorks \.work-card'\)\.length===1/);
+  assert.match(wait,/getElementById\('taskTitle'\)\?\.textContent==='Frente criada pela interface'/,
     'the existing task panel cannot satisfy readiness for a different work');
   assert.match(source,/layoutResult\.openedWork!=='Frente criada pela interface'/);
   const cleanupPhase=source.indexOf("phase='pending_request_cleanup';");
