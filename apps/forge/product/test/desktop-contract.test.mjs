@@ -903,6 +903,8 @@ test('new missions are local drafts and never silently start a GPT work conversa
   const main=fs.readFileSync(path.join(root,'desktop','main.mjs'),'utf8');
   const packagedSmoke=fs.readFileSync(path.join(root,'scripts','live-ui-orchestration-smoke.cjs'),'utf8');
   const hostFixture=fs.readFileSync(path.join(root,'scripts','orchestrator-host-e2e-client.cjs'),'utf8');
+  const multiworkSmoke=fs.readFileSync(path.join(root,'scripts','live-ui-multiwork-user-smoke.cjs'),'utf8');
+  const packagedRunner=fs.readFileSync(path.join(root,'scripts','run-packaged-orchestration-e2e.cjs'),'utf8');
   assert.match(html,/id="newProjectForm"/);
   assert.match(html,/id="renameProjectForm"/);
   assert.match(html,/id="projectDeleteForm"/);
@@ -965,6 +967,12 @@ test('new missions are local drafts and never silently start a GPT work conversa
   assert.match(hostFixture,/work.title==='Primeira frente'/);
   assert.match(hostFixture,/projectIsolationVerified:true/);
   assert.match(runtimeBridgeTest,/Runtime read bridge preserves the App-created two-project Work boundary/);
+  assert.match(multiworkSmoke,/coordinatorIds\?\.length!==1/);
+  assert.match(multiworkSmoke,/baselineWorkIds\?\.length!==2/);
+  assert.match(multiworkSmoke,/coordinatorCount:1/);
+  assert.match(multiworkSmoke,/independentConversations:3/);
+  assert.doesNotMatch(multiworkSmoke,/addOrchestrator|newOrchestratorForm/);
+  assert.match(packagedRunner,/live-ui-multiwork-user-smoke\.cjs/);
 });
 
 test('drafts are scoped to a Task, revision-guarded and saved without entering provider memory', () => {
