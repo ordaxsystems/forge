@@ -22,7 +22,7 @@ let phase='startup';
 let scenarioFailurePhase=null;
 let cleanupFailurePhase=null;
 (async()=>{
-  const {FORGE_APP_LOOPBACK_MCP_OPERATIONS}=await import('../src/forge-loopback-mcp.mjs');
+  const {ORCHESTRATOR_TOOLS}=await import('../src/forge-contract.mjs');
   phase='app_start';
   const tab=await waitForLabUiTarget();
   const ws=new WebSocket(tab.webSocketDebuggerUrl);
@@ -252,7 +252,10 @@ let cleanupFailurePhase=null;
     const nativeMcpDiagnostic={
       projectScopeMatches:summary.projectId===projectId,
       toolCount:summary.toolCount,
-      expectedToolCount:FORGE_APP_LOOPBACK_MCP_OPERATIONS.length,
+      // This IPC tests the trusted renderer's full local protocol catalog (98 schemas).
+      // The Owner loopback MCP remains the narrower 91-operation catalog, covered
+      // separately by forge-loopback-mcp.test.mjs and its capability-filter checks.
+      expectedToolCount:ORCHESTRATOR_TOOLS.length,
       continuationAvailable:summary.continuationAvailable===true,
       commandSucceeded:summary.commandSucceeded===true,
       rendererMcpWriteBlocked:summary.rendererMcpWriteBlocked===true,
