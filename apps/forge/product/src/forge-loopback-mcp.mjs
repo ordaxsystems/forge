@@ -8,7 +8,7 @@ export const FORGE_APP_MCP_SCOPE='forge_app';
 // operations in the contract. Project bootstrapping has one external authority:
 // mission_create. project_create/project_quick_create/project_auto_title remain
 // App-internal storage/UI mechanics, not overlapping MCP entrypoints.
-const APP_MCP_EXCLUDED=new Set([
+const APP_MCP_INTERNAL_EXCLUDED=new Set([
   'project_create','project_quick_create','project_auto_title',
   // Rename is App-local historical project metadata, not an external MCP
   // administration action. Dedicated OrdaX OS is fixed to one project.
@@ -25,12 +25,25 @@ const APP_MCP_EXCLUDED=new Set([
   // GPT coordination uses Task claims/progress/memory instead.
   'autonomous_dialogue_status'
 ]);
-export const FORGE_APP_MCP_OPERATIONS=Object.freeze(ORCHESTRATOR_TOOLS
-  .map(tool=>tool.operation).filter(op=>!APP_MCP_EXCLUDED.has(op)));
-// Stable name for the App-local/global loopback surface. The public remote
-// ChatGPT projection may be narrower; this Owner-authorized local catalog is
-// the one exercised by the packaged App MCP bridge.
-export const FORGE_APP_LOOPBACK_MCP_OPERATIONS=FORGE_APP_MCP_OPERATIONS;
+// The remote ChatGPT projection must not duplicate OrdaX Runtime or expose
+// Owner-local workspace/process control. The native loopback keeps the full
+// internal surface behind its existing explicit Owner grant.
+const APP_MCP_REMOTE_EXCLUDED=new Set([
+  'continuity_status','project_files_list','project_file_read','project_file_write',
+  'project_worktree_prepare','project_worktree_review',
+  'project_worktree_verify','project_worktree_integrate',
+  'project_command_run','repository_observe',
+  'project_files_status','project_development_status','proposals_list',
+  'app_view_status','app_view_capture','app_ui_inspect','app_ui_click',
+  'app_ui_fill','app_ui_scroll','project_view_capture','project_view_probe',
+  'project_view_live_inspect','project_view_live_click','project_view_live_fill',
+  'workspace_status','workspace_snapshot','workspace_bind'
+]);
+export const FORGE_INTERNAL_APP_MCP_OPERATIONS=Object.freeze(ORCHESTRATOR_TOOLS
+  .map(tool=>tool.operation).filter(op=>!APP_MCP_INTERNAL_EXCLUDED.has(op)));
+export const FORGE_APP_MCP_OPERATIONS=Object.freeze(FORGE_INTERNAL_APP_MCP_OPERATIONS
+  .filter(op=>!APP_MCP_REMOTE_EXCLUDED.has(op)));
+export const FORGE_APP_LOOPBACK_MCP_OPERATIONS=FORGE_INTERNAL_APP_MCP_OPERATIONS;
 export const FORGE_LOCAL_MCP_OPERATIONS=Object.freeze(FORGE_APP_LOOPBACK_MCP_OPERATIONS
   .filter(op=>op!=='mission_create'));
 const MAX_REQUEST_BYTES=180_000;

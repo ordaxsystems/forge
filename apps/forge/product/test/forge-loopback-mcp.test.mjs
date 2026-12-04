@@ -10,7 +10,8 @@ import {Store} from '../src/store.mjs';
 import {OrchestratorService} from '../src/orchestrator-service.mjs';
 import {ForgeProjectFiles} from '../src/forge-project-files.mjs';
 import {createOrchestratorMcp} from '../src/orchestrator-mcp.mjs';
-import {createForgeLoopbackMcp,FORGE_APP_MCP_SCOPE,FORGE_APP_MCP_OPERATIONS} from '../src/forge-loopback-mcp.mjs';
+import {createForgeLoopbackMcp,FORGE_APP_MCP_SCOPE,FORGE_APP_MCP_OPERATIONS,
+  FORGE_INTERNAL_APP_MCP_OPERATIONS,FORGE_APP_LOOPBACK_MCP_OPERATIONS} from '../src/forge-loopback-mcp.mjs';
 
 function fixture(t,{onProjectFileChanged=()=>{}}={}) {
   const temp=fs.mkdtempSync(path.join(os.tmpdir(),'forge-loopback-'));
@@ -51,6 +52,18 @@ const initialize={jsonrpc:'2.0',id:1,method:'initialize',params:{
 const notify={jsonrpc:'2.0',method:'notifications/initialized'};
 const call=(id,name,args)=>({jsonrpc:'2.0',id,method:'tools/call',
   params:{name:name.startsWith('forge_')?name:'forge_'+name,arguments:args}});
+test('public Forge catalog stays at 64 while local Owner loopback keeps its 91-operation surface',()=>{
+  assert.equal(FORGE_APP_MCP_OPERATIONS.length,64);
+  assert.equal(FORGE_INTERNAL_APP_MCP_OPERATIONS.length,91);
+  assert.equal(FORGE_APP_LOOPBACK_MCP_OPERATIONS.length,91);
+  assert.deepEqual(FORGE_APP_LOOPBACK_MCP_OPERATIONS,FORGE_INTERNAL_APP_MCP_OPERATIONS);
+  assert.ok(FORGE_APP_MCP_OPERATIONS.includes('status'));
+  assert.equal(FORGE_APP_MCP_OPERATIONS.includes('continuity_status'),false);
+  assert.ok(FORGE_APP_LOOPBACK_MCP_OPERATIONS.includes('continuity_status'));
+  assert.ok(FORGE_APP_LOOPBACK_MCP_OPERATIONS.includes('status'));
+  assert.ok(FORGE_APP_LOOPBACK_MCP_OPERATIONS.includes('project_command_run'));
+});
+
 test('loopback MCP requires explicit token and keeps tools inside one project',async t=>{
   const f=fixture(t);
   const a=await f.makeProject('transport_a'),b=await f.makeProject('transport_b');
@@ -125,8 +138,11 @@ test('application MCP can create durable synthetic projects without exposing rec
     assert.ok(!tools.includes(name),'App-internal or recursive operation leaked into ChatGPT MCP: '+name);
   assert.ok(FORGE_NODE_EDITION_OWNER_REMOTE_MCP_OPERATIONS.length<=FORGE_REMOTE_MCP_MAX_TOOLS,'actual dedicated remote catalog must fit the gateway');
   assert.equal(new Set(tools).size,tools.length,'loopback tools must be unique');
-  assert.ok(tools.length<=FORGE_APP_MCP_OPERATIONS.length,'loopback cannot exceed the canonical local catalog');
-  assert.ok(tools.every(name=>FORGE_APP_MCP_OPERATIONS.includes(name==='forge_discover'?name:name==='forge_app_status'?'status':name.slice(6))));
+  assert.ok(tools.length<=FORGE_APP_LOOPBACK_MCP_OPERATIONS.length,'loopback cannot exceed the canonical local catalog');
+  assert.ok(tools.includes('forge_app_status'));
+  assert.equal(tools.includes('forge_status'),false,'OrdaX Runtime owns forge_status');
+  assert.ok(tools.every(name=>FORGE_APP_LOOPBACK_MCP_OPERATIONS.includes(
+    name==='forge_discover'?name:name==='forge_app_status'?'status':name.slice(6))));
   const created=await rpc(ready.endpoint,ready.token,init.session,call(31,'mission_create',{
     name:'Synthetic autonomy lab',mission:'Exercise durable Task and Run continuity.',
     requestId:'app_mission_create_1'

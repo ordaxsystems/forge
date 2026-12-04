@@ -7,7 +7,7 @@ import {Store} from '../src/store.mjs';
 import {OrchestratorService} from '../src/orchestrator-service.mjs';
 import {ForgeProjectFiles} from '../src/forge-project-files.mjs';
 import {createOrchestratorMcp} from '../src/orchestrator-mcp.mjs';
-import {createForgeLoopbackMcp,FORGE_APP_MCP_SCOPE,FORGE_APP_MCP_OPERATIONS} from '../src/forge-loopback-mcp.mjs';
+import {createForgeLoopbackMcp,FORGE_APP_MCP_SCOPE,FORGE_APP_LOOPBACK_MCP_OPERATIONS} from '../src/forge-loopback-mcp.mjs';
 import {ORCHESTRATOR_TOOLS} from '../src/forge-contract.mjs';
 import {FORGE_NODE_REMOTE_MCP_OPERATIONS,
   FORGE_NODE_EDITION_OWNER_REMOTE_MCP_OPERATIONS} from '../src/forge-remote-mcp-owner.mjs';
@@ -256,11 +256,11 @@ test('one app MCP token discovers projects and writes only verified owner folder
   assert.ok(FORGE_NODE_REMOTE_MCP_OPERATIONS.every(operation=>
     FORGE_NODE_EDITION_OWNER_REMOTE_MCP_OPERATIONS.includes(operation)));
   assert.equal(new Set(tools).size,tools.length,'tools/list cannot duplicate names');
-  assert.ok(tools.length<=FORGE_APP_MCP_OPERATIONS.length,
+  assert.ok(tools.length<=FORGE_APP_LOOPBACK_MCP_OPERATIONS.length,
     'runtime capability filtering may hide unavailable owner ports');
   const operationByToolName=new Map(ORCHESTRATOR_TOOLS.map(tool=>[tool.name,tool.operation]));
   for(const name of tools)
-    assert.ok(FORGE_APP_MCP_OPERATIONS.includes(operationByToolName.get(name)),name);
+    assert.ok(FORGE_APP_LOOPBACK_MCP_OPERATIONS.includes(operationByToolName.get(name)),name);
   assert.ok(tools.includes('forge_project_activity'),
     'persisted activity/idle projection is available without adding a scheduler');
   assert.ok(tools.includes('forge_project_delete'), 'owner-authorized MCP can delete a confirmed project');

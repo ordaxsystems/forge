@@ -53,7 +53,7 @@ test('gateway publishes new Owner tool catalog during a live connection and seri
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),'forge-live-catalog-'));
   const store=new Store(path.join(dir,'forge.sqlite'));
   t.after(()=>{store.close();fs.rmSync(dir,{recursive:true,force:true})});
-  const initial=[tool('forge_status')];
+  const initial=[tool('forge_app_status')];
   const elevated=[...initial,tool('forge_repository_file_read'),tool('forge_repository_files_list')];
   let current=initial,releaseHeartbeat=()=>{},enteredHeartbeat=()=>{},first=true;
   const entered=new Promise(resolve=>{enteredHeartbeat=resolve});
@@ -96,7 +96,7 @@ test('gateway publishes new Owner tool catalog during a live connection and seri
   assert.equal(revoked.refreshed,true);
   assert.equal(client.status().catalogSynchronized,true);
   assert.equal(calls.at(-1).body.catalog.length,1);
-  assert.equal(calls.at(-1).body.catalog[0].name,'forge_status');
+  assert.equal(calls.at(-1).body.catalog[0].name,'forge_app_status');
   client.running=false;
 });
 
@@ -104,7 +104,7 @@ test('failed catalog publication preserves fail-closed transport state and retri
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),'forge-catalog-retry-'));
   const store=new Store(path.join(dir,'forge.sqlite'));
   t.after(()=>{store.close();fs.rmSync(dir,{recursive:true,force:true})});
-  let catalog=[tool('forge_status')],fail=false;
+  let catalog=[tool('forge_app_status')],fail=false;
   const calls=[];
   const client=new ForgeRemoteGatewayClient({
     store,session:{status:()=>({connected:true,subjectId:subject,issuer}),
@@ -139,7 +139,7 @@ test('gateway republishes persisted Owner tools after remote identity binds on r
   const store=new Store(path.join(dir,'forge.sqlite'));
   t.after(()=>{store.close();fs.rmSync(dir,{recursive:true,force:true})});
   let ownerIdentityBound=false;
-  const base=[tool('forge_status')];
+  const base=[tool('forge_app_status')];
   const read=[...base,tool('forge_repository_inspect')];
   const calls=[];
   const client=new ForgeRemoteGatewayClient({
@@ -163,7 +163,7 @@ test('gateway republishes persisted Owner tools after remote identity binds on r
   assert.deepEqual(calls.map(x=>x.route.split('/').at(-1)),
     ['register','presence'],'register existing gateway, then publish the granted tools');
   assert.deepEqual(calls.map(x=>x.body.catalog.map(y=>y.name)),[
-    ['forge_status'],['forge_status','forge_repository_inspect']
+    ['forge_app_status'],['forge_app_status','forge_repository_inspect']
   ]);
   assert.equal(calls[1].body.catalog_digest,forgeRemoteCatalogDigest(read));
   assert.equal(client.status().catalogSynchronized,true);
@@ -176,7 +176,7 @@ test('MCP status matches the authorized live catalog and revocation',async()=>{
   let denyRead=true;
   const service={
     requireAccess:(_ctx,op)=>{if(denyRead&&op==='repository_file_read')throw Error('denied');},
-    invoke:async()=>({tools:['forge_status','forge_app_view_status','forge_repository_file_read','forge_app_view_capture']})
+    invoke:async()=>({tools:['forge_app_status','forge_app_view_status','forge_repository_file_read','forge_app_view_capture']})
   };
   const mcp=createOrchestratorMcp({service,getContext:()=>({}),allowedOperations:()=>permitted});
   const call=(id,method,params)=>mcp.handle({jsonrpc:'2.0',id,method,params});
@@ -184,13 +184,13 @@ test('MCP status matches the authorized live catalog and revocation',async()=>{
   await mcp.handle({jsonrpc:'2.0',method:'notifications/initialized'});
   const check=async expected=>{
     const list=(await call(2,'tools/list',{})).result.tools.map(tool=>tool.name);
-    const status=(await call(3,'tools/call',{name:'forge_status',arguments:{}})).result.structuredContent;
+    const status=(await call(3,'tools/call',{name:'forge_app_status',arguments:{}})).result.structuredContent;
     assert.deepEqual(status.tools,list);
     assert.deepEqual([...list].sort(),[...expected].sort());
   };
-  await check(['forge_status','forge_app_view_status']);
+  await check(['forge_app_status','forge_app_view_status']);
   denyRead=false;
-  await check(['forge_status','forge_app_view_status','forge_repository_file_read']);
+  await check(['forge_app_status','forge_app_view_status','forge_repository_file_read']);
   permitted=['status'];
-  await check(['forge_status']);
+  await check(['forge_app_status']);
 });

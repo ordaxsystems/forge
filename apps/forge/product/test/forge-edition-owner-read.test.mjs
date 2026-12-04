@@ -64,7 +64,7 @@ test('one shared Forge MCP gains only Owner-approved Git READ after live identit
   const dataRoot=path.join(dir,'edition','data');
   const calls=[],apps=[];
   const fetchImpl=async(url,opts)=>{
-    assert.equal(new URL(url).origin,'https://forge-mcp.ordax.com.br');
+    assert.equal(new URL(url).origin,'https://mcp.ordax.com.br');
     assert.equal(opts.headers.authorization,'Bearer FAKE_TEST_ONLY_NO_REMOTE_TRANSPORT');
     const endpoint=new URL(url).pathname;
     calls.push({endpoint,payload:JSON.parse(opts.body)});
@@ -246,7 +246,7 @@ test('edition grants READ, WRITE and PROCESS independently; same gateway recatal
   const calls=[],apps=[];
   const fetchImpl=async(url,opts)=>{
     const endpoint=new URL(url).pathname;
-    assert.equal(new URL(url).origin,'https://forge-mcp.ordax.com.br');
+    assert.equal(new URL(url).origin,'https://mcp.ordax.com.br');
     calls.push({endpoint,payload:JSON.parse(opts.body)});
     return new Response(JSON.stringify({ok:true,last_seen_at:'2026-11-23T03:00:00.000Z'}),
       {status:200,headers:{'content-type':'application/json'}});

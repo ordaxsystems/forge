@@ -979,7 +979,7 @@ test('MCP initialize/discovery/call use exactly the same App service and persist
   // Forge's own MCP is a domain adapter, never the external OrdaX computer
   // control transport. A real grant/Runtime port cannot be inferred from
   // successful MCP initialize or tools/list discovery.
-  const forgeStatus=(await rpc('tools/call',{name:'forge_status',arguments:{}}))
+  const forgeStatus=(await rpc('tools/call',{name:'forge_app_status',arguments:{}}))
     .result.structuredContent;
   assert.equal(forgeStatus.engine,'passive-app');
   assert.equal(forgeStatus.externalTransport,'forge_mcp_only');
