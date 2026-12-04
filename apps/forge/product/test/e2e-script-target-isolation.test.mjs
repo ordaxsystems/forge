@@ -144,6 +144,14 @@ test('packaged orchestration smoke waits for the newly created work to open befo
   assert.doesNotMatch(source,/loginAbsent:!document\.getElementById\('settingsOpenChatGptLogin'\)/,
     'the ChatGPT Web login must not be mistaken for a retired alternate-model login');
   assert.match(source,/phase='gpt_only_model_contract'/);
+  assert.match(source,/await wait\("document\.getElementById\('appSettingsDialog'\)\?\.open===true"\)/,
+    'packaged E2E waits for the native global settings dialog to open after the click');
+  assert.match(source,/await wait\("document\.getElementById\('settingsTabProviders'\)\?\.getAttribute\('aria-selected'\)==='true'"\)/,
+    'packaged E2E waits for the GPT settings tab transition before validating its content');
+  assert.match(source,/await wait\("document\.getElementById\('settingsPanelConnections'\)\?\.hidden===false"\)/,
+    'packaged E2E waits for the connections panel transition');
+  assert.match(source,/step:'providers_tab',diagnostics:providerSettings/,
+    'packaged E2E reports the exact provider settings mismatch to the CI runner');
   assert.match(normalizedSource,/const scenarioReasons=new Set\(/,
     'live diagnostics use an allowlist of stable synthetic failure codes');
   assert.match(normalizedSource,/scenarioReasons\.has\(error\?\.message\)\?error\.message:'app_orchestration_scenario_failed'/,

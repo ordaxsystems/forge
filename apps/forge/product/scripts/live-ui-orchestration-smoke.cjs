@@ -85,6 +85,7 @@ let cleanupFailurePhase=null;
     }
     phase='global_settings_without_project';
     await evaluate(`document.getElementById('openAppSettings').click()`);
+    await wait("document.getElementById('appSettingsDialog')?.open===true");
     const globalSettings=await evaluate(`(()=>{
       const dialog=document.getElementById('appSettingsDialog');
       const tabs=[...document.querySelectorAll('[data-settings-tab]')];
@@ -94,21 +95,26 @@ let cleanupFailurePhase=null;
     })()`);
     if(!globalSettings.open||globalSettings.title!=='Configurações'||globalSettings.projectSelected||
       globalSettings.tabs.join(',')!=='general,providers,connections'||globalSettings.selected!=='general'){
-      console.error(JSON.stringify({schema:'ordax.lab.packaged-orchestration-diagnostic.v1',
-        phase,diagnostics:globalSettings}));
+      process.stderr.write(JSON.stringify({schema:'ordax.lab.packaged-orchestration-diagnostic.v1',
+        phase,step:'general_tab',diagnostics:globalSettings})+'\n');
       throw Error('global_settings_unavailable');
     }
     await evaluate(`document.getElementById('settingsTabProviders').click()`);
+    await wait("document.getElementById('settingsTabProviders')?.getAttribute('aria-selected')==='true'");
     const providerSettings=await evaluate(`(()=>({selected:document.getElementById('settingsTabProviders').getAttribute('aria-selected'),
       key:!!document.getElementById('labSupervisorKeyInput'),
       gptWebLogin:!!document.getElementById('settingsOpenChatGptLogin'),
       singleModel:document.getElementById('settingsPanelProviders')?.textContent?.includes('GPT Web + OrdaX MCP')}))()`);
     if(providerSettings.selected!=='true'||providerSettings.key||!providerSettings.gptWebLogin||
-      !providerSettings.singleModel)throw Error('global_settings_unavailable');
+      !providerSettings.singleModel){
+      process.stderr.write(JSON.stringify({schema:'ordax.lab.packaged-orchestration-diagnostic.v1',
+        phase,step:'providers_tab',diagnostics:providerSettings})+'\n');
+      throw Error('global_settings_unavailable');
+    }
     await evaluate(`document.getElementById('settingsTabConnections').click()`);
-    if(!(await evaluate(`document.getElementById('settingsPanelConnections').hidden===false`)))throw Error('global_settings_unavailable');
+    await wait("document.getElementById('settingsPanelConnections')?.hidden===false");
     await evaluate(`document.getElementById('settingsDone').click()`);
-    await evaluate(`(()=>{if(document.getElementById('appSettingsDialog').open)throw Error('global_settings_unavailable')})()`);
+    await wait("document.getElementById('appSettingsDialog')?.open===false");
     phase='mission_create';
     await evaluate(`(()=>{
       document.getElementById('projectSetup').open=true;
