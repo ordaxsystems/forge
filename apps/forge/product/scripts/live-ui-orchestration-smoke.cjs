@@ -23,6 +23,7 @@ let scenarioFailurePhase=null;
 let cleanupFailurePhase=null;
 (async()=>{
   const {ORCHESTRATOR_TOOLS}=await import('../src/forge-contract.mjs');
+  const {FORGE_APP_LOOPBACK_MCP_OPERATIONS}=await import('../src/forge-loopback-mcp.mjs');
   phase='app_start';
   const tab=await waitForLabUiTarget();
   const ws=new WebSocket(tab.webSocketDebuggerUrl);
@@ -256,6 +257,8 @@ let cleanupFailurePhase=null;
       // The Owner loopback MCP remains the narrower 91-operation catalog, covered
       // separately by forge-loopback-mcp.test.mjs and its capability-filter checks.
       expectedToolCount:ORCHESTRATOR_TOOLS.length,
+      ownerLoopbackToolCount:FORGE_APP_LOOPBACK_MCP_OPERATIONS.length,
+      expectedOwnerLoopbackToolCount:91,
       continuationAvailable:summary.continuationAvailable===true,
       commandSucceeded:summary.commandSucceeded===true,
       rendererMcpWriteBlocked:summary.rendererMcpWriteBlocked===true,
@@ -266,6 +269,7 @@ let cleanupFailurePhase=null;
     };
     if(!nativeMcpDiagnostic.projectScopeMatches||
       nativeMcpDiagnostic.toolCount!==nativeMcpDiagnostic.expectedToolCount||
+      nativeMcpDiagnostic.ownerLoopbackToolCount!==nativeMcpDiagnostic.expectedOwnerLoopbackToolCount||
       !nativeMcpDiagnostic.continuationAvailable||!nativeMcpDiagnostic.commandSucceeded||
       !nativeMcpDiagnostic.rendererMcpWriteBlocked||!nativeMcpDiagnostic.idempotent||
       nativeMcpDiagnostic.workCount!==2||!nativeMcpDiagnostic.missionDraftPreserved||

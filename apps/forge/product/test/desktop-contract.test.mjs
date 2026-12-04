@@ -931,8 +931,12 @@ test('new missions are local drafts and never silently start a GPT work conversa
     'packaged E2E never enables an App-owned GPT analysis dispatcher');
   assert.ok(packagedSmoke.includes("analysisMode!=='gpt_via_forge_mcp'"),
     'packaged E2E requires the GPT-via-Forge-MCP execution surface');
-  assert.ok(packagedSmoke.includes('expectedToolCount:FORGE_APP_LOOPBACK_MCP_OPERATIONS.length'),
-    'packaged E2E compares tools/list to the actual App-local loopback catalog');
+  assert.ok(packagedSmoke.includes('expectedToolCount:ORCHESTRATOR_TOOLS.length'),
+    'packaged E2E checks the trusted renderer full local MCP schema catalog');
+  assert.ok(packagedSmoke.includes('ownerLoopbackToolCount:FORGE_APP_LOOPBACK_MCP_OPERATIONS.length'),
+    'packaged E2E records the separate Owner loopback catalog');
+  assert.ok(packagedSmoke.includes('expectedOwnerLoopbackToolCount:91'),
+    'packaged E2E keeps the 91-operation Owner loopback contract explicit');
   assert.deepEqual(FORGE_APP_LOOPBACK_MCP_OPERATIONS,FORGE_APP_MCP_OPERATIONS,
     'App-local loopback catalog stays distinct by name from the future remote projection');
   assert.match(packagedSmoke,/mission_draft_not_persisted/);
