@@ -242,8 +242,9 @@ let cleanupFailurePhase=null;
       const missionWork=works.works.find(work=>work.title==='Primeira frente');
       const missionTask=missionWork?await api.getTask(missionWork.id):null;
       return {projectId:p,toolCount:catalog.result.tools.length,
+        // The canonical contract exposes continuity and proposal inspection as read-only MCP tools.
         continuationAvailable:catalog.result.tools.some(t=>t.name==='forge_continuity_status'&&t.annotations?.readOnlyHint===true)&&
-          catalog.result.tools.some(t=>t.name==='forge_continuity_proposals_set'&&t.annotations?.readOnlyHint===false),
+          catalog.result.tools.some(t=>t.name==='forge_proposals_list'&&t.annotations?.readOnlyHint===true),
         commandSucceeded:first.status==='succeeded',rendererMcpWriteBlocked,
         idempotent:JSON.stringify(first)===JSON.stringify(repeated),
         workCount:works.works.length,workId:works.works[0]?.id,coordinatorMessages:messages.messages.length,
