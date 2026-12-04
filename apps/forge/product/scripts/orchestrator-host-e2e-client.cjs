@@ -87,18 +87,25 @@ async function verifyHostFixture({child,root,profile,exchange}) {
     // The Runtime host sees the SAME two projects the Electron app just
     // created, and project isolation survives a real sidebar switch.
     const alternateWorks=await exchange(request('work_list',{projectId:alternate.id}));
-    // The second project was created with the GPT-first one-click action:
-    // it must remain blank, without a fabricated Work or provider send.
-    if(alternateWorks.ok!==true||alternateWorks.result?.works?.length!==0) {
+    // The App's follow-on E2E creates one explicit Work in the second project
+    // after verifying the initial quick-create was empty. The Host must observe
+    // that exact scoped Work and must not see the first project's Tasks here.
+    const alternateWorkRows=alternateWorks.result?.works||[];
+    const alternateWork=alternateWorkRows.find(work=>
+      work.title==='Frente criada pela interface');
+    if(alternateWorks.ok!==true||alternateWorkRows.length!==1||!alternateWork) {
       console.error(JSON.stringify({schema:'ordax.lab.runtime-host-project-diagnostic.v1',
         alternateWorkListSucceeded:alternateWorks.ok===true,
-        alternateWorkCount:Array.isArray(alternateWorks.result?.works)
-          ?alternateWorks.result.works.length:null,
+        alternateWorkCount:alternateWorkRows.length,
+        expectedUiWorkFound:Boolean(alternateWork),
+        foreignProjectWorkVisible:alternateWorkRows.some(work=>
+          ['Primeira frente','Frente registrada pelo App'].includes(work.title)),
         errorCode:typeof alternateWorks.error==='string'&&
           ['orchestrator_access_denied','orchestrator_project_unavailable','orchestrator_work_unavailable'].includes(alternateWorks.error)
           ?alternateWorks.error:null}));
       throw Error('host_shared_project_missing');
-    }    const works=await exchange(request('work_list',{projectId}));
+    }
+    const works=await exchange(request('work_list',{projectId}));
     const workRows=works.result?.works||[];
     const mcpWork=workRows.find(work=>work.title==='Frente registrada pelo App');
     if(works.ok!==true||workRows.length!==3||!mcpWork||
