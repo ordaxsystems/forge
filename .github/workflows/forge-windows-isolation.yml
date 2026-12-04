@@ -112,7 +112,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: ordaxsystems/ordax-runtime
-          ref: 'c38891e009cf68dcb396ff44c62167729929d12c'
+          ref: '76b402023648a5b47eaff2f8480d0aa7f7d3a643'
           path: _runtime-contract
           persist-credentials: false
 
@@ -212,7 +212,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: ordaxsystems/ordax-runtime
-          ref: 'c38891e009cf68dcb396ff44c62167729929d12c'
+          ref: '76b402023648a5b47eaff2f8480d0aa7f7d3a643'
           path: .ordax/runtime-orchestrator-host
           persist-credentials: false
       - name: Python 3.12 for canonical Runtime client
