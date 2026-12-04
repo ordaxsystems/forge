@@ -35,8 +35,9 @@ test('canonical instructions reference only real typed MCP tool names, never inv
   assert.doesNotMatch(FORGE_MCP_INSTRUCTIONS,/\bGroq\b/i);
   assert.doesNotMatch(FORGE_SCOPED_MCP_INSTRUCTIONS,/\bGroq\b/i);
   assert.match(FORGE_MCP_INSTRUCTIONS,/GPT is the intelligence layer/);
-  assert.match(FORGE_MCP_INSTRUCTIONS,/Forge MCP owns authorized project tools, claims, memory and receipts/);
-  assert.match(FORGE_MCP_INSTRUCTIONS,/Forge App passively stores and presents canonical state/);
+  assert.match(FORGE_MCP_INSTRUCTIONS,/Platform owns public OAuth, instance routing and remote dispatch/);
+  assert.match(FORGE_MCP_INSTRUCTIONS,/Forge App remains owner of project semantics, Tasks, claims, memory, receipts and canonical Store state/);
+  assert.match(FORGE_MCP_INSTRUCTIONS,/OrdaX MCP is the only public ChatGPT entry/);
   assert.match(scoped,/never (?:grants a lease|grants a claim)/);
   assert.match(scoped,/never (?:wakes|wake)/i);
   assert.match(scoped,/never (?:triggers a notification|trigger a notification)/i);
@@ -67,6 +68,17 @@ test('Forge exposes project context without granting filesystem access or inferr
     /orchestrator_project_unavailable|orchestrator_access_denied/);
   const foreign={...context,actorId:'other'};
   await assert.rejects(service.invoke(foreign,'project_context',{projectId:id}),/orchestrator_access_denied/);
+});
+
+test('ChatGPT uses the single public OrdaX MCP entry while Forge owns its tool catalog and Task state',()=>{
+  assert.equal(FORGE_EXECUTOR_PROTOCOL.guidanceOnly,true);
+  assert.match(FORGE_EXECUTOR_PROTOCOL.roles.user,/canonical OrdaX MCP entry/);
+  assert.match(FORGE_EXECUTOR_PROTOCOL.roles.gpt,/Forge-owned tools projected through the canonical OrdaX MCP entry/);
+  assert.match(FORGE_MCP_INSTRUCTIONS,/single canonical OrdaX MCP entry/);
+  assert.match(FORGE_MCP_INSTRUCTIONS,/Platform owns public OAuth/);
+  assert.match(FORGE_MCP_INSTRUCTIONS,/Forge App remains owner of project semantics/);
+  assert.match(FORGE_MCP_INSTRUCTIONS,/does not replace the required per-repository Owner port or grant/);
+  assert.doesNotMatch(FORGE_MCP_INSTRUCTIONS,/register a separate Forge MCP/);
 });
 
 test('Forge MCP advertises its operating protocol as discovery, not as a new grant',async t=>{
