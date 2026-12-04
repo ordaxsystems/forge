@@ -35,8 +35,8 @@ test('historical activity has a real back-to-Forjador control without a second c
 
 test('project navigation remains GPT-first, not a legacy Groq-fronted layout',()=>{
   const html=read('ui.html');
-  assert.match(html,/id="coordinatorNavProvider">Estado · Forge MCP/);
-  assert.match(read('orchestrator-ui.mjs'),/coordinatorNavProvider[^\n]*Estado · Forge MCP/);
+  assert.match(html,/id="coordinatorNavProvider">Estado · OrdaX MCP/);
+  assert.match(read('orchestrator-ui.mjs'),/coordinatorNavProvider[^\n]*Estado · OrdaX MCP/);
   assert.match(html,/id="taskBackToForjador"/);
   assert.match(html,/id="rightPaneTabs"/);
 });
