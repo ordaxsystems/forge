@@ -114,8 +114,27 @@ test('all Forge context surfaces share one operational discipline without confer
   assert.equal(FORGE_EXECUTOR_PROTOCOL.safety.modelCanCreateGrants,false);
 });
 
+test('every GPT using Forge-owned tools evaluates and records continuous improvements within owner gates',()=>{
+  const rule=FORGE_EXECUTION_DISCIPLINE.find(x=>x.startsWith('Continuously improve Forge'));
+  assert.ok(rule);
+  assert.match(rule,/standing responsibility of every GPT/i);
+  assert.match(rule,/canonical OrdaX MCP projection/);
+  assert.match(rule,/non-duplicate proposals/);
+  assert.match(rule,/existing Task, project memory or handoff/);
+  assert.match(rule,/low-risk and reversible/);
+  assert.match(rule,/active Task claim, repository owner, CAS and grants/);
+  assert.match(rule,/responsible owner and explicit approval\/gates/);
+  assert.match(rule,/Never self-grant/);
+  assert.match(rule,/no-change result is correct/);
+  assert.ok(FORGE_EXECUTOR_PROTOCOL.flow.includes(rule));
+  assert.ok(FORGE_EXECUTOR_PROTOCOL.workLoop.some(step=>step.startsWith('6 Evolve:')));
+  assert.ok(FORGE_MCP_INSTRUCTIONS.includes(rule));
+  assert.ok(FORGE_SCOPED_MCP_INSTRUCTIONS.includes(rule));
+  assert.equal(FORGE_EXECUTOR_PROTOCOL.guidanceRevision,'2026-12-04.2');
+});
+
 test('visual MCP guidance requires the exact operation to be present in the live catalog',()=>{
-  assert.equal(FORGE_EXECUTOR_PROTOCOL.guidanceRevision,'2026-11-26.1');
+  assert.equal(FORGE_EXECUTOR_PROTOCOL.guidanceRevision,'2026-12-04.2');
   assert.ok(FORGE_EXECUTOR_PROTOCOL.flow.includes(FORGE_VISUAL_TOOL_DISCIPLINE));
   assert.ok(FORGE_MCP_INSTRUCTIONS.includes(FORGE_VISUAL_TOOL_DISCIPLINE));
   assert.ok(FORGE_SCOPED_MCP_INSTRUCTIONS.includes(FORGE_VISUAL_TOOL_DISCIPLINE));
