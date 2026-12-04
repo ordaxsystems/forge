@@ -71,16 +71,34 @@ async function verifyHostFixture({child,root,profile,exchange}) {
     const original=rows.find(p=>p.name==='Projeto E2E isolado');
     const alternate=rows.find(p=>p.name==='Segundo projeto E2E');
     if(projects.ok!==true||rows.length!==2||!original||!alternate||
-      original.id===alternate.id)throw Error('host_shared_project_missing');
+      original.id===alternate.id) {
+      console.error(JSON.stringify({schema:'ordax.lab.runtime-host-project-diagnostic.v1',
+        projectsCallSucceeded:projects.ok===true,
+        projectCount:rows.length,
+        originalProjectFound:Boolean(original),
+        alternateProjectFound:Boolean(alternate),
+        projectIdsDistinct:Boolean(original&&alternate&&original.id!==alternate.id),
+        errorCode:typeof projects.error==='string'&&
+          ['orchestrator_access_denied','orchestrator_project_unavailable'].includes(projects.error)
+          ?projects.error:null}));
+      throw Error('host_shared_project_missing');
+    }
     const projectId=original.id;
     // The Runtime host sees the SAME two projects the Electron app just
     // created, and project isolation survives a real sidebar switch.
     const alternateWorks=await exchange(request('work_list',{projectId:alternate.id}));
     // The second project was created with the GPT-first one-click action:
     // it must remain blank, without a fabricated Work or provider send.
-    if(alternateWorks.ok!==true||alternateWorks.result?.works?.length!==0)
+    if(alternateWorks.ok!==true||alternateWorks.result?.works?.length!==0) {
+      console.error(JSON.stringify({schema:'ordax.lab.runtime-host-project-diagnostic.v1',
+        alternateWorkListSucceeded:alternateWorks.ok===true,
+        alternateWorkCount:Array.isArray(alternateWorks.result?.works)
+          ?alternateWorks.result.works.length:null,
+        errorCode:typeof alternateWorks.error==='string'&&
+          ['orchestrator_access_denied','orchestrator_project_unavailable','orchestrator_work_unavailable'].includes(alternateWorks.error)
+          ?alternateWorks.error:null}));
       throw Error('host_shared_project_missing');
-    const works=await exchange(request('work_list',{projectId}));
+    }    const works=await exchange(request('work_list',{projectId}));
     const workRows=works.result?.works||[];
     const mcpWork=workRows.find(work=>work.title==='Frente registrada pelo App');
     if(works.ok!==true||workRows.length!==3||!mcpWork||
