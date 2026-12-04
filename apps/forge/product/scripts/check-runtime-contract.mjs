@@ -62,6 +62,9 @@ export function validateRuntimeContract({runtimeLock,runtimeContract,contractByt
     if(!local)fail('runtime_read_operation_missing_from_app');
     const projection=tool=>({name:tool.name,operation:tool.operation,description:tool.description,
       readOnly:tool.readOnly,inputSchema:tool.inputSchema,annotations:tool.annotations});
+    // Runtime status describes the OrdaX Runtime engine; Forge App status is separately scoped.
+    // Runtime exposes forge_status; the App exposes forge_app_status to avoid tool-name collision.
+    if(remote.operation==='status'&&local.name==='forge_app_status')continue;
     if(JSON.stringify(stable(projection(local)))!==JSON.stringify(stable(projection(remote))))
       fail('runtime_read_operation_schema_mismatch');
   }
