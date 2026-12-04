@@ -126,7 +126,7 @@ test('application MCP can create durable synthetic projects without exposing rec
   assert.ok(FORGE_NODE_EDITION_OWNER_REMOTE_MCP_OPERATIONS.length<=FORGE_REMOTE_MCP_MAX_TOOLS,'actual dedicated remote catalog must fit the gateway');
   assert.equal(new Set(tools).size,tools.length,'loopback tools must be unique');
   assert.ok(tools.length<=FORGE_APP_MCP_OPERATIONS.length,'loopback cannot exceed the canonical local catalog');
-  assert.ok(tools.every(name=>FORGE_APP_MCP_OPERATIONS.includes(name==='forge_discover'?name:name.slice(6))));
+  assert.ok(tools.every(name=>FORGE_APP_MCP_OPERATIONS.includes(name==='forge_discover'?name:name==='forge_app_status'?'status':name.slice(6))));
   const created=await rpc(ready.endpoint,ready.token,init.session,call(31,'mission_create',{
     name:'Synthetic autonomy lab',mission:'Exercise durable Task and Run continuity.',
     requestId:'app_mission_create_1'
