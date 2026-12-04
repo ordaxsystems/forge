@@ -34,7 +34,8 @@ test('canonical instructions reference only real typed MCP tool names, never inv
   assert.doesNotMatch(JSON.stringify(FORGE_EXECUTOR_PROTOCOL),/\bGroq\b/i);
   assert.doesNotMatch(FORGE_MCP_INSTRUCTIONS,/\bGroq\b/i);
   assert.doesNotMatch(FORGE_SCOPED_MCP_INSTRUCTIONS,/\bGroq\b/i);
-  assert.match(FORGE_MCP_INSTRUCTIONS,/GPT is the intelligence layer/);
+  assert.match(FORGE_EXECUTOR_PROTOCOL.roles.gpt,/intelligence/);
+  assert.match(FORGE_MCP_INSTRUCTIONS,/The user works through GPT chats connected to the single canonical OrdaX MCP entry/);
   assert.match(FORGE_MCP_INSTRUCTIONS,/Platform owns public OAuth, instance routing and remote dispatch/);
   assert.match(FORGE_MCP_INSTRUCTIONS,/Forge App remains owner of project semantics, Tasks, claims, memory, receipts and canonical Store state/);
   assert.match(FORGE_MCP_INSTRUCTIONS,/OrdaX MCP is the only public ChatGPT entry/);
