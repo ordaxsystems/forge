@@ -37,6 +37,10 @@ let cleanupFailurePhase=null;
     pending.set(id,{resolve,reject,timer});
     ws.send(JSON.stringify({id,method:'Runtime.evaluate',params:{expression,awaitPromise:true,returnByValue:true}}));
   });
+  // Wait for the real App module to finish registering its synchronous UI listeners.
+  const wait=expression=>evaluate(`(async()=>{for(let n=0;n<100;n++){
+    const value=await (${expression});if(value)return value;
+    await new Promise(r=>setTimeout(r,100));}throw Error('ui_condition_timeout');})()`);
   try {
     await new Promise((resolve,reject)=>{ws.onopen=resolve;ws.onerror=()=>reject(Error('socket_unavailable'));});
     ws.onmessage=event=>{
@@ -48,6 +52,8 @@ let cleanupFailurePhase=null;
     };
     phase='app_ready';
     await waitForLabAppMode(evaluate);
+    phase='app_ui_initialized';
+    await wait("document.documentElement.dataset.forgeUiReady==='true'");
     const proof=await evaluate('window.ordax.labBuildProof()');
     if(proof?.verified!==true||proof.sourceCommit!==process.env.ORDAX_LAB_E2E_EXPECTED_COMMIT)
       throw Error('runtime_identity_mismatch');
@@ -87,8 +93,11 @@ let cleanupFailurePhase=null;
         tabs:tabs.map(tab=>tab.dataset.settingsTab),selected:tabs.find(tab=>tab.getAttribute('aria-selected')==='true')?.dataset.settingsTab};
     })()`);
     if(!globalSettings.open||globalSettings.title!=='Configurações'||globalSettings.projectSelected||
-      globalSettings.tabs.join(',')!=='general,providers,connections'||globalSettings.selected!=='general')
+      globalSettings.tabs.join(',')!=='general,providers,connections'||globalSettings.selected!=='general'){
+      console.error(JSON.stringify({schema:'ordax.lab.packaged-orchestration-diagnostic.v1',
+        phase,diagnostics:globalSettings}));
       throw Error('global_settings_unavailable');
+    }
     await evaluate(`document.getElementById('settingsTabProviders').click()`);
     const providerSettings=await evaluate(`(()=>({selected:document.getElementById('settingsTabProviders').getAttribute('aria-selected'),
       key:!!document.getElementById('labSupervisorKeyInput'),
@@ -107,9 +116,7 @@ let cleanupFailurePhase=null;
       document.getElementById('projectObjective').value='Criar missão isolada sem enviar ao provedor';
       document.getElementById('newProjectForm').requestSubmit();
     })()`);
-    const wait=expression=>evaluate(`(async()=>{for(let n=0;n<80;n++){
-      const value=await (${expression});if(value)return value;
-      await new Promise(r=>setTimeout(r,100));}throw Error('ui_condition_timeout');})()`);
+
     phase='mission_project_selected';
     const projectId=await wait("document.getElementById('projectSelect').value");
     await wait("document.getElementById('activeProjectName').textContent==='Projeto E2E isolado'");
