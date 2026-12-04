@@ -12,7 +12,7 @@ const scenarioReasons=new Set([
   'mission_draft_not_persisted','workspace_grant_absence_not_visible','coordinator_workspace_layout_missing',
   'retired_model_api_exposed','prepare_action_unavailable','mcp_initialization_failed',
   'native_mcp_state_mismatch','work_conversation_layout_failed',
-  'dedicated_project_work_creation_policy_mismatch','scoped_work_controls_unavailable','ui_condition_timeout',
+  'app_project_work_creation_policy_mismatch','scoped_work_controls_unavailable','ui_condition_timeout',
   'lab_e2e_multiple_visible_app_windows','lab_e2e_multiple_app_windows',
   'lab_e2e_provider_fallback_not_app_test','lab_e2e_profile_proof_unavailable','lab_e2e_profile_mismatch',
   'lab_e2e_app_mode_not_ready','lab_e2e_app_mode_required',
@@ -288,13 +288,28 @@ let cleanupFailurePhase=null;
     phase='coordinator_reopen';
     await evaluate(`document.querySelector('#orchestratorNavList button.active').click()`);
     await wait("!document.getElementById('orchestrationPanel').hidden && document.getElementById('taskPanel').classList.contains('hidden')");
-    phase='dedicated_project_work_creation_policy';
-    const dedicatedControls=await evaluate(`(()=>({
-      buttonHidden:document.getElementById('newScopedWorkButton')?.hidden===true,
-      detailsHidden:document.getElementById('newScopedWorkDetails')?.hidden===true
-    }))()`);
-    if(!dedicatedControls.buttonHidden||!dedicatedControls.detailsHidden)
-      throw Error('dedicated_project_work_creation_policy_mismatch');
+    phase='app_project_work_creation_policy';
+    // This E2E uses a fresh staged profile without Owner credentials or the
+    // explicit native-Owner launch flags. It must stay in ordinary App mode:
+    // manual project/Work controls remain available. Dedicated-project mode
+    // is verified separately by the Owner/edition contracts and UI policy.
+    const appProjectControls=await evaluate(`(async()=>{
+      const projects=await window.ordax.orchestratorInvoke('projects_list');
+      return {
+        dedicatedScope:projects.projectScope?.mode==='dedicated',
+        dedicatedDashboard:document.body.classList.contains('forge-dedicated-dashboard'),
+        buttonHidden:document.getElementById('newScopedWorkButton')?.hidden===true,
+        detailsHidden:document.getElementById('newScopedWorkDetails')?.hidden===true,
+        projectSelectDisabled:document.getElementById('projectSelect')?.disabled===true
+      };
+    })()`);
+    if(appProjectControls.dedicatedScope||appProjectControls.dedicatedDashboard||
+       appProjectControls.buttonHidden||appProjectControls.detailsHidden||
+       appProjectControls.projectSelectDisabled){
+      console.error(JSON.stringify({schema:'ordax.lab.app-project-work-policy-diagnostic.v1',
+        phase:'app_project_work_creation_policy',diagnostics:appProjectControls}));
+      throw Error('app_project_work_creation_policy_mismatch');
+    }
     phase='project_switch_real';
     // On the same packaged Electron profile, create a second project with
     // the actual sidebar command and return to the first via its visible row.

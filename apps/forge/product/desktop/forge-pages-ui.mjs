@@ -152,7 +152,7 @@ export function mountForgePagesUi({invoke,getProjectId,onRefresh}={}){
       linked.append(element('h4','fd-page-title','Tasks relacionadas'));
       if(linksError)note(linked,linksError);
       else if(links===null)note(linked,'Consultando referências do projeto no Forge...');
-      else if(links.length===0)note(linked,'Nenhuma Task vinculada a esta Page. O GPT pode registrar a relação pelo Forge MCP.');
+      else if(links.length===0)note(linked,'Nenhuma Task vinculada a esta Page. O GPT pode registrar a relação pelo OrdaX MCP.');
       else for(const link of links){
         const row=element('p','fd-page-task-reference');
         row.append(element('strong','',link.taskTitle),

@@ -911,9 +911,9 @@ registerUiHandler('ordax:provider:diagnostic', async event => {
   // Read-only provider UI inspection; no API key, chat submission or disk write.
   return worker.inspectDiagnosticReadOnly();
 });
-registerUiHandler('ordax:provider:mcp-selection', async (event,app='forge-mcp') => {
+registerUiHandler('ordax:provider:mcp-selection', async (event,app='ordax-mcp') => {
   requireTrustedSupervisorRenderer(event);
-  if(app!=='forge-mcp')throw Error('provider_mcp_app_invalid');
+  if(app!=='ordax-mcp')throw Error('provider_mcp_app_invalid');
   // UI markers are diagnostic, never proof of a selected tool invocation.
   if(hostBrowserMode)return {state:'unavailable',selectionObserved:false,invocationVerified:false,app};
   return {...await worker.inspectMcpSelectionReadOnly({app}),app};
@@ -1512,9 +1512,9 @@ registerUiHandler('ordax:forge:workspace:choose',async(event,projectId)=>{
   orchestratorService.requireAccess(localOrchestratorContext,'project_file_write',projectId);
   return forgeLocalWorkspaces.bindSelected(projectId,chosen.filePaths[0]);
 });
-// Human-operated Owner consent for the independent Forge MCP. This action
+// Human-operated Owner consent for the independent OrdaX MCP. This action
 // lives ONLY in the native App renderer; no MCP tool accepts a local root.
-// The App stores permissions; GPT/Forge MCP perform and record work elsewhere.
+// The App stores permissions; GPT/OrdaX MCP perform and record work elsewhere.
 const currentForgeRepositoryOwner=(event,repository)=>{
   requireTrustedSupervisorRenderer(event);
   const scope=readDedicatedForgeProject(store);
@@ -1552,10 +1552,10 @@ registerUiHandler('ordax:forge:repository-owner:choose',async(event,repository)=
   });
   if(chosen.canceled||chosen.filePaths.length!==1)return {cancelled:true};
   const confirmed=await confirmInActiveUi({
-    title:'Autorizar leitura local pelo Forge MCP',
+    title:'Autorizar leitura local pelo OrdaX MCP',
     message:'Vincular somente este repositório?',
     detail:repository+'\nPasta selecionada: '+chosen.filePaths[0]+
-      '\nO Forge MCP terá somente leitura nesta pasta, sob Task e claim ativos. Revogável na mesma tela.',
+      '\nO OrdaX MCP terá somente leitura nesta pasta, sob Task e claim ativos. Revogável na mesma tela.',
     approveLabel:'Autorizar leitura'
   });
   if(!confirmed)return {cancelled:true};
@@ -1579,7 +1579,7 @@ registerUiHandler('ordax:forge:repository-owner:process-approve',async(event,rep
     throw Error('forge_local_repository_read_binding_required');
   if(status.processGranted===true)return {...status,unchanged:true};
   const approved=await confirmInActiveUi({
-    title:'Autorizar processos locais pelo Forge MCP',
+    title:'Autorizar processos locais pelo OrdaX MCP',
     message:'Permitir que Tasks com claim válido executem programas no Windows neste checkout?',
     detail:repository+'\nProcessos terão a autoridade do usuário Windows, NÃO são sandbox. Esta permissão é separada da escrita de arquivos, exige Task e recibo, possui limites de tempo/concorrência, e pode ser revogada nesta tela. Não concede acesso a outros repositórios.',
     approveLabel:'Autorizar processos'
@@ -1600,7 +1600,7 @@ registerUiHandler('ordax:forge:repository-owner:process-revoke',async(event,repo
   const status=forgeLocalRepositoryOwners.status({projectId,repository});
   if(status.processGranted!==true)return {projectId,repository,processRevoked:false};
   const approved=await confirmInActiveUi({
-    title:'Revogar execução local do Forge MCP',
+    title:'Revogar execução local do OrdaX MCP',
     message:'Revogar a execução de processos, mantendo as permissões de leitura e escrita existentes?',
     detail:repository+'\nA revogação bloqueia novos comandos e interrompe processos vivos gerenciados pelo Forge após a verificação de autorização.',
     approveLabel:'Revogar processos'
@@ -1624,7 +1624,7 @@ registerUiHandler('ordax:forge:repository-owner:write-approve',async(event,repos
     throw Error('forge_local_repository_read_binding_required');
   if(status.writeGranted===true)return {...status,unchanged:true};
   const approved=await confirmInActiveUi({
-    title:'Autorizar escrita local pelo Forge MCP',
+    title:'Autorizar escrita local pelo OrdaX MCP',
     message:'Permitir que Tasks com claim válido alterem arquivos deste repositório?',
     detail:repository+'\nA permissão é limitada a este checkout Git autorizado, com controle de SHA-256 e HEAD, recibos idempotentes e revogação independente. Não autoriza outros repositórios nem publicação automática.',
     approveLabel:'Autorizar escrita'
@@ -1645,7 +1645,7 @@ registerUiHandler('ordax:forge:repository-owner:write-revoke',async(event,reposi
   const status=forgeLocalRepositoryOwners.status({projectId,repository});
   if(status.writeGranted!==true)return {projectId,repository,writeRevoked:false};
   const approved=await confirmInActiveUi({
-    title:'Revogar escrita do Forge MCP',
+    title:'Revogar escrita do OrdaX MCP',
     message:'Revogar a ferramenta de escrita de arquivos deste repositório?',
     detail:'A autorização física de escrita de '+repository+' será revogada na SQLite canônica. Se a permissão separada de PROCESSOS estiver ativa, comandos autorizados ainda poderão modificar arquivos: revogue processos separadamente para bloquear essa via.',
     approveLabel:'Revogar escrita'
@@ -1666,7 +1666,7 @@ registerUiHandler('ordax:forge:repository-owner:revoke',async(event,repository)=
   const status=forgeLocalRepositoryOwners.status({projectId,repository});
   if(!status.configured)return {projectId,repository,revoked:false};
   const approved=await confirmInActiveUi({
-    title:'Revogar leitura local do Forge MCP',
+    title:'Revogar leitura local do OrdaX MCP',
     message:'Revogar o acesso deste repositório?',
     detail:'O vínculo físico de '+repository+' será removido da SQLite canônica. Nenhum arquivo será apagado.',
     approveLabel:'Revogar acesso'
@@ -1703,9 +1703,9 @@ registerUiHandler('ordax:forge:development:approve',async(event,projectId)=>{
   if(!forgeLocalWorkspaces.status(projectId).verified)throw Error('forge_development_workspace_unverified');
   const scopeHash=forgeMcpTrusted.scopeHash(projectId);
   const accepted=forgeDevAutoPairMode||await confirmInActiveUi({
-    title:'Autorizar desenvolvimento completo pelo Forge MCP',
+    title:'Autorizar desenvolvimento completo pelo OrdaX MCP',
     message:'Permitir que o GPT execute comandos, testes, builds e Git neste projeto?',
-    detail:'Autorização única, revogável. O terminal abre na pasta vinculada, mas executa com as permissões da conta Windows e NÃO é um sandbox: comandos também podem acessar outras áreas do computador. Comandos e resultados podem constar nos recibos do Forge MCP; nunca inclua senhas ou segredos.',
+    detail:'Autorização única, revogável. O terminal abre na pasta vinculada, mas executa com as permissões da conta Windows e NÃO é um sandbox: comandos também podem acessar outras áreas do computador. Comandos e resultados podem constar nos recibos do OrdaX MCP; nunca inclua senhas ou segredos.',
     approveLabel:'Autorizar terminal'
   });
   if(!accepted)return {cancelled:true};
@@ -1821,7 +1821,7 @@ registerUiHandler('ordax:forge:local-mcp:start',async event=>{
     title:'Autorizar MCP do aplicativo Forge',
     message:'Autorizar uma conexão MCP para o Forge inteiro?',
     detail:'O cliente MCP poderá navegar na interface real deste Forge, localizar controles, clicar, digitar em campos não sensíveis e alternar projetos, administradores e conversas sem manter o aplicativo em primeiro plano. Um clique pode acionar operações normais do Forge; confirmações nativas continuam obrigatórias. Também poderá consultar trabalhos e ler/gravar arquivos SOMENTE em pastas de projeto vinculadas e verificadas. Não dá acesso geral ao Windows, não publica porta na internet e não inicia o túnel GPT. A autorização é feita uma vez e pode ser revogada.',
-    approveLabel:'Autorizar Forge MCP'}))return {running:false,declined:true};
+    approveLabel:'Autorizar OrdaX MCP'}))return {running:false,declined:true};
   orchestratorService.requireAccess(localOrchestratorContext,'projects_list');
   if(forgeMcpTrusted.appScopeHash()!==consentScopeHash)
     throw Error('forge_mcp_consent_scope_changed');

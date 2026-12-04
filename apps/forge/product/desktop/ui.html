@@ -39,7 +39,7 @@
         <span class="workspace-modes-caption">Áreas do projeto</span>
         <button id="openOrchestrator" class="workspace-mode workspace-mode-coordinator" type="button" aria-pressed="false" disabled>
           <span class="workspace-mode-symbol" aria-hidden="true">◇</span>
-          <span class="workspace-mode-copy"><strong>Atividade</strong><small id="coordinatorNavProvider">Estado · Forge MCP</small></span>
+          <span class="workspace-mode-copy"><strong>Atividade</strong><small id="coordinatorNavProvider">Estado · OrdaX MCP</small></span>
           <span class="workspace-mode-arrow" aria-hidden="true">↗</span>
         </button>
         <button id="openWorks" class="workspace-mode workspace-mode-gpt" type="button" aria-pressed="false" aria-controls="orchestratorWorkRail" aria-expanded="false" disabled>
@@ -164,15 +164,15 @@
         <header class="fd-header">
           <div><span id="fdBreadcrumb">OrdaX OS / Visão geral</span>
           <h2 id="fdHeading">Painel do projeto — OrdaX OS</h2>
-          <p>Acompanhamento dos dados persistidos pelo Forge MCP.</p></div>
+          <p>Acompanhamento dos dados persistidos pelo OrdaX MCP.</p></div>
           <span class="fd-readonly">● Consulta e apresentação</span>
         </header>
-        <div class="fd-mcp-presentation" aria-label="Última apresentação solicitada pelo Forge MCP">
+        <div class="fd-mcp-presentation" aria-label="Última apresentação solicitada pelo OrdaX MCP">
           <label><input id="fdPresentationFollow" type="checkbox" checked/> Seguir GPT</label>
           <label id="fdLiveFollowWrap" class="fd-follow-toggle" hidden><input id="forgeLiveFollow" type="checkbox" checked/> Seguir arquivo</label>
-          <span id="fdPresentationStatus" role="status" aria-live="polite">Aguardando instrução visual do Forge MCP</span>
+          <span id="fdPresentationStatus" role="status" aria-live="polite">Aguardando instrução visual do OrdaX MCP</span>
         </div>
-        <section id="forgeLiveWorkbench" class="fd-workbench" aria-label="Trabalho real do GPT pelo Forge MCP" hidden>
+        <section id="forgeLiveWorkbench" class="fd-workbench" aria-label="Trabalho real do GPT pelo OrdaX MCP" hidden>
           <div class="fd-workbench-columns">
             <section class="fd-card fd-workbench-conversation" aria-label="Relatos e trabalho do GPT">
               <header class="fd-workbench-conversation-head">
@@ -181,7 +181,7 @@
                 <span id="forgeLiveNarrationStatus" role="status" aria-live="polite">Consultando registros...</span>
               </header>
               <details class="fd-live-summary"><summary>Estado, plano e checkpoint</summary>
-                <section id="forgeLiveWorkSummary" aria-label="Estado observado no Forge MCP" aria-live="polite"></section>
+                <section id="forgeLiveWorkSummary" aria-label="Estado observado no OrdaX MCP" aria-live="polite"></section>
               </details>
               <ol id="forgeLiveNarrationList"  class="fd-workbench-messages" aria-label="Atualizações persistidas pelo GPT"></ol>
               <button id="forgeLiveNarrationOlder" class="fd-workbench-older" type="button" hidden>Ver histórico anterior</button>
@@ -205,14 +205,14 @@
               <div id="forgeLiveEditorPane" class="fd-inspector-pane" role="tabpanel" aria-labelledby="fdInspectorEditorTab" tabindex="0">
             <section id="forgeLiveDocuments" class="fd-card fd-live-documents" aria-label="Editor de arquivos compartilhados" hidden>
               <div class="fd-live-documents-head">
-                <div><h3>Editor compartilhado</h3><p>Rascunho real · Forge MCP</p></div>
+                <div><h3>Editor compartilhado</h3><p>Rascunho real · OrdaX MCP</p></div>
                 <span id="forgeLiveDocumentStatus" role="status" aria-live="polite">Nenhum arquivo aberto</span>
               </div>
               <label class="fd-document-label" for="forgeLiveDocumentSelect">Arquivo aberto</label>
               <select id="forgeLiveDocumentSelect" aria-label="Selecionar arquivo compartilhado"></select>
               <textarea id="forgeLiveDocumentText" aria-label="Texto real do rascunho compartilhado" readonly spellcheck="false" rows="18"></textarea>
               <small id="forgeLiveDocumentScope" class="fd-live-document-scope" hidden></small>
-              <small id="forgeLiveDocumentEvidence">O GPT aplica os lotes pelo Forge MCP. O arquivo físico só muda após salvamento verificado.</small>
+              <small id="forgeLiveDocumentEvidence">O GPT aplica os lotes pelo OrdaX MCP. O arquivo físico só muda após salvamento verificado.</small>
             </section>
               </div>
               <section id="forgeLivePreviewPane" class="fd-card fd-inspector-pane fd-inspector-preview" role="tabpanel" aria-labelledby="fdInspectorPreviewTab" tabindex="0" hidden>
@@ -242,7 +242,7 @@
         </div>
         <section id="fdDetail" class="fd-card fd-detail" hidden><h3 id="fdDetailHeading"></h3><p id="fdDetailHint"></p><div id="fdDetailList" class="fd-list"></div></section>
 
-        <footer class="fd-footer"><span id="productBrandFooter">OrdaX Forge · Interface de acompanhamento</span><span>GPT (decisão) → Forge MCP (execução) → SQLite (persistência)</span></footer>
+        <footer class="fd-footer"><span id="productBrandFooter">OrdaX Forge · Interface de acompanhamento</span><span>GPT (decisão) → OrdaX MCP (execução) → SQLite (persistência)</span></footer>
       </section>
       <div id="forgeProviderGate" class="forge-provider-gate" role="status" aria-live="polite">
         <span id="forgeProviderGateText">Verificando o login do GPT Web antes de liberar os agentes.</span>
@@ -254,12 +254,12 @@
           <div class="coordinator-head-actions">
             <details id="forgeCoordinatorAdvanced" class="forge-coordinator-advanced"><summary aria-label="Ferramentas e diagnóstico" title="Ferramentas e diagnóstico">⋯</summary><div id="forgeCoordinatorAdvancedContent" class="forge-coordinator-advanced-content"></div></details>
             <button id="coordinatorRailToggle" class="ghost-button coordinator-rail-toggle" type="button" aria-controls="orchestratorWorkRail" aria-expanded="false">Sessões</button>
-            <button id="coordinatorApiSettings" class="ghost-button" type="button" aria-label="Abrir configurações do GPT" title="Configurar ChatGPT e Forge MCP">Ajustes</button>
+            <button id="coordinatorApiSettings" class="ghost-button" type="button" aria-label="Abrir configurações do GPT" title="Configurar ChatGPT e OrdaX MCP">Ajustes</button>
           </div>
         </header>
         <div id="coordinatorTransport" class="coordinator-transport" role="status" aria-live="polite">
           <span class="transport-symbol" aria-hidden="true">●</span>
-          <span id="orchestrationConnection" class="orchestration-connection">Estado persistido pelo Forge MCP. O aplicativo apenas apresenta a atividade do projeto.</span>
+          <span id="orchestrationConnection" class="orchestration-connection">Estado persistido pelo OrdaX MCP. O aplicativo apenas apresenta a atividade do projeto.</span>
         </div>
         <details id="projectPulseDisclosure" class="command-advanced"><summary>Resumo e diagnóstico</summary>
         <section id="projectPulse" class="project-pulse" aria-label="Resumo operacional das tarefas" hidden>
@@ -276,7 +276,7 @@
           <p id="projectPulseNote">Resumo das tarefas persistidas. O App não inicia execução, análise ou agentes.</p>
           <p id="projectPreflightState" class="project-preflight-state" data-state="idle" role="status" aria-live="polite">Diagnóstico ainda não solicitado. Uma URL GitHub não comprova acesso ao repositório.</p>
           <ul id="projectPreflightActions" class="project-preflight-actions" aria-label="Próximos passos verificados pelo diagnóstico local" hidden></ul>
-          <p id="analysisScopeHint">O diagnóstico lê somente estado local e recibos. Decisões e ações pertencem aos chats GPT conectados ao Forge MCP.</p>
+          <p id="analysisScopeHint">O diagnóstico lê somente estado local e recibos. Decisões e ações pertencem aos chats GPT conectados ao OrdaX MCP.</p>
         </section>
         </details>
         <div id="orchestrationCapabilitySummary" class="orchestration-capabilities" aria-label="Capacidades disponíveis no Host" hidden>
@@ -301,8 +301,8 @@
               <small id="remoteRepositoryCapabilityNote">A API recebe somente a URL. No desktop, tarefas podem pedir ao ChatGPT para usar a integração GitHub da sessão; isso não comprova que a integração está disponível. Nenhum arquivo local é lido nesta etapa.</small>
             </section>
             <section class="coordinator-analysis-actions" aria-label="Ferramentas do executor GPT">
-              <strong>GPT Web · Forge MCP</strong>
-              <small>Os chats GPT e as tarefas deste projeto usam o mesmo Forge MCP. Pastas e operações continuam restritas aos grants do projeto; nomes digitados não concedem acesso.</small>
+              <strong>GPT Web · OrdaX MCP</strong>
+              <small>Os chats GPT e as tarefas deste projeto usam o mesmo OrdaX MCP. Pastas e operações continuam restritas aos grants do projeto; nomes digitados não concedem acesso.</small>
               <button id="forjadorMcpCheck" class="mini-secondary" type="button">Verificar seleção no GPT</button>
               <small id="forjadorMcpStatus" role="status" aria-live="polite">Seleção de ferramentas não verificada. Nenhuma execução MCP comprovada nesta conversa.</small>
             </section>
@@ -314,7 +314,7 @@
             </section>
             <section class="coordinator-analysis-actions" aria-label="Fronteira de execução">
               <strong>Execução MCP-first</strong>
-              <small>O aplicativo não inicia agentes, não chama GPT e não agenda ciclos. Tarefas, claims, progresso e memória são coordenados pelo Forge MCP a partir dos chats GPT.</small>
+              <small>O aplicativo não inicia agentes, não chama GPT e não agenda ciclos. Tarefas, claims, progresso e memória são coordenados pelo OrdaX MCP a partir dos chats GPT.</small>
             </section>
           </div>
         </details>
@@ -329,7 +329,7 @@
         <div id="coordinatorProposals" class="coordinator-proposals" aria-label="Propostas históricas para revisão" hidden aria-hidden="true"></div>
         <section id="coordinatorPassiveBoundary" class="coordinator-passive-boundary" aria-label="Limite passivo do aplicativo">
           <span class="coordinator-passive-mark" aria-hidden="true">MCP</span>
-          <div><strong>Somente observação e armazenamento</strong><p>Novas decisões e ações são iniciadas pelos chats GPT conectados ao Forge MCP. O App atualiza este histórico a partir do SQLite canônico.</p></div>
+          <div><strong>Somente observação e armazenamento</strong><p>Novas decisões e ações são iniciadas pelos chats GPT conectados ao OrdaX MCP. O App atualiza este histórico a partir do SQLite canônico.</p></div>
         </section>
         <form id="coordinatorComposer" hidden aria-hidden="true">
           <label class="sr-only" for="coordinatorPrompt">Registro de atividade</label>
@@ -347,7 +347,7 @@
             <div class="task-avatar">✦</div>
             <div>
               <div class="task-title-line">
-                <span class="route-kicker route-kicker-gpt">TAREFA · GPT / FORGE MCP</span><h2 id="taskTitle"></h2>
+                <span class="route-kicker route-kicker-gpt">TAREFA · GPT / ORDAX MCP</span><h2 id="taskTitle"></h2>
                 <button id="renameTask" class="rename-task" type="button" title="Renomear conversa" aria-label="Renomear conversa">✎</button>
               </div>
               <form id="renameTaskForm" class="task-rename-form hidden">
@@ -389,7 +389,7 @@
         <div class="composer-wrap">
           <section id="taskPassiveBoundary" class="coordinator-passive-boundary task-passive-boundary" aria-label="Limite passivo da conversa de trabalho">
             <span class="coordinator-passive-mark" aria-hidden="true">MCP</span>
-            <div><strong>Conversa somente para acompanhamento</strong><p>O GPT conectado executa ferramentas pelo Forge MCP. O App apenas exibe histórico, memória, evidências e estado persistido.</p></div>
+            <div><strong>Conversa somente para acompanhamento</strong><p>O GPT conectado executa ferramentas pelo OrdaX MCP. O App apenas exibe histórico, memória, evidências e estado persistido.</p></div>
           </section>
           <div id="composerConnection" class="composer-connection" data-state="unverified" role="status" aria-live="polite" hidden aria-hidden="true">
             <span id="composerConnectionText">Verificando a sessão do ChatGPT. O rascunho é salvo localmente.</span>
@@ -398,7 +398,7 @@
           </div>
           <form id="composer" class="composer" hidden aria-hidden="true">
             <textarea id="prompt" rows="1" placeholder="Mensagem para esta conversa do ChatGPT Web…" aria-describedby="composerConnectionText"></textarea>
-            <button id="send" class="send-button" type="submit" aria-label="Execução exclusiva pelo Forge MCP" disabled title="Somente o Forge MCP executa tarefas">Via Forge MCP</button>
+            <button id="send" class="send-button" type="submit" aria-label="Execução exclusiva pelo OrdaX MCP" disabled title="Somente o OrdaX MCP executa tarefas">Via OrdaX MCP</button>
             <div id="runStatus" class="run-status hidden"></div>
           </form>
           <div class="composer-hint">Aplicativo passivo: esta tela não envia mensagens ao GPT nem inicia execução.</div>
@@ -444,7 +444,7 @@
       <section id="previewPanel" class="right-pane-panel preview-panel" role="tabpanel" aria-labelledby="previewPaneTab" hidden>
         <div id="previewStateCard" class="preview-state-card"><span class="eyebrow">CANVAS DO PROJETO</span><h3 id="previewStateTitle">Aguardando o servidor DEV</h3><p id="previewStateDescription">O Forge abrirá a página real assim que um processo autorizado e sua porta forem verificados.</p><span id="previewRuntimeState" class="preview-runtime-state" role="status" aria-live="polite">Nenhum preview verificado disponível</span><button id="forgeCanvasRecheck" type="button" class="forge-canvas-recheck">Verificar conexão do preview</button></div>
       </section>
-      <section id="executionOverview" class="execution-overview right-pane-panel" role="tabpanel" aria-labelledby="executionPaneTab" aria-label="Observatório passivo do Forge MCP">
+      <section id="executionOverview" class="execution-overview right-pane-panel" role="tabpanel" aria-labelledby="executionPaneTab" aria-label="Observatório passivo do OrdaX MCP">
         <section id="workSurfacePreview" class="work-surface-preview" aria-label="Prévia visual do resultado" hidden>
           <header class="work-surface-heading"><div><span class="eyebrow">RESULTADO DO PROJETO</span><strong id="workSurfaceFilename">index.html</strong></div><span id="workSurfaceProof">HTML verificado</span><button id="workSurfaceRefresh" type="button" title="Reverificar a prévia do projeto" hidden>Atualizar</button><button id="workSurfaceModeToggle" type="button" title="Alternar prévia interativa e visual">Somente visual</button></header>
           <div id="workSurfaceVersionBar" class="work-surface-version-bar" hidden>
@@ -457,18 +457,18 @@
           <p id="workSurfaceStatus" role="status" aria-live="polite">Prévia visual segura. JavaScript, rede e envio de formulários desativados; não publicado.</p>
         </section>
         <header class="execution-overview-head">
-          <div><span class="command-eyebrow">FORGE MCP · OBSERVAÇÃO</span><h2 id="executionOverviewTitle">Estado do projeto</h2><p id="executionOverviewDescription">Lendo tarefas, reservas, progresso e evidências persistidas no SQLite canônico.</p></div>
+          <div><span class="command-eyebrow">ORDAX MCP · OBSERVAÇÃO</span><h2 id="executionOverviewTitle">Estado do projeto</h2><p id="executionOverviewDescription">Lendo tarefas, reservas, progresso e evidências persistidas no SQLite canônico.</p></div>
           <button id="refreshExecutionOverview" type="button" aria-label="Atualizar execução" title="Atualizar dados locais">↻</button>
         </header>
         <section class="execution-authority-card" aria-label="Autoridade de execução">
           <span class="execution-authority-mark" aria-hidden="true">MCP</span>
-          <div class="execution-authority-copy"><strong>Execução pertence ao Forge MCP</strong><span>O aplicativo persiste e apresenta o estado. Ele não inicia Tasks, Runs, terminal ou GPT por conta própria.</span></div>
+          <div class="execution-authority-copy"><strong>Execução pertence ao OrdaX MCP</strong><span>O aplicativo persiste e apresenta o estado. Ele não inicia Tasks, Runs, terminal ou GPT por conta própria.</span></div>
           <span id="executionAuthorityState" class="execution-authority-state" data-state="idle">Sem chat reservado</span>
         </section>
         <article class="execution-mission-card">
           <div class="execution-mission-label"><span class="execution-mission-icon" aria-hidden="true">◎</span><span>Contexto persistido</span><span id="executionMissionBadge" class="execution-badge" data-state="idle">Passivo</span></div>
-          <h3 id="executionMissionTitle">Forge MCP em modo passivo</h3>
-          <p id="executionMissionDetail">O aplicativo apresenta estado; decisões, claims e progresso vêm dos chats GPT pelo Forge MCP.</p>
+          <h3 id="executionMissionTitle">OrdaX MCP em modo passivo</h3>
+          <p id="executionMissionDetail">O aplicativo apresenta estado; decisões, claims e progresso vêm dos chats GPT pelo OrdaX MCP.</p>
           <div class="execution-mission-metrics"><span><strong id="executionWorkCount">0</strong><small>tarefas</small></span><span><strong id="executionClaimedCount">0</strong><small>reservas vigentes</small></span><span><strong id="executionRunningCount">0</strong><small>Runs ativos</small></span><span><strong id="executionReviewCount">0</strong><small>a revisar</small></span></div>
         </article>
         <section class="execution-monitor-section" aria-label="Tarefas e claims observados">
@@ -489,7 +489,7 @@
           <div class="execution-section-heading"><h3>Atividade persistida</h3></div>
           <ol id="executionActivity" class="execution-activity"><li>Sem atividade confirmada para esta missão.</li></ol>
         </section>
-        <details class="execution-monitor-details"><summary>Fonte e limites da observação</summary><p>O painel lê o estado persistido pelo Forge MCP no armazenamento canônico. Reserva de chat, resposta GPT e progresso são histórico operacional; alterações, testes e publicação só aparecem como comprovados quando existe evidência externa correspondente.</p></details>
+        <details class="execution-monitor-details"><summary>Fonte e limites da observação</summary><p>O painel lê o estado persistido pelo OrdaX MCP no armazenamento canônico. Reserva de chat, resposta GPT e progresso são histórico operacional; alterações, testes e publicação só aparecem como comprovados quando existe evidência externa correspondente.</p></details>
       </section>
       <section id="filesPanel" class="right-pane-panel forge-files-panel" role="tabpanel" aria-labelledby="filesPaneTab" hidden>
         <div class="forge-files-heading"><span class="eyebrow">WORKSPACE DO PROJETO</span><h2 id="forgeFilesProjectName">Arquivos</h2><button id="forgeFilesRefresh" class="mini-secondary" type="button" aria-label="Atualizar estado do workspace">↻ Atualizar</button></div>
@@ -714,14 +714,14 @@
         </div>
             </section>
             <section class="app-settings-card" aria-label="Modo GPT único">
-              <span class="app-settings-eyebrow">MODELO ÚNICO</span><h3>GPT Web + Forge MCP</h3>
-              <p>O GPT trabalha nas conversas vinculadas a cada projeto. O Forge MCP controla Tasks, Runs e arquivos autorizados. Não há chaves de IA, modelos alternativos ou cobranças de inferência configuráveis no aplicativo.</p>
-              <p class="diagnostics-hint">A Conta OrdaX autentica o Forge MCP; o login do ChatGPT é separado e usa o próprio navegador do aplicativo.</p>
+              <span class="app-settings-eyebrow">MODELO ÚNICO</span><h3>GPT Web + OrdaX MCP</h3>
+              <p>O GPT trabalha nas conversas vinculadas a cada projeto. O OrdaX MCP controla Tasks, Runs e arquivos autorizados. Não há chaves de IA, modelos alternativos ou cobranças de inferência configuráveis no aplicativo.</p>
+              <p class="diagnostics-hint">A Conta OrdaX autentica o OrdaX MCP; o login do ChatGPT é separado e usa o próprio navegador do aplicativo.</p>
             </section>
           </section>
           <section id="settingsPanelConnections" class="app-settings-panel" role="tabpanel" aria-labelledby="settingsTabConnections" data-settings-panel="connections" tabindex="0" hidden>
             <div class="app-settings-card"><span class="app-settings-eyebrow">GITHUB</span><h3>Repositórios</h3><p>O endereço do repositório é configurado dentro de cada projeto. A leitura de branches, PRs e verificações depende de uma conexão autorizada pelo Platform; este perfil ainda não a confirma.</p><button id="settingsOpenProject" type="button" class="mini-secondary">Configurar projeto</button></div>
-            <div class="app-settings-card"><span class="app-settings-eyebrow">FERRAMENTAS DO GPT</span><h3>Forge MCP</h3><p>Uma única conexão para projetos, agentes, Tasks, Runs e arquivos das pastas autorizadas. Todas as conversas usam GPT Web e Forge MCP. A seleção visual de um app não concede permissões nem comprova execução.</p><button id="settingsMcpCheck" type="button" class="mini-secondary">Verificar Forge MCP no ChatGPT</button><p id="settingsMcpState" class="settings-connection-state" role="status" aria-live="polite">Seleção do Forge MCP não verificada.</p><p class="diagnostics-hint">Seleção visual não comprova efeito. Task, Run, receipt e evidência local continuam sendo a fonte de verdade.</p></div>
+            <div class="app-settings-card"><span class="app-settings-eyebrow">FERRAMENTAS DO GPT</span><h3>OrdaX MCP</h3><p>Uma única conexão para projetos, agentes, Tasks, Runs e arquivos das pastas autorizadas. Todas as conversas usam GPT Web e OrdaX MCP. A seleção visual de um app não concede permissões nem comprova execução.</p><button id="settingsMcpCheck" type="button" class="mini-secondary">Verificar OrdaX MCP no ChatGPT</button><p id="settingsMcpState" class="settings-connection-state" role="status" aria-live="polite">Seleção do OrdaX MCP não verificada.</p><p class="diagnostics-hint">Seleção visual não comprova efeito. Task, Run, receipt e evidência local continuam sendo a fonte de verdade.</p></div>
             <div class="app-settings-card">
               <span class="app-settings-eyebrow">ARQUIVOS DOS PROJETOS</span><h3>Pastas dos projetos</h3>
               <p>Escolha uma pasta física para cada projeto. Essa seleção é independente da conexão MCP do aplicativo.</p>
@@ -738,7 +738,7 @@
               </div>
             </div>
             <div id="forgeLocalMcpPanel" class="app-settings-card">
-              <span class="app-settings-eyebrow">FORGE MCP</span><h3>Conta OrdaX e conexão remota</h3>
+              <span class="app-settings-eyebrow">ORDAX MCP</span><h3>Conta OrdaX e conexão remota</h3>
               <p>Use a mesma conta OrdaX uma única vez. O Forge guarda a sessão cifrada pelo Windows, registra esta instância no gateway canônico e recebe somente actions do catálogo Forge autorizado. Não usa túnel local.</p>
               <p id="forgeRemoteGatewayState" class="settings-connection-state" role="status" aria-live="polite">Conta OrdaX ainda não conectada.</p>
               <div id="forgeProductAuthControls" class="app-settings-card">

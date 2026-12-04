@@ -1,7 +1,7 @@
 import {mountForgeWorkbenchPanels} from './forge-workbench-panels.mjs';
 
 // Read-only presentation of ONE Forge SQLite SSOT and its real MCP receipts.
-// The GPT edits through Forge MCP; this panel never writes product files,
+// The GPT edits through OrdaX MCP; this panel never writes product files,
 // sends provider messages, grants Owner rights or simulates a typing stream.
 // Derive the summary from the same scoped read models as the editor and
 // timeline. A reservation or GPT checkpoint is never a live Run or proof.
@@ -101,8 +101,8 @@ export function mountSharedDocumentViewer({api,getProjectId,getWorkPlan=()=>null
     viewer.value='';selection.replaceChildren();activity.replaceChildren();
     status.textContent='Nenhum arquivo aberto';
     if(documentScope){documentScope.hidden=true;documentScope.textContent='';}
-    evidence.textContent='O GPT abre e edita documentos pelo Forge MCP; as revisões aparecem aqui antes do salvamento.';
-    activityStatus.textContent='Aguardando registros do Forge MCP';
+    evidence.textContent='O GPT abre e edita documentos pelo OrdaX MCP; as revisões aparecem aqui antes do salvamento.';
+    activityStatus.textContent='Aguardando registros do OrdaX MCP';
     renderSummary(describeForgeLiveWork());
   };
   function renderTimeline(events,docMap){
@@ -204,7 +204,7 @@ export function mountSharedDocumentViewer({api,getProjectId,getWorkPlan=()=>null
     }
     if(!limit.length){
       const empty=document.createElement('li');empty.className='fd-workbench-empty';
-      empty.textContent='Nenhuma operação recuperada. A próxima edição real aparecerá aqui quando o Forge MCP registrar o evento.';
+      empty.textContent='Nenhuma operação recuperada. A próxima edição real aparecerá aqui quando o OrdaX MCP registrar o evento.';
       activity.append(empty);
     }
   }
@@ -262,8 +262,8 @@ export function mountSharedDocumentViewer({api,getProjectId,getWorkPlan=()=>null
       viewer.value='';status.textContent=presentedTaskId
         ?'Task selecionada · sem rascunho compartilhado':'Nenhum arquivo aberto';
       evidence.textContent=presentedTaskId
-        ?'Nenhum documento dessa Task foi aberto pelo Forge MCP. Não exibiremos o arquivo de outra Task.'
-        :'Abra um arquivo pelo Forge MCP para visualizar os lotes de edição.';
+        ?'Nenhum documento dessa Task foi aberto pelo OrdaX MCP. Não exibiremos o arquivo de outra Task.'
+        :'Abra um arquivo pelo OrdaX MCP para visualizar os lotes de edição.';
     }else{
       const snapshot=await api.orchestratorInvoke('repository_document_snapshot',{
         projectId,taskId:selected.taskId,repository:selected.repository,path:selected.path});

@@ -10,6 +10,8 @@ import {ForgeMcpOwnerTrust} from '../src/forge-mcp-owner-trust.mjs';
 import {resolveEdition} from '../src/forge-edition-config.mjs';
 import {readDedicatedForgeProject} from '../src/forge-dedicated-project.mjs';
 import {FORGE_NATIVE_OAUTH_CLIENT_ID} from '../src/forge-product-session.mjs';
+import {createForgeRemoteMcpOwner} from '../src/forge-remote-mcp-owner.mjs';
+import {FORGE_INTERNAL_APP_MCP_OPERATIONS} from '../src/forge-loopback-mcp.mjs';
 
 const productRoot=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 const repoRoot=path.resolve(productRoot,'../../..');
@@ -23,6 +25,17 @@ const session={
   accessToken:async()=> 'EDITION_TEST_ONLY_FAKE_BEARER_NEVER_REAL'
 };
 const argv=(...flags)=>['node','start-host.mjs',...flags];
+
+test('remote Owner fails closed when a caller attempts to publish more than 64 tools',()=>{
+  const ports={
+    store:{db:{}},service:{invoke(){}},getContext(){},
+    ownerTrust:{isAppTrusted(){},bindRemoteOwnerIdentity(){}},
+    session:{status(){},accessToken(){}},
+    allowedOperations:FORGE_INTERNAL_APP_MCP_OPERATIONS.slice(0,65)
+  };
+  assert.equal(ports.allowedOperations.length,65);
+  assert.throws(()=>createForgeRemoteMcpOwner(ports),/forge_remote_mcp_owner_ports_required/);
+});
 
 test('native edition mode shares one sealed login root but separates persistent state and consent',()=>{
   const base='C:\\Users\\dev\\AppData\\Local\\OrdaX\\Forge';

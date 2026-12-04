@@ -2135,7 +2135,7 @@ body.orchestrator-focus #orchestratorWorkRail{padding:18px 16px 16px}
 }
 
 /* OrdaX OS dedicated passive frontend. All numbers are projections from the
-   existing Forge MCP read-model. No simulated Run, agent or repository status. */
+   existing OrdaX MCP read-model. No simulated Run, agent or repository status. */
 body.forge-dedicated-dashboard{
   --bg:#0c1218;--panel:#121b24;--panel-2:#18232d;--panel-3:#1c2b35;
   --border:#26333c;--border-soft:#202c35;--border-strong:#3a4b55;

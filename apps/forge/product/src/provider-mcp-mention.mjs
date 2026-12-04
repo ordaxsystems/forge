@@ -1,35 +1,33 @@
-// Provider app mentions request a ChatGPT App; they never grant access or
-// prove tool execution. Forge coordinates itself through Forge MCP, while
-// every execution Work uses the same Forge MCP.
-const RETIRED_DEVICE_MCP_PATTERN=/(^|[^\w])@ordax-mcp(?=$|[^\w-])/i;
-export const FORGE_MCP_MENTION='@forge-mcp';
-// Backwards-compatible name used by existing delegated Work code/tests.
-export const FORJADOR_MCP_MENTION=FORGE_MCP_MENTION;
+// ChatGPT app mentions select the installed OrdaX integration; they never grant
+// access or prove tool execution. Forge remains the owner of Tasks and receipts.
+const RETIRED_FORGE_MCP_PATTERN=/(^|[^\w])@forge-mcp(?=$|[^\w-])/i;
+export const ORDAX_MCP_MENTION='@ordax-mcp';
+export const FORJADOR_MCP_MENTION=ORDAX_MCP_MENTION;
 
-export function providerMcpMention(app='forge-mcp') {
-  if(app==='forge-mcp')return FORGE_MCP_MENTION;
+export function providerMcpMention(app='ordax-mcp') {
+  if(app==='ordax-mcp')return ORDAX_MCP_MENTION;
   throw new Error('provider_mcp_app_invalid');
 }
 
-export function withProviderMcpMention(prompt,{app='forge-mcp'}={}) {
+export function withProviderMcpMention(prompt,{app='ordax-mcp'}={}) {
   const text=String(prompt??'');
   if(!text.trim())return text;
   const mention=providerMcpMention(app);
-  if(RETIRED_DEVICE_MCP_PATTERN.test(text))throw Error('provider_mcp_app_conflict');
+  if(RETIRED_FORGE_MCP_PATTERN.test(text))throw Error('provider_mcp_app_conflict');
   if(mentionWasRequested(text,app))return text;
   return text.trimEnd()+'\n\n'+mention;
 }
 
-export function withForjadorMcpMention(prompt,{authorSource='human',app='forge-mcp'}={}) {
+export function withForjadorMcpMention(prompt,{authorSource='human',app='ordax-mcp'}={}) {
   const text=String(prompt??'');
-  providerMcpMention(app); // Validate requested app even for human messages.
-  if(RETIRED_DEVICE_MCP_PATTERN.test(text))throw Error('provider_mcp_app_conflict');
-  // The provider-owned picker selects the app. Never fake a grant by adding @text.
+  providerMcpMention(app);
+  if(RETIRED_FORGE_MCP_PATTERN.test(text))throw Error('provider_mcp_app_conflict');
+  // The provider-owned picker selects OrdaX MCP; a mention never grants access.
   return text;
 }
 
 export function mentionWasRequested(prompt,app=null) {
   const text=String(prompt??'');
-  if(app!==null&&app!=='forge-mcp')throw new Error('provider_mcp_app_invalid');
-  return /(^|[^\w])@forge-mcp(?=$|[^\w-])/i.test(text);
+  if(app!==null&&app!=='ordax-mcp')throw new Error('provider_mcp_app_invalid');
+  return /(^|[^\w])@ordax-mcp(?=$|[^\w-])/i.test(text);
 }

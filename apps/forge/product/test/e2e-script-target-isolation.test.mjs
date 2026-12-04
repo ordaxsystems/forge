@@ -148,10 +148,14 @@ test('packaged orchestration smoke waits for the newly created work to open befo
     'live diagnostics use an allowlist of stable synthetic failure codes');
   assert.match(normalizedSource,/scenarioReasons\.has\(error\?\.message\)\?error\.message:'app_orchestration_scenario_failed'/,
     'arbitrary process errors are not printed into the E2E receipt');
-  const dedicatedPolicy=source.match(/phase='dedicated_project_work_creation_policy';([\s\S]*?)phase='project_switch_real';/);
-  assert.ok(dedicatedPolicy,'the dedicated project creation policy is explicitly checked');
-  assert.match(dedicatedPolicy[1],/buttonHidden:document\.getElementById\('newScopedWorkButton'\)\?\.hidden===true/);
-  assert.match(dedicatedPolicy[1],/detailsHidden:document\.getElementById\('newScopedWorkDetails'\)\?\.hidden===true/);
+  const appProjectPolicy=source.match(/phase='app_project_work_creation_policy';([\s\S]*?)phase='project_switch_real';/);
+  assert.ok(appProjectPolicy,'the staged packaged App explicitly verifies ordinary project mode');
+  assert.match(appProjectPolicy[1],/projects\.projectScope\?\.mode==='dedicated'/);
+  assert.match(appProjectPolicy[1],/dedicatedDashboard:document\.body\.classList\.contains\('forge-dedicated-dashboard'\)/);
+  assert.match(appProjectPolicy[1],/buttonHidden:document\.getElementById\('newScopedWorkButton'\)\?\.hidden===true/);
+  assert.match(appProjectPolicy[1],/detailsHidden:document\.getElementById\('newScopedWorkDetails'\)\?\.hidden===true/);
+  assert.match(appProjectPolicy[1],/projectSelectDisabled:document\.getElementById\('projectSelect'\)\?\.disabled===true/);
+  assert.match(appProjectPolicy[1],/if\(appProjectControls\.dedicatedScope\|\|appProjectControls\.dedicatedDashboard\|\|/);
   assert.match(source,/phase='mission_persisted';/,
     'mission_create proves the first Work draft is persisted before navigation checks');
   const scopedCreate=source.match(/phase='scoped_work_controls';([\s\S]*?)phase='final_layout_verify';/);

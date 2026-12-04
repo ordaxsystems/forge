@@ -1,5 +1,5 @@
 import {createOrchestratorMcp} from './orchestrator-mcp.mjs';
-import {ForgeRemoteGatewayClient} from './forge-remote-gateway-client.mjs';
+import {ForgeRemoteGatewayClient,FORGE_REMOTE_MCP_MAX_TOOLS} from './forge-remote-gateway-client.mjs';
 import {FORGE_APP_MCP_OPERATIONS,FORGE_INTERNAL_APP_MCP_OPERATIONS} from './forge-loopback-mcp.mjs';
 import {observeMcpToolCall} from './forge-mcp-observation.mjs';
 import {dedicatedForgeMcpOperations} from './forge-dedicated-project.mjs';
@@ -23,7 +23,7 @@ export function createForgeRemoteMcpOwner({
      typeof onMutation!=='function'||typeof authorizeFileRead!=='function'||
      typeof onOwnerIdentityBound!=='function'||
      !Array.isArray(allowedOperations)||
-     allowedOperations.length>FORGE_INTERNAL_APP_MCP_OPERATIONS.length||
+     allowedOperations.length>FORGE_REMOTE_MCP_MAX_TOOLS||
      new Set(allowedOperations).size!==allowedOperations.length||
      allowedOperations.some(op=>!FORGE_INTERNAL_APP_MCP_OPERATIONS.includes(op)))
     throw Error('forge_remote_mcp_owner_ports_required');

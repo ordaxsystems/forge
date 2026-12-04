@@ -210,7 +210,7 @@ test('desktop package ships only canonical desktop runtime', () => {
   assert.match(main,/await import\('\.\.\/host\/host-browser-server\.mjs'\)/);
   assert.match(main,/createTaskUiHandlers/);
   assert.match(ui,/brandMode'\)\.textContent='WORKSPACE DE DESENVOLVIMENTO'/);
-  assert.match(uiHtml,/GPT Web \+ Forge MCP/);
+  assert.match(uiHtml,/GPT Web \+ OrdaX MCP/);
   assert.equal(pkg.build.productName,PRODUCT_NAME);
   assert.match(ui,/const observer=\$\('\.observer-row'\);/);
   assert.match(ui,/observer\.classList\.add\('hidden'\)/);
@@ -260,7 +260,7 @@ test('application settings remain accessible with no project and own global prov
     assert.equal((html.match(new RegExp(`data-settings-panel="${section}"`,'g'))||[]).length,1);
   }
   assert.doesNotMatch(html,/id="labSupervisorKeySettings"|id="labSupervisorKeyInput"|id="labSupervisorKeyTest"/);
-  assert.match(html,/GPT Web \+ Forge MCP/);
+  assert.match(html,/GPT Web \+ OrdaX MCP/);
   assert.match(html,/id="backgroundModePanel"[^>]*hidden/);
   assert.match(html,/id="settingsOpenChatGptLogin"/);
   assert.match(html,/id="settingsOpenProject"/);
@@ -303,7 +303,7 @@ test('work rail supports bounded batch creation without dispatching to GPT',()=>
   assert.match(uiSource,/\$\('batchWorkFeedback'\)\.textContent=notice/);
   assert.match(html,/sem mensagens ao GPT ou novos agentes físicos/);
   assert.match(uiSource,/command\('work_batch_create',\{projectId:p,orchestratorId:o,titles\}\)/);
-  assert.match(uiSource,/receipt\.result\.created\+' tarefas registradas no projeto\. Chats GPT assumem trabalho somente por claim via Forge MCP\.'/);
+  assert.match(uiSource,/receipt\.result\.created\+' tarefas registradas no projeto\. Chats GPT assumem trabalho somente por claim via OrdaX MCP\.'/);
   assert.doesNotMatch(uiSource,/Agents GPT:|cada agent mantém|providerScheduler|agent-/);
   assert.match(uiSource,/command\('work_batch_create',/);
 });
@@ -526,7 +526,7 @@ test('command centre uses one real project projection without fictional agents o
   assert.match(css,/\.coordinator-project-overview\{/);
   assert.match(css,/\.coordinator-project-task\{/);
   assert.match(css,/\.execution-work-item\.coordinator-project-task\{[^}]*grid-template-columns:minmax\(0,1fr\) auto/);
-  assert.match(html,/Execução pertence ao Forge MCP/);
+  assert.match(html,/Execução pertence ao OrdaX MCP/);
   assert.match(html,/O aplicativo persiste e apresenta o estado/);
   assert.doesNotMatch(html,/execution-autonomy-controls|autonomousContinuousToggle|continueAutonomousTechnical/);
   assert.match(html,/Execução MCP-first/);
@@ -568,7 +568,7 @@ test('command centre uses one real project projection without fictional agents o
   assert.match(ui,/work\.acceptanceEvidence\?'Aceita'/);
   assert.match(ui,/Aceite verificado no Git local/);
   assert.match(ui,/Run GPT concluído · aceite ainda não registrado/);
-  assert.match(html,/Forge MCP em modo passivo/);
+  assert.match(html,/OrdaX MCP em modo passivo/);
   assert.match(html,/reservas vigentes/);
   assert.match(html,/Reservas e histórico MCP/);
   assert.doesNotMatch(ui,/Run GPT concluído · confira os arquivos na prévia|Resposta GPT registrada · efeito não verificado/);
@@ -641,7 +641,7 @@ test('compact coordination navigation is read-only for agents and retains theme 
   assert.match(html,/Coordenação registrada/);
   assert.doesNotMatch(html,/id="addOrchestrator"|id="newOrchestratorForm"|id="pauseOrchestrator"|Novo administrador/);
   assert.doesNotMatch(orchestrator,/command\('orchestrator_create'|command\('orchestrator_pause'/);
-  assert.match(orchestrator,/Use o Forge MCP para criar ou associar uma coordenação/);
+  assert.match(orchestrator,/Use o OrdaX MCP para criar ou associar uma coordenação/);
   assert.match(html,/id="coordinatorApiSettings"[^>]*aria-label="Abrir configurações do GPT"/);
   assert.match(css,/body\.orchestrator-focus \.app-shell\{grid-template-rows:98px minmax\(0,1fr\)\}/);
   assert.match(css,/body\.orchestrator-focus \.orchestration-navigation\{grid-column:1\/-1;grid-row:2;/);
@@ -797,6 +797,10 @@ test('project workspace presents Tasks and coordination without an App-owned GPT
   assert.match(orchestration,/workRailTitle'\)\.textContent='Tarefas do projeto'/);
   assert.match(orchestration,/newScopedWorkButton'\)\.textContent='＋ Nova tarefa'/);
   assert.match(orchestration,/call\('work_list'/);
+  assert.match(orchestration,/dedicatedScope=result\.projectScope\?\.mode==='dedicated'\?result\.projectScope:null/);
+  assert.match(orchestration,/dedicatedProject=dedicatedScope!==null/);
+  assert.match(orchestration,/node\.hidden=dedicatedProject/);
+  assert.match(orchestration,/\$\('projectSelect'\)\.disabled=dedicatedProject/);
   assert.match(orchestration,/let refreshPending=false,refreshRequested=false/);
   assert.match(orchestration,/while\(refreshRequested\)/);
   assert.match(orchestration,/await onScopeChange\(new Set\(works\.map\(w=>w\.id\)\)\)/);
@@ -822,7 +826,7 @@ test('coordinator shows a passive empty state and keeps mobile controls inside t
   assert.match(orchestration,/uncertainCommands/);
   assert.match(orchestration,/nada foi reenviado automaticamente/);
   assert.match(orchestration,/Nenhum registro neste projeto/);
-  assert.match(orchestration,/As tarefas e eventos aparecerão aqui quando forem registrados pelo Forge MCP/);
+  assert.match(orchestration,/As tarefas e eventos aparecerão aqui quando forem registrados pelo OrdaX MCP/);
   assert.doesNotMatch(orchestration,/Criar um site|Desenvolver um app|Planejar um projeto/);
   assert.match(orchestration,/GPT Web · disponível no aplicativo desktop/);
   assert.match(html,/id="coordinatorApiSettings"[^>]*>Ajustes</);
@@ -883,7 +887,7 @@ test('GPT-only settings omit external-model credentials and preserve connection 
   const html=fs.readFileSync(path.join(root,'desktop','ui.html'),'utf8');
   const main=fs.readFileSync(path.join(root,'desktop','main.mjs'),'utf8');
   const host=fs.readFileSync(path.join(root,'host','host-application.mjs'),'utf8');
-  assert.match(html,/GPT Web \+ Forge MCP/);
+  assert.match(html,/GPT Web \+ OrdaX MCP/);
   assert.doesNotMatch(html,/id="labSupervisorKeyInput"|id="chatgptPlanConnect"/);
   assert.doesNotMatch(main,/createGroqCoordinatorConversation|createGroqSupervisorPlanner|testGroqApiKey/);
   assert.doesNotMatch(host,/createHostGroqCredential|createChatGPTPlanConnection|const coordinator=null/);
@@ -1155,14 +1159,14 @@ test('late provider recovery refreshes both Electron and Host task views',()=>{
 });
 
 
-test('GPT intelligence is external to the passive App and Forge MCP owns project tools',()=>{
+test('GPT intelligence is external to the passive App and OrdaX MCP owns project tools',()=>{
   const host=fs.readFileSync(path.join(root,'host','host-application.mjs'),'utf8');
   const orchestratorUI=fs.readFileSync(path.join(root,'desktop','orchestrator-ui.mjs'),'utf8');
   assert.match(main,/const coordinatorChatStatus=\(\)=>/);
   assert.doesNotMatch(main,/createOrchestratorKernel\(\{[\s\S]{0,1600}\bprovider\s*:/);
   assert.doesNotMatch(main,/ownerDispatch/);
   assert.doesNotMatch(main,/const mcpApp='forge-mcp'|async function runTask\(|ordax:tasks:send/);
-  assert.doesNotMatch(orchestratorUI,/Conecte e selecione OrdaX MCP|forjador_send|proposal_send/);
+  assert.doesNotMatch(orchestratorUI,/forjador_send|proposal_send/);
   assert.doesNotMatch(main,/GROQ_API_KEY|createGroqCoordinatorConversation|supervisor:key:save/);
   assert.doesNotMatch(host,/GROQ_API_KEY|api\.groq\.com|createChatGPTPlanConnection/);
   assert.doesNotMatch(uiHtml,/labSupervisorKeySettings|chatgptPlanSettings|capabilityGroq/);

@@ -82,7 +82,7 @@ function mount(workbench) {
     const options = select ? [...select.options] : [];
     explorerCount.textContent = String(options.length);
     if (!options.length) {
-      explorerList.append(el('li', { class: 'fd-ide-empty', text: 'Nenhum arquivo aberto pelo Forge MCP ainda.' }));
+      explorerList.append(el('li', { class: 'fd-ide-empty', text: 'Nenhum arquivo aberto pelo OrdaX MCP ainda.' }));
       return;
     }
     const groups = new Map();
