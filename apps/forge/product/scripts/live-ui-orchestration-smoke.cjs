@@ -93,7 +93,7 @@ let cleanupFailurePhase=null;
     const providerSettings=await evaluate(`(()=>({selected:document.getElementById('settingsTabProviders').getAttribute('aria-selected'),
       key:!!document.getElementById('labSupervisorKeyInput'),
       gptWebLogin:!!document.getElementById('settingsOpenChatGptLogin'),
-      singleModel:document.getElementById('settingsPanelProviders')?.textContent?.includes('GPT Web + Forge MCP')}))()`);
+      singleModel:document.getElementById('settingsPanelProviders')?.textContent?.includes('GPT Web + OrdaX MCP')}))()`);
     if(providerSettings.selected!=='true'||providerSettings.key||!providerSettings.gptWebLogin||
       !providerSettings.singleModel)throw Error('global_settings_unavailable');
     await evaluate(`document.getElementById('settingsTabConnections').click()`);
