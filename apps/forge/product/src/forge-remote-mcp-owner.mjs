@@ -23,7 +23,7 @@ export function createForgeRemoteMcpOwner({
      typeof onMutation!=='function'||typeof authorizeFileRead!=='function'||
      typeof onOwnerIdentityBound!=='function'||
      !Array.isArray(allowedOperations)||
-     allowedOperations.length>FORGE_APP_MCP_OPERATIONS.length||
+     allowedOperations.length>FORGE_INTERNAL_APP_MCP_OPERATIONS.length||
      new Set(allowedOperations).size!==allowedOperations.length||
      allowedOperations.some(op=>!FORGE_INTERNAL_APP_MCP_OPERATIONS.includes(op)))
     throw Error('forge_remote_mcp_owner_ports_required');
@@ -146,6 +146,9 @@ const NODE_EDITION_OWNER_OPERATIONS=new Set([
 export const FORGE_NODE_EDITION_OWNER_REMOTE_MCP_OPERATIONS=Object.freeze(
   FORGE_APP_MCP_OPERATIONS.filter(op=>NODE_SQLITE_OPERATIONS.has(op)||
     NODE_EDITION_OWNER_OPERATIONS.has(op)));
+// Native Node Owner is an additive, grant-gated projection. Start from the
+// full internal catalog so physical workspace/file/terminal tools are present;
+// the runtime still publishes only operations backed by live native ports.
 export const FORGE_NODE_NATIVE_REMOTE_MCP_OPERATIONS=Object.freeze(
-  FORGE_APP_MCP_OPERATIONS.filter(op=>NODE_SQLITE_OPERATIONS.has(op)||
+  FORGE_INTERNAL_APP_MCP_OPERATIONS.filter(op=>NODE_SQLITE_OPERATIONS.has(op)||
     NODE_NATIVE_OPERATIONS.has(op)));
