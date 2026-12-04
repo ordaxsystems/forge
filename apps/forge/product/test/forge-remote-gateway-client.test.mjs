@@ -4,10 +4,22 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {createForgeProductSession,FORGE_SUPABASE_URL,FORGE_NATIVE_OAUTH_CLIENT_ID} from '../src/forge-product-session.mjs';
-import {ForgeRemoteGatewayClient,forgeRemoteCatalogDigest} from '../src/forge-remote-gateway-client.mjs';
+import {ForgeRemoteGatewayClient,forgeRemoteCatalogDigest,FORGE_REMOTE_GATEWAY_ORIGIN} from '../src/forge-remote-gateway-client.mjs';
 import {Store} from '../src/store.mjs';
+import {ORCHESTRATOR_TOOLS} from '../src/forge-contract.mjs';
 
 const subject='11111111-2222-4333-8444-555555555555';
+
+test('gateway control-plane uses the single canonical OrdaX MCP host',()=>{
+  assert.equal(FORGE_REMOTE_GATEWAY_ORIGIN,'https://mcp.ordax.com.br');
+});
+
+test('Forge App tool catalog avoids the OrdaX Runtime forge_status collision',()=>{
+  const status=ORCHESTRATOR_TOOLS.find(tool=>tool.operation==='status');
+  assert.equal(status?.name,'forge_app_status');
+  assert.equal(ORCHESTRATOR_TOOLS.some(tool=>tool.name==='forge_status'),false);
+  assert.equal(new Set(ORCHESTRATOR_TOOLS.map(tool=>tool.name)).size,ORCHESTRATOR_TOOLS.length);
+});
 function jwt({exp=Math.floor(Date.now()/1000)+3600,client_id,sub=subject}={}){
   const enc=value=>Buffer.from(JSON.stringify(value)).toString('base64url');
   return enc({alg:'RS256',typ:'JWT'})+'.'+enc({
