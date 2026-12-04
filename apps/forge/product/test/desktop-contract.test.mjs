@@ -946,7 +946,7 @@ test('new missions are local drafts and never silently start a GPT work conversa
   assert.notDeepEqual(FORGE_APP_LOOPBACK_MCP_OPERATIONS,FORGE_APP_MCP_OPERATIONS,
     'local Owner loopback and remote projection remain distinct');
   assert.match(packagedSmoke,/mission_draft_not_persisted/);
-  assert.match(packagedSmoke,/conversationCards!==2/);
+  assert.match(packagedSmoke,/conversationCards!==1/);
   assert.match(packagedSmoke,/phase='work_list_refresh'/);
   assert.match(packagedSmoke,/phase='coordinator_reopen'/);
   assert.match(packagedSmoke,/taskTitle'\)\.textContent==='Frente registrada pelo App'/);
