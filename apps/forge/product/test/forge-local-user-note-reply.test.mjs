@@ -8,7 +8,7 @@ test('Workbench labels pending and linked requests without inventing GPT deliver
   const ui=readFileSync(new URL('../desktop/forge-workbench-panels.mjs',import.meta.url),'utf8');
   assert.match(ui,/entry\.replyState==='answered'/);
   assert.match(ui,/Aguardando resposta vinculada/);
-  assert.match(ui,/Resposta vinculada pelo Forge MCP/);
+  assert.match(ui,/Resposta vinculada pelo OrdaX MCP/);
   assert.match(ui,/userNoteInbox/);
   assert.match(ui,/solicitação\(ões\) aguardando resposta vinculada/);
   assert.doesNotMatch(ui,/innerHTML\s*=/);
