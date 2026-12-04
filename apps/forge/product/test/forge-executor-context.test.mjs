@@ -34,9 +34,11 @@ test('canonical instructions reference only real typed MCP tool names, never inv
   assert.doesNotMatch(JSON.stringify(FORGE_EXECUTOR_PROTOCOL),/\bGroq\b/i);
   assert.doesNotMatch(FORGE_MCP_INSTRUCTIONS,/\bGroq\b/i);
   assert.doesNotMatch(FORGE_SCOPED_MCP_INSTRUCTIONS,/\bGroq\b/i);
-  assert.match(FORGE_MCP_INSTRUCTIONS,/GPT is the intelligence layer/);
-  assert.match(FORGE_MCP_INSTRUCTIONS,/Forge MCP owns authorized project tools, claims, memory and receipts/);
-  assert.match(FORGE_MCP_INSTRUCTIONS,/Forge App passively stores and presents canonical state/);
+  assert.match(FORGE_EXECUTOR_PROTOCOL.roles.gpt,/intelligence/);
+  assert.match(FORGE_MCP_INSTRUCTIONS,/The user works through GPT chats connected to the single canonical OrdaX MCP entry/);
+  assert.match(FORGE_MCP_INSTRUCTIONS,/Platform owns public OAuth, instance routing and remote dispatch/);
+  assert.match(FORGE_MCP_INSTRUCTIONS,/Forge App remains owner of project semantics, Tasks, claims, memory, receipts and canonical Store state/);
+  assert.match(FORGE_MCP_INSTRUCTIONS,/single canonical OrdaX MCP entry/);
   assert.match(scoped,/never (?:grants a lease|grants a claim)/);
   assert.match(scoped,/never (?:wakes|wake)/i);
   assert.match(scoped,/never (?:triggers a notification|trigger a notification)/i);
@@ -67,6 +69,17 @@ test('Forge exposes project context without granting filesystem access or inferr
     /orchestrator_project_unavailable|orchestrator_access_denied/);
   const foreign={...context,actorId:'other'};
   await assert.rejects(service.invoke(foreign,'project_context',{projectId:id}),/orchestrator_access_denied/);
+});
+
+test('ChatGPT uses the single public OrdaX MCP entry while Forge owns its tool catalog and Task state',()=>{
+  assert.equal(FORGE_EXECUTOR_PROTOCOL.guidanceOnly,true);
+  assert.match(FORGE_EXECUTOR_PROTOCOL.roles.user,/canonical OrdaX MCP entry/);
+  assert.match(FORGE_EXECUTOR_PROTOCOL.roles.gpt,/Forge-owned tools projected through the canonical OrdaX MCP entry/);
+  assert.match(FORGE_MCP_INSTRUCTIONS,/single canonical OrdaX MCP entry/);
+  assert.match(FORGE_MCP_INSTRUCTIONS,/Platform owns public OAuth/);
+  assert.match(FORGE_MCP_INSTRUCTIONS,/Forge App remains owner of project semantics/);
+  assert.match(FORGE_MCP_INSTRUCTIONS,/does not replace the required per-repository Owner port or grant/);
+  assert.doesNotMatch(FORGE_MCP_INSTRUCTIONS,/register a separate Forge MCP/);
 });
 
 test('Forge MCP advertises its operating protocol as discovery, not as a new grant',async t=>{
@@ -102,11 +115,13 @@ test('all Forge context surfaces share one operational discipline without confer
   assert.equal(FORGE_EXECUTOR_PROTOCOL.safety.modelCanCreateGrants,false);
 });
 
-test('every GPT using Forge MCP evaluates and surfaces continuous improvements without authority escalation',()=>{
+test('every GPT using Forge-owned tools evaluates and records continuous improvements within owner gates',()=>{
   const rule=FORGE_EXECUTION_DISCIPLINE.find(x=>x.startsWith('Continuously improve Forge'));
   assert.ok(rule);
   assert.match(rule,/standing responsibility of every GPT/i);
   assert.match(rule,/Every GPT must surface non-duplicate proposals/);
+  assert.match(rule,/canonical OrdaX MCP projection/);
+  assert.match(rule,/non-duplicate proposals/);
   assert.match(rule,/existing Task, project memory or handoff/);
   assert.match(rule,/low-risk and reversible/);
   assert.match(rule,/active Task claim, repository owner, CAS and grants/);
@@ -117,10 +132,11 @@ test('every GPT using Forge MCP evaluates and surfaces continuous improvements w
   assert.ok(FORGE_EXECUTOR_PROTOCOL.workLoop.some(step=>step.startsWith('6 Evolve:')));
   assert.ok(FORGE_MCP_INSTRUCTIONS.includes(rule));
   assert.ok(FORGE_SCOPED_MCP_INSTRUCTIONS.includes(rule));
+  assert.equal(FORGE_EXECUTOR_PROTOCOL.guidanceRevision,'2026-12-04.2');
 });
 
 test('visual MCP guidance requires the exact operation to be present in the live catalog',()=>{
-  assert.equal(FORGE_EXECUTOR_PROTOCOL.guidanceRevision,'2026-12-04.1');
+  assert.equal(FORGE_EXECUTOR_PROTOCOL.guidanceRevision,'2026-12-04.2');
   assert.ok(FORGE_EXECUTOR_PROTOCOL.flow.includes(FORGE_VISUAL_TOOL_DISCIPLINE));
   assert.ok(FORGE_MCP_INSTRUCTIONS.includes(FORGE_VISUAL_TOOL_DISCIPLINE));
   assert.ok(FORGE_SCOPED_MCP_INSTRUCTIONS.includes(FORGE_VISUAL_TOOL_DISCIPLINE));

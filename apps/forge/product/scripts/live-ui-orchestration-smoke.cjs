@@ -12,6 +12,7 @@ const scenarioReasons=new Set([
   'mission_draft_not_persisted','workspace_grant_absence_not_visible','coordinator_workspace_layout_missing',
   'retired_model_api_exposed','prepare_action_unavailable','mcp_initialization_failed',
   'native_mcp_state_mismatch','work_conversation_layout_failed',
+  'app_project_work_creation_policy_mismatch','scoped_work_controls_unavailable','ui_condition_timeout',
   'lab_e2e_multiple_visible_app_windows','lab_e2e_multiple_app_windows',
   'lab_e2e_provider_fallback_not_app_test','lab_e2e_profile_proof_unavailable','lab_e2e_profile_mismatch',
   'lab_e2e_app_mode_not_ready','lab_e2e_app_mode_required',
@@ -23,6 +24,7 @@ let scenarioFailurePhase=null;
 let cleanupFailurePhase=null;
 (async()=>{
   const {ORCHESTRATOR_TOOLS}=await import('../src/forge-contract.mjs');
+  const {FORGE_APP_LOOPBACK_MCP_OPERATIONS}=await import('../src/forge-loopback-mcp.mjs');
   phase='app_start';
   const tab=await waitForLabUiTarget();
   const ws=new WebSocket(tab.webSocketDebuggerUrl);
@@ -35,6 +37,10 @@ let cleanupFailurePhase=null;
     pending.set(id,{resolve,reject,timer});
     ws.send(JSON.stringify({id,method:'Runtime.evaluate',params:{expression,awaitPromise:true,returnByValue:true}}));
   });
+  // Wait for the real App module to finish registering its synchronous UI listeners.
+  const wait=expression=>evaluate(`(async()=>{for(let n=0;n<100;n++){
+    const value=await (${expression});if(value)return value;
+    await new Promise(r=>setTimeout(r,100));}throw Error('ui_condition_timeout');})()`);
   try {
     await new Promise((resolve,reject)=>{ws.onopen=resolve;ws.onerror=()=>reject(Error('socket_unavailable'));});
     ws.onmessage=event=>{
@@ -46,6 +52,8 @@ let cleanupFailurePhase=null;
     };
     phase='app_ready';
     await waitForLabAppMode(evaluate);
+    phase='app_ui_initialized';
+    await wait("document.documentElement.dataset.forgeUiReady==='true'");
     const proof=await evaluate('window.ordax.labBuildProof()');
     if(proof?.verified!==true||proof.sourceCommit!==process.env.ORDAX_LAB_E2E_EXPECTED_COMMIT)
       throw Error('runtime_identity_mismatch');
@@ -53,17 +61,31 @@ let cleanupFailurePhase=null;
     const before=await evaluate(`(async()=>({status:await window.ordax.orchestratorInvoke('status'),
       projects:(await window.ordax.orchestratorInvoke('projects_list')).projects.length,
       taskCount:(await window.ordax.listTasks()).length,
-      analysisButton:!!document.getElementById('analyzeWorks'),
-      analysisDisabled:document.getElementById('analyzeWorks')?.disabled,
-      prepareDisabled:document.getElementById('prepareWork')?.disabled,
+      analysisBlocked:!document.getElementById('analyzeWorks')||document.getElementById('analyzeWorks').disabled,
+      prepareBlocked:!document.getElementById('prepareWork')||document.getElementById('prepareWork').disabled,
       proposalsPresent:!!document.getElementById('coordinatorProposals'),
       analysisHint:document.getElementById('analysisScopeHint')?.textContent||''}))()`);
-    if(before.projects!==0||before.taskCount!==0||before.status.analysisAvailable!==true||
-      before.status.analysisMode!=='app_owned'||Object.hasOwn(before.status,'coordinatorAvailable')||
-      before.status.autonomousExecution!==false||!before.analysisButton||before.analysisDisabled!==true||
-      !before.analysisHint.includes('Análise por IA externa foi removida')||before.prepareDisabled!==true||!before.proposalsPresent)throw Error('fresh_disabled_profile_required');
+    const safeStatus=before.status&&typeof before.status==='object'?before.status:{};
+    const freshProfileDiagnostics={projects:before.projects,taskCount:before.taskCount,
+      analysisAvailable:safeStatus.analysisAvailable===true,
+      analysisMode:typeof safeStatus.analysisMode==='string'?safeStatus.analysisMode:null,
+      coordinatorAvailable:safeStatus.coordinatorAvailable===true,
+      autonomousExecution:safeStatus.autonomousExecution===true,
+      supervisorEnabled:safeStatus.supervisorEnabled===true,
+      analysisBlocked:before.analysisBlocked===true,prepareBlocked:before.prepareBlocked===true,
+      proposalsPresent:before.proposalsPresent===true,
+      analysisHintMatches:before.analysisHint.includes('diagnóstico lê somente estado local e recibos')};
+    if(!before.status||typeof before.status!=='object'||before.projects!==0||before.taskCount!==0||
+      safeStatus.autonomousExecution===true||safeStatus.supervisorEnabled===true||
+      safeStatus.coordinatorAvailable===true||!freshProfileDiagnostics.analysisBlocked||
+      !freshProfileDiagnostics.analysisHintMatches||!freshProfileDiagnostics.prepareBlocked||
+      !freshProfileDiagnostics.proposalsPresent){
+      console.error(JSON.stringify({schema:'ordax.lab.packaged-orchestration-diagnostic.v1',phase:'fresh_profile',diagnostics:freshProfileDiagnostics}));
+      throw Error('fresh_disabled_profile_required');
+    }
     phase='global_settings_without_project';
     await evaluate(`document.getElementById('openAppSettings').click()`);
+    await wait("document.getElementById('appSettingsDialog')?.open===true");
     const globalSettings=await evaluate(`(()=>{
       const dialog=document.getElementById('appSettingsDialog');
       const tabs=[...document.querySelectorAll('[data-settings-tab]')];
@@ -72,19 +94,27 @@ let cleanupFailurePhase=null;
         tabs:tabs.map(tab=>tab.dataset.settingsTab),selected:tabs.find(tab=>tab.getAttribute('aria-selected')==='true')?.dataset.settingsTab};
     })()`);
     if(!globalSettings.open||globalSettings.title!=='Configurações'||globalSettings.projectSelected||
-      globalSettings.tabs.join(',')!=='general,providers,connections'||globalSettings.selected!=='general')
+      globalSettings.tabs.join(',')!=='general,providers,connections'||globalSettings.selected!=='general'){
+      process.stderr.write(JSON.stringify({schema:'ordax.lab.packaged-orchestration-diagnostic.v1',
+        phase,step:'general_tab',diagnostics:globalSettings})+'\n');
       throw Error('global_settings_unavailable');
+    }
     await evaluate(`document.getElementById('settingsTabProviders').click()`);
+    await wait("document.getElementById('settingsTabProviders')?.getAttribute('aria-selected')==='true'");
     const providerSettings=await evaluate(`(()=>({selected:document.getElementById('settingsTabProviders').getAttribute('aria-selected'),
       key:!!document.getElementById('labSupervisorKeyInput'),
       gptWebLogin:!!document.getElementById('settingsOpenChatGptLogin'),
-      singleModel:document.getElementById('settingsPanelProviders')?.textContent?.includes('GPT Web + Forge MCP')}))()`);
+      singleModel:document.getElementById('settingsPanelProviders')?.textContent?.includes('GPT Web + OrdaX MCP')}))()`);
     if(providerSettings.selected!=='true'||providerSettings.key||!providerSettings.gptWebLogin||
-      !providerSettings.singleModel)throw Error('global_settings_unavailable');
+      !providerSettings.singleModel){
+      process.stderr.write(JSON.stringify({schema:'ordax.lab.packaged-orchestration-diagnostic.v1',
+        phase,step:'providers_tab',diagnostics:providerSettings})+'\n');
+      throw Error('global_settings_unavailable');
+    }
     await evaluate(`document.getElementById('settingsTabConnections').click()`);
-    if(!(await evaluate(`document.getElementById('settingsPanelConnections').hidden===false`)))throw Error('global_settings_unavailable');
+    await wait("document.getElementById('settingsPanelConnections')?.hidden===false");
     await evaluate(`document.getElementById('settingsDone').click()`);
-    await evaluate(`(()=>{if(document.getElementById('appSettingsDialog').open)throw Error('global_settings_unavailable')})()`);
+    await wait("document.getElementById('appSettingsDialog')?.open===false");
     phase='mission_create';
     await evaluate(`(()=>{
       document.getElementById('projectSetup').open=true;
@@ -92,9 +122,7 @@ let cleanupFailurePhase=null;
       document.getElementById('projectObjective').value='Criar missão isolada sem enviar ao provedor';
       document.getElementById('newProjectForm').requestSubmit();
     })()`);
-    const wait=expression=>evaluate(`(async()=>{for(let n=0;n<80;n++){
-      const value=await (${expression});if(value)return value;
-      await new Promise(r=>setTimeout(r,100));}throw Error('ui_condition_timeout');})()`);
+
     phase='mission_project_selected';
     const projectId=await wait("document.getElementById('projectSelect').value");
     await wait("document.getElementById('activeProjectName').textContent==='Projeto E2E isolado'");
@@ -144,13 +172,23 @@ let cleanupFailurePhase=null;
       !workspace.evidence.includes('Nenhum snapshot verificado'))
       throw Error('workspace_grant_absence_not_visible');
     phase='coordinator_create';
-    await evaluate(`(()=>{
-      document.getElementById('newOrchestratorForm').closest('details').open=true;
-      document.getElementById('orchestratorName').value='Coordenador E2E';
-      document.getElementById('missionInput').value='Analisar somente este projeto';
-      document.getElementById('newOrchestratorForm').requestSubmit();
+    // The packaged App is intentionally passive: it no longer exposes a
+    // manual coordinator form. mission_create above atomically created the
+    // sole coordinator and first Work. Verify that canonical result and open
+    // its real navigation entry instead of exercising retired DOM controls.
+    const coordinatorReady=await evaluate(`(async()=>{
+      const p=document.getElementById('projectSelect').value;
+      const coordinators=(await window.ordax.orchestratorInvoke('orchestrators_list',{projectId:p})).orchestrators;
+      const selected=document.getElementById('orchestratorSelect');
+      return {count:coordinators.length,id:coordinators[0]?.id,
+        selected:coordinators[0]?.id===selected.value,
+        nav:[...document.querySelectorAll('#orchestratorNavList button')].some(b=>
+          b.dataset.orchestratorId===coordinators[0]?.id)};
     })()`);
-    await wait("document.getElementById('orchestratorSelect').value && !document.getElementById('orchestrationPanel').hidden");
+    if(coordinatorReady.count!==1||!coordinatorReady.id||!coordinatorReady.selected||
+      !coordinatorReady.nav)throw Error('coordinator_workspace_layout_missing');
+    await evaluate(`document.querySelector('#orchestratorNavList button.active')?.click()`);
+    await wait("!document.getElementById('orchestrationPanel').hidden");
     const coordinatorLayout=await evaluate(`(()=>({focus:document.body.classList.contains('orchestrator-focus'),rail:!document.getElementById('orchestratorWorkRail').hidden,selected:[...document.querySelectorAll('#orchestratorNavList button')].some(b=>b.getAttribute('aria-pressed')==='true')}))()`);
     if(!coordinatorLayout.focus||!coordinatorLayout.rail||!coordinatorLayout.selected)throw Error('coordinator_workspace_layout_missing');
     phase='gpt_only_model_contract';
@@ -173,16 +211,22 @@ let cleanupFailurePhase=null;
         analysisAvailable:(await window.ordax.orchestratorInvoke('status')).analysisAvailable===true,
         analysisMode:(await window.ordax.orchestratorInvoke('status')).analysisMode,
         scopedWorkCount:document.querySelectorAll('#orchestratorWorks .work-card').length,
-        analysisDisabled:document.getElementById('analyzeWorks')?.disabled===true,
-        prepareBlocked:document.getElementById('prepareWork')?.disabled===true
+        analysisDisabled:!document.getElementById('analyzeWorks')||document.getElementById('analyzeWorks').disabled===true,
+        prepareBlocked:!document.getElementById('prepareWork')||document.getElementById('prepareWork').disabled===true
       };
     })()`);
-    if(!gptOnly?.keyRoutesAbsent||!gptOnly?.modelRoutesAbsent||
+    // mission_create owns the sole first Work draft. It must remain visible
+    // without enabling an App-owned GPT dispatcher or any legacy model route.
+    const gptOnlyInvalid=!gptOnly?.keyRoutesAbsent||!gptOnly?.modelRoutesAbsent||
       !gptOnly.gptWebLoginPresent||!gptOnly.keyInputAbsent||
       gptOnly.provider!=='chatgpt_web'||gptOnly.legacyConfigured!==false||
-      !gptOnly.groqFlagAbsent||!gptOnly.analysisAvailable||gptOnly.analysisMode!=='app_owned'||
-      gptOnly.scopedWorkCount!==0||!gptOnly.analysisDisabled||!gptOnly.prepareBlocked)
+      !gptOnly.groqFlagAbsent||gptOnly.analysisAvailable!==false||gptOnly.analysisMode!=='gpt_via_forge_mcp'||
+      gptOnly.scopedWorkCount!==1||!gptOnly.analysisDisabled||!gptOnly.prepareBlocked;
+    if(gptOnlyInvalid){
+      console.error(JSON.stringify({schema:'ordax.lab.packaged-gpt-only-diagnostic.v1',
+        phase:'gpt_only_model_contract',diagnostics:gptOnly}));
       throw Error('retired_model_api_exposed');
+    }
     phase='mcp_work_create';
     const summary=await evaluate(`(async()=>{
       const p=document.getElementById('projectSelect').value;
@@ -212,17 +256,43 @@ let cleanupFailurePhase=null;
       const missionWork=works.works.find(work=>work.title==='Primeira frente');
       const missionTask=missionWork?await api.getTask(missionWork.id):null;
       return {projectId:p,toolCount:catalog.result.tools.length,
+        // The canonical contract exposes continuity and proposal inspection as read-only MCP tools.
         continuationAvailable:catalog.result.tools.some(t=>t.name==='forge_continuity_status'&&t.annotations?.readOnlyHint===true)&&
-          catalog.result.tools.some(t=>t.name==='forge_continuity_proposals_set'&&t.annotations?.readOnlyHint===false),
+          catalog.result.tools.some(t=>t.name==='forge_proposals_list'&&t.annotations?.readOnlyHint===true),
         commandSucceeded:first.status==='succeeded',rendererMcpWriteBlocked,
         idempotent:JSON.stringify(first)===JSON.stringify(repeated),
         workCount:works.works.length,workId:works.works[0]?.id,coordinatorMessages:messages.messages.length,
         missionDraftPreserved:missionTask?.draft==='Criar missão isolada sem enviar ao provedor'&&missionTask?.draft_revision===1};
     })()`);
     // Native Forjador sends stay UI-only; MCP cannot recursively send to GPT.
-    if(summary.projectId!==projectId||summary.toolCount!==ORCHESTRATOR_TOOLS.filter(tool=>tool.operation!=='forjador_send').length||!summary.continuationAvailable||!summary.commandSucceeded||!summary.rendererMcpWriteBlocked||
-      !summary.idempotent||summary.workCount!==2||!summary.missionDraftPreserved||summary.coordinatorMessages!==0)
+    const nativeMcpDiagnostic={
+      projectScopeMatches:summary.projectId===projectId,
+      toolCount:summary.toolCount,
+      // This IPC tests the trusted renderer's full local protocol catalog (98 schemas).
+      // The Owner loopback MCP remains the narrower 91-operation catalog, covered
+      // separately by forge-loopback-mcp.test.mjs and its capability-filter checks.
+      expectedToolCount:ORCHESTRATOR_TOOLS.length,
+      ownerLoopbackToolCount:FORGE_APP_LOOPBACK_MCP_OPERATIONS.length,
+      expectedOwnerLoopbackToolCount:91,
+      continuationAvailable:summary.continuationAvailable===true,
+      commandSucceeded:summary.commandSucceeded===true,
+      rendererMcpWriteBlocked:summary.rendererMcpWriteBlocked===true,
+      idempotent:summary.idempotent===true,
+      workCount:summary.workCount,
+      missionDraftPreserved:summary.missionDraftPreserved===true,
+      coordinatorMessages:summary.coordinatorMessages
+    };
+    if(!nativeMcpDiagnostic.projectScopeMatches||
+      nativeMcpDiagnostic.toolCount!==nativeMcpDiagnostic.expectedToolCount||
+      nativeMcpDiagnostic.ownerLoopbackToolCount!==nativeMcpDiagnostic.expectedOwnerLoopbackToolCount||
+      !nativeMcpDiagnostic.continuationAvailable||!nativeMcpDiagnostic.commandSucceeded||
+      !nativeMcpDiagnostic.rendererMcpWriteBlocked||!nativeMcpDiagnostic.idempotent||
+      nativeMcpDiagnostic.workCount!==2||!nativeMcpDiagnostic.missionDraftPreserved||
+      nativeMcpDiagnostic.coordinatorMessages!==0){
+      console.error(JSON.stringify({schema:'ordax.lab.packaged-native-mcp-diagnostic.v1',
+        phase:'mcp_work_create',diagnostics:nativeMcpDiagnostic}));
       throw Error('native_mcp_state_mismatch');
+    }
     phase='work_list_refresh';
     await wait("[...document.querySelectorAll('#tasks .task strong')].some(n=>n.textContent==='Frente registrada pelo App')");
     phase='work_open';
@@ -231,20 +301,28 @@ let cleanupFailurePhase=null;
     phase='coordinator_reopen';
     await evaluate(`document.querySelector('#orchestratorNavList button.active').click()`);
     await wait("!document.getElementById('orchestrationPanel').hidden && document.getElementById('taskPanel').classList.contains('hidden')");
-    phase='scoped_work_create';
-    await evaluate(`document.getElementById('newScopedWorkButton').click()`);
-    await wait("document.getElementById('newScopedWorkDetails').open");
-    await evaluate(`(()=>{document.getElementById('scopedWorkTitle').value='Frente criada pela interface';document.getElementById('newScopedWorkForm').requestSubmit()})()`);
-    await wait("document.querySelectorAll('#orchestratorWorks .work-card').length===2 && !document.getElementById('taskPanel').classList.contains('hidden') && document.getElementById('taskTitle').textContent==='Frente criada pela interface'");
-    const layoutResult=await evaluate(`(()=>({openedWork:document.getElementById('taskTitle').textContent,
-      projectItems:document.querySelectorAll('#projectNavList button').length,
-      orchestratorItems:document.querySelectorAll('#orchestratorNavList button').length,
-      conversationCards:document.querySelectorAll('#orchestratorWorks .work-card').length,
-      analysisDisabled:document.getElementById('analyzeWorks').disabled}))()`);
-    phase='final_layout_verify';
-    if(layoutResult.openedWork!=='Frente criada pela interface'||layoutResult.conversationCards!==2||
-      layoutResult.analysisDisabled!==true)
-      throw Error('work_conversation_layout_failed');
+    phase='app_project_work_creation_policy';
+    // This E2E uses a fresh staged profile without Owner credentials or the
+    // explicit native-Owner launch flags. It must stay in ordinary App mode:
+    // manual project/Work controls remain available. Dedicated-project mode
+    // is verified separately by the Owner/edition contracts and UI policy.
+    const appProjectControls=await evaluate(`(async()=>{
+      const projects=await window.ordax.orchestratorInvoke('projects_list');
+      return {
+        dedicatedScope:projects.projectScope?.mode==='dedicated',
+        dedicatedDashboard:document.body.classList.contains('forge-dedicated-dashboard'),
+        buttonHidden:document.getElementById('newScopedWorkButton')?.hidden===true,
+        detailsHidden:document.getElementById('newScopedWorkDetails')?.hidden===true,
+        projectSelectDisabled:document.getElementById('projectSelect')?.disabled===true
+      };
+    })()`);
+    if(appProjectControls.dedicatedScope||appProjectControls.dedicatedDashboard||
+       appProjectControls.buttonHidden||appProjectControls.detailsHidden||
+       appProjectControls.projectSelectDisabled){
+      console.error(JSON.stringify({schema:'ordax.lab.app-project-work-policy-diagnostic.v1',
+        phase:'app_project_work_creation_policy',diagnostics:appProjectControls}));
+      throw Error('app_project_work_creation_policy_mismatch');
+    }
     phase='project_switch_real';
     // On the same packaged Electron profile, create a second project with
     // the actual sidebar command and return to the first via its visible row.
@@ -288,6 +366,37 @@ let cleanupFailurePhase=null;
     })()`);
     if(!Array.isArray(alternateWorks)||alternateWorks.length!==0)
       throw Error('project_switch_not_isolated'); // Blank GPT-first project creates no Work or Run.
+    phase='scoped_work_controls';
+    const scopedControls=await evaluate(`(()=>({
+      buttonVisible:!!document.getElementById('newScopedWorkButton')&&!document.getElementById('newScopedWorkButton').hidden,
+      detailsVisible:!!document.getElementById('newScopedWorkDetails')&&!document.getElementById('newScopedWorkDetails').hidden,
+      title:!!document.getElementById('scopedWorkTitle'),form:!!document.getElementById('newScopedWorkForm')
+    }))()`);
+    if(!scopedControls.buttonVisible||!scopedControls.detailsVisible||!scopedControls.title||!scopedControls.form){
+      console.error(JSON.stringify({schema:'ordax.lab.scoped-work-controls.v1',diagnostics:scopedControls}));
+      throw Error('scoped_work_controls_unavailable');
+    }
+    phase='scoped_work_open_form';
+    await evaluate(`document.getElementById('newScopedWorkButton').click()`);
+    await wait("document.getElementById('newScopedWorkDetails')?.open===true");
+    phase='scoped_work_submit';
+    await evaluate(`(()=>{
+      const title=document.getElementById('scopedWorkTitle'),form=document.getElementById('newScopedWorkForm');
+      if(!title||!form)throw Error('scoped_work_controls_unavailable');
+      title.value='Frente criada pela interface';form.requestSubmit();
+    })()`);
+    phase='scoped_work_wait_created';
+    await wait("document.querySelectorAll('#orchestratorWorks .work-card').length===1 && document.getElementById('taskPanel')?.classList.contains('hidden')===false && document.getElementById('taskTitle')?.textContent==='Frente criada pela interface'");
+    const layoutResult=await evaluate(`(()=>({openedWork:document.getElementById('taskTitle')?.textContent,
+      projectItems:document.querySelectorAll('#projectNavList button').length,
+      orchestratorItems:document.querySelectorAll('#orchestratorNavList button').length,
+      conversationCards:document.querySelectorAll('#orchestratorWorks .work-card').length,
+      analysisDisabled:!document.getElementById('analyzeWorks')||document.getElementById('analyzeWorks').disabled}))()`);
+    phase='final_layout_verify';
+    if(layoutResult.openedWork!=='Frente criada pela interface'||layoutResult.conversationCards!==1||
+      layoutResult.analysisDisabled!==true)
+      throw Error('work_conversation_layout_failed');
+
     phase='project_switch_return_first';
     // Project notifications may rebuild the sidebar after the previous
     // asynchronous work_list call. Choose the exact project's real button,
@@ -311,10 +420,10 @@ let cleanupFailurePhase=null;
       return {first:first.map(w=>w.title),
         otherVisible:[...document.querySelectorAll('#projectNavList button')].some(b=>b.dataset.projectId==='${secondProjectId}')};
     })()`);
-    if(!Array.isArray(restored?.first)||restored.first.length!==3||
+    if(!Array.isArray(restored?.first)||restored.first.length!==2||
       !restored.first.includes('Primeira frente')||
       !restored.first.includes('Frente registrada pelo App')||
-      !restored.first.includes('Frente criada pela interface')||!restored.otherVisible)
+      restored.first.includes('Frente criada pela interface')||!restored.otherVisible)
       throw Error('project_switch_lost_scoped_work');
     successReport={schema:'ordax.lab.orchestration-app-e2e.v1',ok:true,
       appMode:true,runtimeVerified:true,toolCount:summary.toolCount,sharedStateVerified:true,

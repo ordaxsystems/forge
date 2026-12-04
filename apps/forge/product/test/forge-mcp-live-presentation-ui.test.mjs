@@ -7,7 +7,7 @@ test('same Forge dashboard has opt-in GPT navigation and no second presentation 
   const html=read('../desktop/ui.html');
   const ui=read('../desktop/orchestrator-ui.mjs');
   const css=read('../desktop/ui.css');
-  assert.match(html,/aria-label="Última apresentação solicitada pelo Forge MCP"/);
+  assert.match(html,/aria-label="Última apresentação solicitada pelo OrdaX MCP"/);
   assert.match(html,/id="fdPresentationFollow"[^>]*checked/);
   assert.match(html,/id="fdPresentationStatus"/);
   assert.match(ui,/call\('project_activity',\{projectId:requestedProject\}\)/);

@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {randomUUID,randomBytes,createHmac} from 'node:crypto';
 import {PassThrough} from 'node:stream';
+import {Store} from '../src/store.mjs';
+import {createOrchestratorKernel} from '../src/orchestrator-kernel.mjs';
 import {createOrchestratorRuntimeBridge,attachOrchestratorRuntimePipes,
   canonicalHostJson,RUNTIME_BRIDGE_SCHEMA,resolveOrchestratorRuntimeTransport} from '../src/orchestrator-runtime-bridge.mjs';
 
@@ -26,6 +28,67 @@ function fixture(onInvoke,{capability='forge.app_read'}={}){
   return {bridge,bootstrap,request,reads:()=>reads,advance:ms=>now+=ms};
 }
 
+test('Runtime read bridge preserves the App-created two-project Work boundary',async t=>{
+  const store=new Store(':memory:');
+  t.after(()=>store.close());
+  let runtimeBridge=null,localContext=null;
+  const kernel=createOrchestratorKernel({store,
+    authorize:({context,operation})=>context===localContext||
+      runtimeBridge?.allows(context,operation)===true});
+  localContext=kernel.context;
+  const first=await kernel.service.invoke(localContext,'mission_create',{
+    requestId:'runtime_shared_first',name:'Projeto E2E isolado',
+    mission:'Criar missão isolada sem enviar ao provedor'
+  });
+  const second=await kernel.service.invoke(localContext,'project_quick_create',{
+    requestId:'runtime_shared_second',creationNonce:'runtime_shared_second'
+  });
+  await kernel.service.invoke(localContext,'project_rename',{
+    requestId:'runtime_shared_rename',projectId:second.result.projectId,
+    name:'Segundo projeto E2E'
+  });
+  const uiWork=await kernel.service.invoke(localContext,'work_create',{
+    requestId:'runtime_shared_ui_work',projectId:second.result.projectId,
+    orchestratorId:second.result.orchestratorId,title:'Frente criada pela interface'
+  });
+  const build={verified:true,status:'verified',sourceCommit:'a'.repeat(40),contentDigest:'b'.repeat(64)};
+  const profileFingerprint='c'.repeat(64),key=randomBytes(32),sessionId=randomUUID(),expiresAt=Date.now()+120000;
+  runtimeBridge=createOrchestratorRuntimeBridge({service:kernel.service,
+    workspaceSessionId:store.getWorkspaceSession().id,buildProof:build,profileFingerprint});
+  t.after(()=>runtimeBridge?.close());
+  const bootstrap={schema:RUNTIME_BRIDGE_SCHEMA,type:'bootstrap',sessionId,
+    key:key.toString('base64'),ownerUserId:randomUUID(),clientId:'oauth-ci-host-fixture',
+    deviceId:randomUUID(),grantId:randomUUID(),capability:'forge.app_read',expiresAt,
+    expectedCommit:build.sourceCommit,expectedDigest:build.contentDigest,expectedProfile:profileFingerprint};
+  assert.equal((await runtimeBridge.handle(bootstrap)).type,'ready');
+  const read=async(operation,input={})=>{
+    const body={schema:RUNTIME_BRIDGE_SCHEMA,sessionId,id:randomUUID(),operation,input,
+      issuedAt:Date.now(),expiresAt:Math.min(Date.now()+20000,expiresAt)};
+    return runtimeBridge.handle({...body,
+      signature:createHmac('sha256',key).update(canonicalHostJson(body)).digest('hex')});
+  };
+  const listed=await read('projects_list');
+  assert.equal(listed.ok,true,listed.error);
+  const projects=listed.result.projects;
+  assert.equal(projects.length,2);
+  const original=projects.find(project=>project.name==='Projeto E2E isolado');
+  const alternate=projects.find(project=>project.name==='Segundo projeto E2E');
+  assert.ok(original);assert.ok(alternate);assert.notEqual(original.id,alternate.id);
+  assert.equal(original.id,first.result.projectId);
+  assert.equal(alternate.id,second.result.projectId);
+  const originalWorks=await read('work_list',{projectId:original.id});
+  assert.equal(originalWorks.ok,true,originalWorks.error);
+  assert.deepEqual(originalWorks.result.works.map(work=>work.title),['Primeira frente']);
+  const alternateWorks=await read('work_list',{projectId:alternate.id});
+  assert.equal(alternateWorks.ok,true,alternateWorks.error);
+  assert.equal(alternateWorks.result.works.length,1);
+  const scoped=alternateWorks.result.works[0];
+  assert.equal(scoped.id,uiWork.result.taskId);
+  assert.equal(scoped.title,'Frente criada pela interface');
+  assert.equal(scoped.provider_segments,0);
+  assert.equal(scoped.latest_run_status,null);
+  assert.equal(scoped.running_runs,0);
+});
 test('host bootstrap requires the exact attested App and profile before exposing any state',async()=>{
   const f=fixture();
   assert.equal((await f.bridge.handle({...f.bootstrap,expectedProfile:'d'.repeat(64)})).error,'host_bootstrap_rejected');

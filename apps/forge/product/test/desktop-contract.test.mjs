@@ -5,6 +5,8 @@ import path from 'node:path';
 import {createRequire} from 'node:module';
 import {resolveProjectOnboardingMission,describeExecutionMonitor,describeUncertainReceiptNotice} from '../desktop/orchestrator-ui.mjs';
 import {PRODUCT_NAME,PRODUCT_SHORT_NAME} from '../src/product-brand.mjs';
+import {FORGE_APP_MCP_OPERATIONS,FORGE_APP_LOOPBACK_MCP_OPERATIONS,
+  FORGE_INTERNAL_APP_MCP_OPERATIONS} from '../src/forge-loopback-mcp.mjs';
 const root = path.resolve(import.meta.dirname, '..');
 const pkg = JSON.parse(fs.readFileSync(path.join(root,'package.json'),'utf8'));
 const bootstrap = JSON.parse(fs.readFileSync(path.join(root,'..','package.json'),'utf8'));
@@ -20,6 +22,7 @@ const ui = fs.readFileSync(path.join(root,'desktop','ui.js'),'utf8');
 const uiHtml = fs.readFileSync(path.join(root,'desktop','ui.html'),'utf8');
 const e2eLock = fs.readFileSync(path.join(root,'scripts','e2e-lock.cjs'),'utf8');
 const liveText = fs.readFileSync(path.join(root,'scripts','live-ui-text-smoke.cjs'),'utf8');
+const runtimeBridgeTest = fs.readFileSync(path.join(root,'test','orchestrator-runtime-bridge.test.mjs'),'utf8');
 
 test('unknown terminal review reuses pre-granted DEV Owner intent; production still confirms natively',()=>{
   const preload=fs.readFileSync(path.join(root,'desktop','preload.cjs'),'utf8');
@@ -208,7 +211,7 @@ test('desktop package ships only canonical desktop runtime', () => {
   assert.match(main,/await import\('\.\.\/host\/host-browser-server\.mjs'\)/);
   assert.match(main,/createTaskUiHandlers/);
   assert.match(ui,/brandMode'\)\.textContent='WORKSPACE DE DESENVOLVIMENTO'/);
-  assert.match(uiHtml,/GPT Web \+ Forge MCP/);
+  assert.match(uiHtml,/GPT Web \+ OrdaX MCP/);
   assert.equal(pkg.build.productName,PRODUCT_NAME);
   assert.match(ui,/const observer=\$\('\.observer-row'\);/);
   assert.match(ui,/observer\.classList\.add\('hidden'\)/);
@@ -258,7 +261,7 @@ test('application settings remain accessible with no project and own global prov
     assert.equal((html.match(new RegExp(`data-settings-panel="${section}"`,'g'))||[]).length,1);
   }
   assert.doesNotMatch(html,/id="labSupervisorKeySettings"|id="labSupervisorKeyInput"|id="labSupervisorKeyTest"/);
-  assert.match(html,/GPT Web \+ Forge MCP/);
+  assert.match(html,/GPT Web \+ OrdaX MCP/);
   assert.match(html,/id="backgroundModePanel"[^>]*hidden/);
   assert.match(html,/id="settingsOpenChatGptLogin"/);
   assert.match(html,/id="settingsOpenProject"/);
@@ -301,7 +304,7 @@ test('work rail supports bounded batch creation without dispatching to GPT',()=>
   assert.match(uiSource,/\$\('batchWorkFeedback'\)\.textContent=notice/);
   assert.match(html,/sem mensagens ao GPT ou novos agentes físicos/);
   assert.match(uiSource,/command\('work_batch_create',\{projectId:p,orchestratorId:o,titles\}\)/);
-  assert.match(uiSource,/receipt\.result\.created\+' tarefas registradas no projeto\. Chats GPT assumem trabalho somente por claim via Forge MCP\.'/);
+  assert.match(uiSource,/receipt\.result\.created\+' tarefas registradas no projeto\. Chats GPT assumem trabalho somente por claim via OrdaX MCP\.'/);
   assert.doesNotMatch(uiSource,/Agents GPT:|cada agent mantém|providerScheduler|agent-/);
   assert.match(uiSource,/command\('work_batch_create',/);
 });
@@ -524,7 +527,7 @@ test('command centre uses one real project projection without fictional agents o
   assert.match(css,/\.coordinator-project-overview\{/);
   assert.match(css,/\.coordinator-project-task\{/);
   assert.match(css,/\.execution-work-item\.coordinator-project-task\{[^}]*grid-template-columns:minmax\(0,1fr\) auto/);
-  assert.match(html,/Execução pertence ao Forge MCP/);
+  assert.match(html,/Execução pertence ao OrdaX MCP/);
   assert.match(html,/O aplicativo persiste e apresenta o estado/);
   assert.doesNotMatch(html,/execution-autonomy-controls|autonomousContinuousToggle|continueAutonomousTechnical/);
   assert.match(html,/Execução MCP-first/);
@@ -566,7 +569,7 @@ test('command centre uses one real project projection without fictional agents o
   assert.match(ui,/work\.acceptanceEvidence\?'Aceita'/);
   assert.match(ui,/Aceite verificado no Git local/);
   assert.match(ui,/Run GPT concluído · aceite ainda não registrado/);
-  assert.match(html,/Forge MCP em modo passivo/);
+  assert.match(html,/OrdaX MCP em modo passivo/);
   assert.match(html,/reservas vigentes/);
   assert.match(html,/Reservas e histórico MCP/);
   assert.doesNotMatch(ui,/Run GPT concluído · confira os arquivos na prévia|Resposta GPT registrada · efeito não verificado/);
@@ -639,7 +642,7 @@ test('compact coordination navigation is read-only for agents and retains theme 
   assert.match(html,/Coordenação registrada/);
   assert.doesNotMatch(html,/id="addOrchestrator"|id="newOrchestratorForm"|id="pauseOrchestrator"|Novo administrador/);
   assert.doesNotMatch(orchestrator,/command\('orchestrator_create'|command\('orchestrator_pause'/);
-  assert.match(orchestrator,/Use o Forge MCP para criar ou associar uma coordenação/);
+  assert.match(orchestrator,/Use o OrdaX MCP para criar ou associar uma coordenação/);
   assert.match(html,/id="coordinatorApiSettings"[^>]*aria-label="Abrir configurações do GPT"/);
   assert.match(css,/body\.orchestrator-focus \.app-shell\{grid-template-rows:98px minmax\(0,1fr\)\}/);
   assert.match(css,/body\.orchestrator-focus \.orchestration-navigation\{grid-column:1\/-1;grid-row:2;/);
@@ -795,6 +798,10 @@ test('project workspace presents Tasks and coordination without an App-owned GPT
   assert.match(orchestration,/workRailTitle'\)\.textContent='Tarefas do projeto'/);
   assert.match(orchestration,/newScopedWorkButton'\)\.textContent='＋ Nova tarefa'/);
   assert.match(orchestration,/call\('work_list'/);
+  assert.match(orchestration,/dedicatedScope=result\.projectScope\?\.mode==='dedicated'\?result\.projectScope:null/);
+  assert.match(orchestration,/dedicatedProject=dedicatedScope!==null/);
+  assert.match(orchestration,/node\.hidden=dedicatedProject/);
+  assert.match(orchestration,/\$\('projectSelect'\)\.disabled=dedicatedProject/);
   assert.match(orchestration,/let refreshPending=false,refreshRequested=false/);
   assert.match(orchestration,/while\(refreshRequested\)/);
   assert.match(orchestration,/await onScopeChange\(new Set\(works\.map\(w=>w\.id\)\)\)/);
@@ -820,7 +827,7 @@ test('coordinator shows a passive empty state and keeps mobile controls inside t
   assert.match(orchestration,/uncertainCommands/);
   assert.match(orchestration,/nada foi reenviado automaticamente/);
   assert.match(orchestration,/Nenhum registro neste projeto/);
-  assert.match(orchestration,/As tarefas e eventos aparecerão aqui quando forem registrados pelo Forge MCP/);
+  assert.match(orchestration,/As tarefas e eventos aparecerão aqui quando forem registrados pelo OrdaX MCP/);
   assert.doesNotMatch(orchestration,/Criar um site|Desenvolver um app|Planejar um projeto/);
   assert.match(orchestration,/GPT Web · disponível no aplicativo desktop/);
   assert.match(html,/id="coordinatorApiSettings"[^>]*>Ajustes</);
@@ -881,7 +888,7 @@ test('GPT-only settings omit external-model credentials and preserve connection 
   const html=fs.readFileSync(path.join(root,'desktop','ui.html'),'utf8');
   const main=fs.readFileSync(path.join(root,'desktop','main.mjs'),'utf8');
   const host=fs.readFileSync(path.join(root,'host','host-application.mjs'),'utf8');
-  assert.match(html,/GPT Web \+ Forge MCP/);
+  assert.match(html,/GPT Web \+ OrdaX MCP/);
   assert.doesNotMatch(html,/id="labSupervisorKeyInput"|id="chatgptPlanConnect"/);
   assert.doesNotMatch(main,/createGroqCoordinatorConversation|createGroqSupervisorPlanner|testGroqApiKey/);
   assert.doesNotMatch(host,/createHostGroqCredential|createChatGPTPlanConnection|const coordinator=null/);
@@ -896,6 +903,8 @@ test('new missions are local drafts and never silently start a GPT work conversa
   const main=fs.readFileSync(path.join(root,'desktop','main.mjs'),'utf8');
   const packagedSmoke=fs.readFileSync(path.join(root,'scripts','live-ui-orchestration-smoke.cjs'),'utf8');
   const hostFixture=fs.readFileSync(path.join(root,'scripts','orchestrator-host-e2e-client.cjs'),'utf8');
+  const multiworkSmoke=fs.readFileSync(path.join(root,'scripts','live-ui-multiwork-user-smoke.cjs'),'utf8');
+  const packagedRunner=fs.readFileSync(path.join(root,'scripts','run-packaged-orchestration-e2e.cjs'),'utf8');
   assert.match(html,/id="newProjectForm"/);
   assert.match(html,/id="renameProjectForm"/);
   assert.match(html,/id="projectDeleteForm"/);
@@ -916,16 +925,54 @@ test('new missions are local drafts and never silently start a GPT work conversa
   assert.match(main,/projectAssetCleanupScope/);
   assert.match(main,/pruneDeletedProjectAssets/);
   assert.match(packagedSmoke,/missionDraftPreserved/);
+  assert.ok(packagedSmoke.includes("analysisBlocked:!document.getElementById('analyzeWorks')"),
+    'packaged E2E treats the removed direct-analysis action as safely unavailable');
+  assert.ok(packagedSmoke.includes("prepareBlocked:!document.getElementById('prepareWork')"),
+    'packaged E2E treats the removed direct-prepare action as safely unavailable');
+  assert.match(packagedSmoke,/freshProfileDiagnostics/,
+    'packaged E2E records safe fresh-profile diagnostics before failing');
+  assert.ok(packagedSmoke.includes('supervisorEnabled:safeStatus.supervisorEnabled===true'),
+    'packaged E2E rejects an enabled background supervisor');
+  assert.match(packagedSmoke,/diagnóstico lê somente estado local e recibos/,
+    'packaged E2E follows the current passive App diagnostic contract');
+  assert.ok(packagedSmoke.includes('analysisAvailable!==false'),
+    'packaged E2E never enables an App-owned GPT analysis dispatcher');
+  assert.ok(packagedSmoke.includes("analysisMode!=='gpt_via_forge_mcp'"),
+    'packaged E2E requires the GPT-via-Forge-MCP execution surface');
+  assert.ok(packagedSmoke.includes('expectedToolCount:ORCHESTRATOR_TOOLS.length'),
+    'packaged E2E checks the trusted renderer full local MCP schema catalog');
+  assert.ok(packagedSmoke.includes('ownerLoopbackToolCount:FORGE_APP_LOOPBACK_MCP_OPERATIONS.length'),
+    'packaged E2E records the separate Owner loopback catalog');
+  assert.ok(packagedSmoke.includes('expectedOwnerLoopbackToolCount:91'),
+    'packaged E2E keeps the 91-operation Owner loopback contract explicit');
+  assert.deepEqual(FORGE_APP_LOOPBACK_MCP_OPERATIONS,FORGE_INTERNAL_APP_MCP_OPERATIONS,
+    'Owner loopback exposes the full internal catalog behind its explicit local grant');
+  assert.ok(FORGE_APP_MCP_OPERATIONS.every(operation=>
+    FORGE_APP_LOOPBACK_MCP_OPERATIONS.includes(operation)),
+    'remote MCP is a bounded projection of the internal Owner catalog');
+  assert.notDeepEqual(FORGE_APP_LOOPBACK_MCP_OPERATIONS,FORGE_APP_MCP_OPERATIONS,
+    'local Owner loopback and remote projection remain distinct');
   assert.match(packagedSmoke,/mission_draft_not_persisted/);
-  assert.match(packagedSmoke,/conversationCards!==2/);
+  assert.match(packagedSmoke,/conversationCards!==1/);
   assert.match(packagedSmoke,/phase='work_list_refresh'/);
   assert.match(packagedSmoke,/phase='coordinator_reopen'/);
   assert.match(packagedSmoke,/taskTitle'\)\.textContent==='Frente registrada pelo App'/);
   assert.match(packagedSmoke,/cleanupReasons\.has\(error\?\.message\)/);
   assert.match(packagedSmoke,/app_orchestration_scenario_failed/);
   assert.match(packagedSmoke,/phase:reportedPhase,reason/);
-  assert.match(hostFixture,/workRows\.length!==3/);
-  assert.match(hostFixture,/work\.title==='Primeira frente'/);
+  assert.match(hostFixture,/alternateWorkRows.length!==1/);
+  assert.match(hostFixture,/alternateWork.provider_segments!==0/);
+  assert.match(hostFixture,/alternateWork.latest_run_status!==null/);
+  assert.match(hostFixture,/workRows.length!==2/);
+  assert.match(hostFixture,/work.title==='Primeira frente'/);
+  assert.match(hostFixture,/projectIsolationVerified:true/);
+  assert.match(runtimeBridgeTest,/Runtime read bridge preserves the App-created two-project Work boundary/);
+  assert.match(multiworkSmoke,/coordinatorIds\?\.length!==1/);
+  assert.match(multiworkSmoke,/baselineWorkIds\?\.length!==2/);
+  assert.match(multiworkSmoke,/coordinatorCount:1/);
+  assert.match(multiworkSmoke,/independentConversations:3/);
+  assert.doesNotMatch(multiworkSmoke,/addOrchestrator|newOrchestratorForm/);
+  assert.match(packagedRunner,/live-ui-multiwork-user-smoke\.cjs/);
 });
 
 test('drafts are scoped to a Task, revision-guarded and saved without entering provider memory', () => {
@@ -1126,14 +1173,14 @@ test('late provider recovery refreshes both Electron and Host task views',()=>{
 });
 
 
-test('GPT intelligence is external to the passive App and Forge MCP owns project tools',()=>{
+test('GPT intelligence is external to the passive App and OrdaX MCP owns project tools',()=>{
   const host=fs.readFileSync(path.join(root,'host','host-application.mjs'),'utf8');
   const orchestratorUI=fs.readFileSync(path.join(root,'desktop','orchestrator-ui.mjs'),'utf8');
   assert.match(main,/const coordinatorChatStatus=\(\)=>/);
   assert.doesNotMatch(main,/createOrchestratorKernel\(\{[\s\S]{0,1600}\bprovider\s*:/);
   assert.doesNotMatch(main,/ownerDispatch/);
   assert.doesNotMatch(main,/const mcpApp='forge-mcp'|async function runTask\(|ordax:tasks:send/);
-  assert.doesNotMatch(orchestratorUI,/Conecte e selecione OrdaX MCP|forjador_send|proposal_send/);
+  assert.doesNotMatch(orchestratorUI,/forjador_send|proposal_send/);
   assert.doesNotMatch(main,/GROQ_API_KEY|createGroqCoordinatorConversation|supervisor:key:save/);
   assert.doesNotMatch(host,/GROQ_API_KEY|api\.groq\.com|createChatGPTPlanConnection/);
   assert.doesNotMatch(uiHtml,/labSupervisorKeySettings|chatgptPlanSettings|capabilityGroq/);

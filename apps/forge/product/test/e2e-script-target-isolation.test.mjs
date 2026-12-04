@@ -144,17 +144,37 @@ test('packaged orchestration smoke waits for the newly created work to open befo
   assert.doesNotMatch(source,/loginAbsent:!document\.getElementById\('settingsOpenChatGptLogin'\)/,
     'the ChatGPT Web login must not be mistaken for a retired alternate-model login');
   assert.match(source,/phase='gpt_only_model_contract'/);
+  assert.match(source,/await wait\("document\.getElementById\('appSettingsDialog'\)\?\.open===true"\)/,
+    'packaged E2E waits for the native global settings dialog to open after the click');
+  assert.match(source,/await wait\("document\.getElementById\('settingsTabProviders'\)\?\.getAttribute\('aria-selected'\)==='true'"\)/,
+    'packaged E2E waits for the GPT settings tab transition before validating its content');
+  assert.match(source,/await wait\("document\.getElementById\('settingsPanelConnections'\)\?\.hidden===false"\)/,
+    'packaged E2E waits for the connections panel transition');
+  assert.match(source,/step:'providers_tab',diagnostics:providerSettings/,
+    'packaged E2E reports the exact provider settings mismatch to the CI runner');
   assert.match(normalizedSource,/const scenarioReasons=new Set\(/,
     'live diagnostics use an allowlist of stable synthetic failure codes');
   assert.match(normalizedSource,/scenarioReasons\.has\(error\?\.message\)\?error\.message:'app_orchestration_scenario_failed'/,
     'arbitrary process errors are not printed into the E2E receipt');
-  const scopedCreate=source.match(/phase='scoped_work_create';([\s\S]*?)phase='final_layout_verify';/);
-  assert.ok(scopedCreate,'the scoped-work creation phase is present');
+  const appProjectPolicy=source.match(/phase='app_project_work_creation_policy';([\s\S]*?)phase='project_switch_real';/);
+  assert.ok(appProjectPolicy,'the staged packaged App explicitly verifies ordinary project mode');
+  assert.match(appProjectPolicy[1],/projects\.projectScope\?\.mode==='dedicated'/);
+  assert.match(appProjectPolicy[1],/dedicatedDashboard:document\.body\.classList\.contains\('forge-dedicated-dashboard'\)/);
+  assert.match(appProjectPolicy[1],/buttonHidden:document\.getElementById\('newScopedWorkButton'\)\?\.hidden===true/);
+  assert.match(appProjectPolicy[1],/detailsHidden:document\.getElementById\('newScopedWorkDetails'\)\?\.hidden===true/);
+  assert.match(appProjectPolicy[1],/projectSelectDisabled:document\.getElementById\('projectSelect'\)\?\.disabled===true/);
+  assert.match(appProjectPolicy[1],/if\(appProjectControls\.dedicatedScope\|\|appProjectControls\.dedicatedDashboard\|\|/);
+  assert.match(source,/phase='mission_persisted';/,
+    'mission_create proves the first Work draft is persisted before navigation checks');
+  const scopedCreate=source.match(/phase='scoped_work_controls';([\s\S]*?)phase='final_layout_verify';/);
+  assert.ok(scopedCreate,'the scoped-work controls, submission and completion phases are present');
+  assert.match(scopedCreate[1],/phase='scoped_work_open_form'/);
+  assert.match(scopedCreate[1],/phase='scoped_work_submit'/);
   const wait=[...scopedCreate[1].matchAll(/await wait\("([^"]+)"\)/g)]
     .map(match=>match[1]).find(predicate=>predicate.includes('#orchestratorWorks .work-card'));
-  assert.ok(wait,'the E2E waits for the asynchronous work creation and open to finish');
-  assert.match(wait,/querySelectorAll\('#orchestratorWorks \.work-card'\)\.length===2/);
-  assert.match(wait,/getElementById\('taskTitle'\)\.textContent==='Frente criada pela interface'/,
+  assert.ok(wait,'the E2E waits for the newly created Work to render and open');
+  assert.match(wait,/querySelectorAll\('#orchestratorWorks \.work-card'\)\.length===1/);
+  assert.match(wait,/getElementById\('taskTitle'\)\?\.textContent==='Frente criada pela interface'/,
     'the existing task panel cannot satisfy readiness for a different work');
   assert.match(source,/layoutResult\.openedWork!=='Frente criada pela interface'/);
   const cleanupPhase=source.indexOf("phase='pending_request_cleanup';");

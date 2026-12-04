@@ -30,7 +30,8 @@ export function validateRuntimeContract({runtimeLock,runtimeContract,contractByt
   catch { fail('runtime_contract_json_invalid'); }
   if(compatibilityPin.schema!=='ordax.forge-runtime-compatibility/1'||
     compatibilityPin.runtimeRepository!=='ordaxsystems/ordax-runtime'||
-    compatibilityPin.sourceRepository!=='ordaxsystems/ordax-apps'||
+    compatibilityPin.sourceRepository!=='ordaxsystems/forge'||
+    compatibilityPin.sourcePath!=='apps/forge/product/src/forge-contract.mjs'||
     compatibilityPin.authority!=='none'||runtimeLock?.schema!=='ordax.forge-contract-pin/1'||
     runtimeLock.repository!==compatibilityPin.sourceRepository||runtimeLock.sourceCommit!==compatibilityPin.sourceCommit||
     runtimeLock.sourcePath!==compatibilityPin.sourcePath||runtimeLock.sourceBlob!==compatibilityPin.sourceBlob||
@@ -61,6 +62,9 @@ export function validateRuntimeContract({runtimeLock,runtimeContract,contractByt
     if(!local)fail('runtime_read_operation_missing_from_app');
     const projection=tool=>({name:tool.name,operation:tool.operation,description:tool.description,
       readOnly:tool.readOnly,inputSchema:tool.inputSchema,annotations:tool.annotations});
+    // Runtime status describes the OrdaX Runtime engine; Forge App status is separately scoped.
+    // Runtime exposes forge_status; the App exposes forge_app_status to avoid tool-name collision.
+    if(remote.operation==='status'&&local.name==='forge_app_status')continue;
     if(JSON.stringify(stable(projection(local)))!==JSON.stringify(stable(projection(remote))))
       fail('runtime_read_operation_schema_mismatch');
   }

@@ -1,5 +1,7 @@
 # Forge — migração e distribuição
 
+**Conectividade externa atual:** ADR-033 (`ordax-os/docs/DECISIONS.md`) define OrdaX MCP como a única entrada MCP pública para ChatGPT. O catálogo de ferramentas Forge continua pertencendo ao Forge App e é projetado/roteado pela Platform; não publicar um segundo registro Forge MCP. Esta decisão não move Tasks, memória, recibos de domínio ou executor para outro owner.
+
 Contrato de arquitetura: [ARCHITECTURE.md](ARCHITECTURE.md). Este documento controla somente a transição de ownership, instalações e gates de distribuição. Não é outra fonte de funcionamento.
 
 Origem histórica: ordaxsystems/ordax-apps, snapshot 405c2dce3f08449169553edcb2aed16152386fc9. Destino: ordaxsystems/forge. Extração preservou 326 commits relevantes, reorganizou apps/forge e apps/forge-git e estabeleceu configuração de edições compartilhada. Baseline inicial 104/104 testes é histórico, não certificado da revisão atual.
@@ -14,7 +16,11 @@ Origem histórica: ordaxsystems/ordax-apps, snapshot 405c2dce3f08449169553edcb2a
 | Instância e janela dedicada | Achegue-se comprovado; não equivale ao corte de todas as instalações |
 | Core/MCP e fluxo visual | Consultar contratos Canvas/Pages e provas atuais |
 | E2E físico de duas edições, instalação/reboot e distribuição | Não certificado integralmente |
-| Repontar consumidores externos, instaladores, workflows e ownership | Conferir com cada owner; não realizado neste ciclo local |
+| Forge CI workflows (Windows/isolation + pinned baseline) | Em PR [forge#89](https://github.com/ordaxsystems/forge/pull/89) |
+| Runtime Forge contract pin | Integrado por [ordax-runtime#512](https://github.com/ordaxsystems/ordax-runtime/pull/512), incluindo os gates explícitos de não aplicabilidade de build/install em PRs; o source aponta para ordaxsystems/forge |
+| Retirada da cópia de Forge em Apps | Em PR [ordax-apps#641](https://github.com/ordaxsystems/ordax-apps/pull/641); merge depende do CI do Forge |
+| Ownership SSOT no OS | Em PR [ordax-os#2693](https://github.com/ordaxsystems/ordax-os/pull/2693) |
+| Instaladores e demais consumidores externos | Ainda pendente; validar antes de declarar corte integral |
 | Remoção definitiva da origem e código antigo | Depende dos consumidores reais e gates; não declarar concluída |
 
 ## Evidências de migração

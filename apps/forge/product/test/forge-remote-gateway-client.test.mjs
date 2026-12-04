@@ -4,12 +4,22 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {createForgeProductSession,FORGE_SUPABASE_URL,FORGE_NATIVE_OAUTH_CLIENT_ID} from '../src/forge-product-session.mjs';
-import {ForgeRemoteGatewayClient,forgeRemoteCatalogDigest} from '../src/forge-remote-gateway-client.mjs';
+import {ForgeRemoteGatewayClient,forgeRemoteCatalogDigest,FORGE_REMOTE_GATEWAY_ORIGIN} from '../src/forge-remote-gateway-client.mjs';
 import {Store} from '../src/store.mjs';
 import {ORCHESTRATOR_TOOLS} from '../src/forge-contract.mjs';
-import {FORGE_REMOTE_GATEWAY_ORIGIN} from '../src/forge-remote-gateway-client.mjs';
 
 const subject='11111111-2222-4333-8444-555555555555';
+
+test('gateway control-plane uses the single canonical OrdaX MCP host',()=>{
+  assert.equal(FORGE_REMOTE_GATEWAY_ORIGIN,'https://mcp.ordax.com.br');
+});
+
+test('Forge App tool catalog avoids the OrdaX Runtime forge_status collision',()=>{
+  const status=ORCHESTRATOR_TOOLS.find(tool=>tool.operation==='status');
+  assert.equal(status?.name,'forge_app_status');
+  assert.equal(ORCHESTRATOR_TOOLS.some(tool=>tool.name==='forge_status'),false);
+  assert.equal(new Set(ORCHESTRATOR_TOOLS.map(tool=>tool.name)).size,ORCHESTRATOR_TOOLS.length);
+});
 function jwt({exp=Math.floor(Date.now()/1000)+3600,client_id,sub=subject}={}){
   const enc=value=>Buffer.from(JSON.stringify(value)).toString('base64url');
   return enc({alg:'RS256',typ:'JWT'})+'.'+enc({
@@ -432,14 +442,56 @@ test('parallel start calls register once; stop during registration cannot revive
   assert.equal(client.status().running,false);
 });
 
-
-test('Forge App uses the canonical OrdaX MCP control-plane origin',()=>{
-  assert.equal(FORGE_REMOTE_GATEWAY_ORIGIN,'https://mcp.ordax.com.br');
-});
-
-test('Forge App status has a unique tool name beside the native OrdaX forge_status',()=>{
-  const status=ORCHESTRATOR_TOOLS.find(tool=>tool.operation==='status');
-  assert.equal(status?.name,'forge_app_status');
-  assert.equal(ORCHESTRATOR_TOOLS.some(tool=>tool.name==='forge_status'),false);
-  assert.equal(new Set(ORCHESTRATOR_TOOLS.map(tool=>tool.name)).size,ORCHESTRATOR_TOOLS.length);
+test('one idle claim coordinator fills four distinct execution slots and refills freed slots',async t=>{
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'forge-remote-coordinator-'));
+  const store=new Store(path.join(dir,'x.sqlite'));
+  const client=new ForgeRemoteGatewayClient({store,maxConcurrent:4,
+    session:{status:()=>({connected:true}),accessToken:async()=>jwt()},
+    catalogProvider:async()=>[],toolInvoker:async()=>({result:{}}),
+    bindOwnerIdentity:()=>{},fetchImpl:async()=>{throw Error('unexpected_network');}});
+  const controller=new AbortController();
+  const claims=[],jobs=new Map();
+  const turn=()=>new Promise(resolve=>setImmediate(resolve));
+  client.request=async(path,body,{signal})=>{
+    assert.ok(path.endsWith('/claim'));
+    return new Promise(resolve=>{
+      const claim={body,resolve};
+      claims.push(claim);
+      signal.addEventListener('abort',()=>resolve({job:null}),{once:true});
+    });
+  };
+  client.executeJob=async(job,{agentInstanceId})=>{
+    assert.equal(jobs.has(agentInstanceId),false);
+    await new Promise(resolve=>jobs.set(agentInstanceId,resolve));
+    jobs.delete(agentInstanceId);
+  };
+  client.running=true;
+  const pump=client.pump(controller.signal);
+  t.after(async()=>{
+    client.running=false;controller.abort();
+    for(const resolve of jobs.values())resolve();
+    await pump;
+    await Promise.all(client.slotJobs.values());
+    store.close();fs.rmSync(dir,{recursive:true,force:true});
+  });
+  await turn();
+  assert.equal(claims.length,1);
+  claims[0].resolve({job:null});
+  await turn();
+  assert.equal(claims.length,2);
+  for(let i=1;i<=4;i++){
+    claims[i].resolve({job:{id:i}});
+    await turn();
+  }
+  assert.equal(claims.length,5,'no claim when every slot is occupied');
+  assert.equal(jobs.size,4);
+  assert.equal(new Set(claims.slice(1).map(c=>c.body.agent_instance_id)).size,4);
+  const released=claims[2].body.agent_instance_id;
+  jobs.get(released)();
+  await turn();
+  assert.equal(claims.length,6);
+  assert.equal(claims[5].body.agent_instance_id,released);
+  client.running=false;controller.abort();
+  await pump;
+  assert.equal(claims.length,6,'stop prevents further claims');
 });

@@ -10,6 +10,7 @@ import {FORGE_NATIVE_OAUTH_CLIENT_ID} from './forge-product-session.mjs';
 import {canonicalForgeGitHubRepository,canonicalForgeGitHubRemote} from './forge-github-repository-identity.mjs';
 import {readDedicatedForgeProject} from './forge-dedicated-project.mjs';
 import {forgeCatalogUnavailableError} from './forge-edition-repository-catalog.mjs';
+import {normalizeForgeWindowsPath,sameForgePhysicalPath} from './forge-path-identity.mjs';
 
 const execFileAsync=promisify(execFile);
 const GIT_IDENTITY_COMMANDS=[['rev-parse','--show-toplevel'],['remote','get-url','origin'],['rev-parse','--verify','HEAD']];
@@ -17,9 +18,11 @@ const gitOptions=()=>({encoding:'utf8',timeout:12000,maxBuffer:4096,windowsHide:
 const PROJECT=/^project_[A-Za-z0-9-]{1,100}$/;
 const SHA=/^[a-f0-9]{40}$/;
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const same=(a,b)=>process.platform==='win32'?a.toLowerCase()===b.toLowerCase():a===b;
+const same=sameForgePhysicalPath;
 const within=(parent,child)=>{
-  const relative=path.relative(parent,child);
+  const normalizedParent=process.platform==='win32'?normalizeForgeWindowsPath(parent):parent;
+  const normalizedChild=process.platform==='win32'?normalizeForgeWindowsPath(child):child;
+  const relative=path.relative(normalizedParent,normalizedChild);
   return relative===''||(!relative.startsWith('..'+path.sep)&&relative!=='..'&&!path.isAbsolute(relative));
 };
 const identityOf=root=>{

@@ -94,7 +94,7 @@ export function mountForgeWorkbenchPanels({api,getProjectId,onPreviewChange}={})
     older.hidden=true;
     selectDraft(null,null);renderDraft();
   }
-  // Owner-local Forge MCP action: the Forge is the pen, so every command,
+  // Owner-local OrdaX MCP action: the Forge is the pen, so every command,
   // read, edit and Git query appears here with its real output.
   const OWNER_ACTION_LABEL={
     repository_process_start:'Terminal · comando',repository_process_logs:'Terminal · saída',
@@ -155,11 +155,11 @@ export function mountForgeWorkbenchPanels({api,getProjectId,onPreviewChange}={})
       const actor=document.createElement('strong');
       const userNote=entry.source==='forge_local_user_note';
       li.dataset.author=userNote?'user':'gpt';
-      actor.textContent=userNote?'Você':'Agente · Forge MCP';
+      actor.textContent=userNote?'Você':'Agente · OrdaX MCP';
       if(entry===latest)li.dataset.latest='true';
       const label=document.createElement('small');label.textContent=userNote
         ?(entry.replyState==='answered'
-          ?'Resposta vinculada pelo Forge MCP · sem envio automático'
+          ?'Resposta vinculada pelo OrdaX MCP · sem envio automático'
           :'Aguardando resposta vinculada · sem envio automático')
         :(entry.replyToSeq
           ?'Resposta vinculada à solicitação #'+entry.replyToSeq
@@ -188,7 +188,7 @@ export function mountForgeWorkbenchPanels({api,getProjectId,onPreviewChange}={})
     }
     if(!list.children.length){
       const empty=document.createElement('li');empty.className='fd-workbench-empty';
-      empty.textContent='Nenhuma atividade nesta Task ainda. Cada comando, leitura, edição e relato feito pelo Forge MCP aparece aqui.';
+      empty.textContent='Nenhuma atividade nesta Task ainda. Cada comando, leitura, edição e relato feito pelo OrdaX MCP aparece aqui.';
       list.append(empty);
     }
     status.textContent=(list.querySelectorAll('.fd-workbench-message').length)+
@@ -251,7 +251,7 @@ export function mountForgeWorkbenchPanels({api,getProjectId,onPreviewChange}={})
         throw Error('forge_user_note_receipt_unverified');
       state.content='';
       if(draft===state)noteText.value='';
-      state.message='Registrado na Task. O GPT poderá ler pelo Forge MCP; ainda não foi notificado automaticamente.';
+      state.message='Registrado na Task. O GPT poderá ler pelo OrdaX MCP; ainda não foi notificado automaticamente.';
       try{
         const feed=await api.orchestratorInvoke('project_activity',{projectId:scope,maxUpdates:80});
         if(draft===state&&project===scope&&getProjectId()===scope&&selectedTask===taskId)
@@ -307,7 +307,7 @@ export function mountForgeWorkbenchPanels({api,getProjectId,onPreviewChange}={})
   selectPane('editor');
   function stageCanvasSelection({projectId,taskId,selection}){
     if(!contextVerified||projectId!==project||projectId!==getProjectId()||taskId!==selectedTask||!draft||draft.busy||draft.uncertain)return false;
-    const description='Canvas: rota '+selection.path+'; elemento '+selection.tag+(selection.component?' / '+selection.component:'')+'; fonte candidata '+(selection.source?(selection.source+(selection.line?':'+selection.line:'')):'não identificada')+'. Verificar a fonte pelo Forge MCP antes de editar.\nSolicitação: ';
+    const description='Canvas: rota '+selection.path+'; elemento '+selection.tag+(selection.component?' / '+selection.component:'')+'; fonte candidata '+(selection.source?(selection.source+(selection.line?':'+selection.line:'')):'não identificada')+'. Verificar a fonte pelo OrdaX MCP antes de editar.\nSolicitação: ';
     if(noteText.value.length+description.length+1>2000)return false;
     noteText.value+=(noteText.value?'\n':'')+description;
     draft.content=noteText.value;draft.message='Seleção adicionada ao rascunho. Revise e envie à Task.';

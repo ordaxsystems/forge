@@ -12,6 +12,7 @@ import {forgeExternalProcessEnvironment} from './forge-external-process-environm
 import {forgeCatalogUnavailableError} from './forge-edition-repository-catalog.mjs';
 import {FORGE_NATIVE_OAUTH_CLIENT_ID} from './forge-product-session.mjs';
 import {canonicalForgeGitHubRepository,canonicalForgeGitHubRemote} from './forge-github-repository-identity.mjs';
+import {normalizeForgeWindowsPath,sameForgePhysicalPath} from './forge-path-identity.mjs';
 
 const execFileAsync=promisify(execFile);
 const defaultGit=async (binary,args,options)=>(await execFileAsync(binary,args,options)).stdout;
@@ -27,10 +28,8 @@ const MAX_GRANT_FUTURE_MS=5*60_000;
 const physicalIdentity=folder=>{const stat=fs.statSync(folder,{bigint:true});
   return stat.dev.toString()+':'+stat.ino.toString();};
 // Internal binding fingerprint; never expose a physical path.
-export const forgeRepositoryRootDigest=root=>createHash('sha256').update(JSON.stringify([process.platform==='win32'?path.resolve(root).toLowerCase():path.resolve(root),physicalIdentity(root)])).digest('hex');
-const same=(a,b)=>process.platform==='win32'
-  ?path.resolve(a).toLowerCase()===path.resolve(b).toLowerCase()
-  :path.resolve(a)===path.resolve(b);
+export const forgeRepositoryRootDigest=root=>createHash('sha256').update(JSON.stringify([process.platform==='win32'?normalizeForgeWindowsPath(root):path.resolve(root),physicalIdentity(root)])).digest('hex');
+const same=sameForgePhysicalPath;
 
 export class ForgeRepositoryOwnerReadPort {
   constructor({store,repositoryCatalog,resolveOwnerBinding,git=defaultGit,clock=Date.now}={}){

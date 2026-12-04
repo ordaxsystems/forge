@@ -182,10 +182,10 @@ export function mountOrchestratorUi({api,onScopeChange,onOpenWork,onShowCoordina
   const fdNotes={
     pages:'Documentos Markdown persistidos no mesmo projeto Forge, editáveis com revisão CAS.',
     architecture:'Entradas de código e documentação. Consulte a fonte antes de inferir escopo ou concluir um release.',
-    tasks:'Estados persistidos; ações somente pelo Forge MCP.',
+    tasks:'Estados persistidos; ações somente pelo OrdaX MCP.',
     agents:'Coordenações registradas não comprovam disponibilidade de uma sessão GPT.',
     repositories:'Um repositório no catálogo não implica grant ou leitura autenticada do GitHub.',
-    memory:'O GPT mantém a memória pelo Forge MCP. Diretrizes manuais são opcionais; nenhuma regra concede permissões.',
+    memory:'O GPT mantém a memória pelo OrdaX MCP. Diretrizes manuais são opcionais; nenhuma regra concede permissões.',
     evidence:'Recibos incertos não são reenviados automaticamente.',
     history:'Eventos e checkpoints reais do projeto, sem presumir execução externa.'
   };
@@ -255,7 +255,7 @@ export function mountOrchestratorUi({api,onScopeChange,onOpenWork,onShowCoordina
   function fdTaskRows(host,limit=Infinity){
     host.replaceChildren();
     if(!fdWorks){fdEmpty(host,'Aguardando consulta das tarefas do projeto.');return;}
-    if(!fdWorks.length){fdEmpty(host,'Nenhuma tarefa registrada. O GPT cria tarefas pelo Forge MCP.');return;}
+    if(!fdWorks.length){fdEmpty(host,'Nenhuma tarefa registrada. O GPT cria tarefas pelo OrdaX MCP.');return;}
     for(const work of fdWorks.slice(0,limit)){
       fdLine(host,work.title,(fdLabels[work.state]||'Estado não confirmado')+
         (work.taskId===presentedTaskId?' · selecionada pelo MCP':'')+
@@ -499,7 +499,7 @@ export function mountOrchestratorUi({api,onScopeChange,onOpenWork,onShowCoordina
     const evidence=fd('fdEvidenceList');evidence.replaceChildren();
     if(dedicatedScope?.editionId==='acheguese'){
       const connection=forgeEditionConnectionProjection(fdHostStatus);
-      fdLine(evidence,'Gateway Forge MCP',connection.gatewayLabel,
+      fdLine(evidence,'Gateway OrdaX MCP',connection.gatewayLabel,
         connection.catalogSynchronized?'ready':'attention');
       fdLine(evidence,'Vínculo deste ChatGPT',connection.clientLabel,'attention');
       fdLine(evidence,'Acesso físico ao projeto',connection.accessLabel,
@@ -1098,14 +1098,14 @@ export function mountOrchestratorUi({api,onScopeChange,onOpenWork,onShowCoordina
     badge.dataset.state=['sending_a','sending_b','reviewing_a','reviewing_final'].includes(state)
       ?'running':['verification_required','reconciliation_required','budget_exhausted'].includes(state)
         ?'attention':state==='blocked'?'blocked':'idle';
-    const title=active?.mission?.trim()||'Forge MCP em modo passivo';
+    const title=active?.mission?.trim()||'OrdaX MCP em modo passivo';
     $('executionMissionTitle').textContent=title.length>140?title.slice(0,137)+'…':title;
     $('executionMissionDetail').textContent=active?.state==='reconciliation_required'
       ?'A revisão de acompanhamento precisa de reconciliação. Confira os recibos existentes; nenhum envio será repetido automaticamente.'
       :active?.state==='verification_required'
         ?'Resposta recebida. Confira os arquivos disponíveis na prévia; testes e publicação exigem validação separada.'
         :active?'Missão vinculada ao projeto. Nenhuma ação adicional é autorizada por sugestões internas.'
-          :'O aplicativo apenas apresenta estado. Decisões, claims e progresso vêm dos chats GPT pelo Forge MCP.';
+          :'O aplicativo apenas apresenta estado. Decisões, claims e progresso vêm dos chats GPT pelo OrdaX MCP.';
     const workList=$('executionWorkList');workList.replaceChildren();
     const priority={running:0,attention:1,ready:2,completed:3};
     const ordered=[...works].sort((a,b)=>
@@ -1130,7 +1130,7 @@ export function mountOrchestratorUi({api,onScopeChange,onOpenWork,onShowCoordina
         :work.claim?.state==='occupied'
           ?'Chat '+work.claim.chatLabel+' · '+(work.claim.lastProgress
             ?String(work.claim.lastProgress).slice(0,120)
-            :'reserva ativa no Forge MCP')
+            :'reserva ativa no OrdaX MCP')
           :work.claim?.state==='expired'
             ?'Reserva expirou · conferir recibos antes de retomar'
           :work.claim?.state==='released'
@@ -1283,7 +1283,7 @@ export function mountOrchestratorUi({api,onScopeChange,onOpenWork,onShowCoordina
       ?'Há frentes que exigem revisão do histórico e dos recibos. Nenhum reenvio é automático.'
       :total===0
         ?dedicatedProject
-          ?'Nenhuma tarefa registrada. As tarefas são criadas pelo GPT usando o Forge MCP; o aplicativo somente acompanha.'
+          ?'Nenhuma tarefa registrada. As tarefas são criadas pelo GPT usando o OrdaX MCP; o aplicativo somente acompanha.'
           :'Nenhuma tarefa registrada. Crie uma tarefa para acompanhar o progresso.'
         :'Estados das tarefas persistidas; não comprovam execução externa nem conclusão do projeto.';
   }
@@ -1577,19 +1577,19 @@ export function mountOrchestratorUi({api,onScopeChange,onOpenWork,onShowCoordina
     $('newScopedWorkButton').textContent='＋ Nova tarefa';
     $('newScopedWorkDetails').querySelector('summary').textContent='Configurar tarefa';
     $('newScopedWorkForm').querySelector('button[type="submit"]').textContent='Criar tarefa';
-    $('workRailNote').textContent='As tarefas ficam no SQLite canônico e são assumidas por chats GPT via Forge MCP.';
+    $('workRailNote').textContent='As tarefas ficam no SQLite canônico e são assumidas por chats GPT via OrdaX MCP.';
     const engineStatus=await call('status');
     analysisAvailable=engineStatus.analysisAvailable===true;
     repositoryPortAvailable=engineStatus.repositoryPortAvailable===true;
     workspacePortAvailable=engineStatus.workspacePortAvailable===true;
     gptWebTransportAvailable=engineStatus.providerExecutionAvailable===true&&!nodeHost;
     // Passive App: the coordinator Task is displayed as project activity.
-    // GPT intelligence lives in external chats connected through Forge MCP.
+    // GPT intelligence lives in external chats connected through OrdaX MCP.
     coordinatorDraftCommitAvailable=engineStatus.coordinatorDraftCommitAvailable===true;
     if(!coordinatorDraftCommitAvailable)setCoordinatorDraftState($('coordinatorPrompt').value?'Rascunho local preservado nesta conversa.':'');
     else if($('coordinatorDraftState').textContent.includes('backend anterior'))
       setCoordinatorDraftState($('coordinatorPrompt').value?'Rascunho local preservado nesta conversa.':'');
-    $('coordinatorNavProvider').textContent='Estado · Forge MCP';
+    $('coordinatorNavProvider').textContent='Estado · OrdaX MCP';
     $('coordinatorRouteLabel').textContent='ATIVIDADE DO PROJETO';
     $('coordinatorApiSettings').textContent='Ajustes';
     $('coordinatorPrompt').placeholder='Descreva o que você quer criar ou mudar…';
@@ -1626,7 +1626,7 @@ export function mountOrchestratorUi({api,onScopeChange,onOpenWork,onShowCoordina
       $('projectSetup').open=false;$('forgeProjectAdvanced').open=false;
       await refreshProjects();await refreshOrchestrators();
       await showCoordinator();
-      status('Novo projeto criado. Tarefas e coordenações são gerenciadas pelo Forge MCP.');
+      status('Novo projeto criado. Tarefas e coordenações são gerenciadas pelo OrdaX MCP.');
     }catch{
       status('Não foi possível confirmar o novo projeto. Verifique a lista antes de tentar de novo.');
       await refreshProjects().catch(()=>{});
@@ -1958,8 +1958,8 @@ export function mountOrchestratorUi({api,onScopeChange,onOpenWork,onShowCoordina
     $('openHistory').disabled=!p||!selected;
     $('openEvidence').disabled=!p||!selected;
     $('orchestratorMission').textContent=selected
-      ?'Acompanhe tarefas, sessões, memória, progresso e resultados persistidos pelo Forge MCP.'
-      :p?'Projeto sem coordenação registrada. Use o Forge MCP para criar ou associar uma coordenação.'
+      ?'Acompanhe tarefas, sessões, memória, progresso e resultados persistidos pelo OrdaX MCP.'
+      :p?'Projeto sem coordenação registrada. Use o OrdaX MCP para criar ou associar uma coordenação.'
         :'Selecione um projeto para começar.';
     $('orchestratorMission').title=selected?.mission||'';
     $('orchestratorTitle').textContent='Atividade do projeto';
@@ -2029,7 +2029,7 @@ export function mountOrchestratorUi({api,onScopeChange,onOpenWork,onShowCoordina
         panel.setAttribute('aria-label','Frentes e continuidade do projeto');
         const title=document.createElement('h3');title.textContent='Frentes e continuidade';
         const description=document.createElement('p');
-        description.textContent='Estado persistido pelo Forge MCP. Nenhuma mensagem GPT foi registrada nesta coordenação; claims, checkpoints e memórias não comprovam efeitos externos.';
+        description.textContent='Estado persistido pelo OrdaX MCP. Nenhuma mensagem GPT foi registrada nesta coordenação; claims, checkpoints e memórias não comprovam efeitos externos.';
         const counts=document.createElement('small');
         const occupied=works.filter(w=>w.claim?.state==='occupied').length;
         counts.textContent=works.length+' tarefas · '+occupied+' reservas vigentes · '+notes+' notas compartilhadas';
@@ -2045,7 +2045,7 @@ export function mountOrchestratorUi({api,onScopeChange,onOpenWork,onShowCoordina
             work.claim?.state==='expired'?'Reserva expirada; confira recibos antes de retomar':
             work.claim?.state==='released'?'Reserva liberada; continuidade preservada':
             work.latest_run_status==='succeeded'?'Run GPT registrado; aceite não presumido':
-            'Aguardando trabalho pelo Forge MCP';
+            'Aguardando trabalho pelo OrdaX MCP';
           if(work.claim?.lastProgress)detail.textContent+=' · checkpoint: '+String(work.claim.lastProgress).slice(0,140);
           const state=document.createElement('span');state.className='execution-work-state';
           state.textContent=work.acceptanceEvidence?'Aceita no Git':work.claim?.state==='occupied'?'Reservada':
@@ -2065,7 +2065,7 @@ export function mountOrchestratorUi({api,onScopeChange,onOpenWork,onShowCoordina
         mark.textContent='◇';mark.setAttribute('aria-hidden','true');
         const title=document.createElement('strong');title.textContent='Nenhum registro neste projeto';
         const copy=document.createElement('p');
-        copy.textContent='As tarefas e eventos aparecerão aqui quando forem registrados pelo Forge MCP.';
+        copy.textContent='As tarefas e eventos aparecerão aqui quando forem registrados pelo OrdaX MCP.';
         empty.append(mark,title,copy);box.append(empty);
       }
     }
@@ -2101,7 +2101,7 @@ export function mountOrchestratorUi({api,onScopeChange,onOpenWork,onShowCoordina
     const previous=buttons.map(b=>b.disabled);buttons.forEach(b=>b.disabled=true);
     try {await action();}catch(cause){
       if(String(cause?.message||cause).includes('provider_mcp_selection_required'))
-        status('Conecte e selecione Forge MCP na conversa GPT para trabalhar no projeto. O pedido não foi enviado e o rascunho foi preservado.');
+        status('Conecte e selecione OrdaX MCP na conversa GPT para trabalhar no projeto. O pedido não foi enviado e o rascunho foi preservado.');
       else error();
     }finally{buttons.forEach((b,i)=>b.disabled=previous[i]);}
   }
@@ -2282,7 +2282,7 @@ export function mountOrchestratorUi({api,onScopeChange,onOpenWork,onShowCoordina
     // Task automatically, even when arriving from a different app screen.
     if(openingWorkNavigation)return;
     if(!projectId||!orchestratorId||!chatTaskId){
-      status('Este projeto ainda não tem coordenação registrada. Use o Forge MCP para configurar a coordenação.');
+      status('Este projeto ainda não tem coordenação registrada. Use o OrdaX MCP para configurar a coordenação.');
       return;
     }
     const currentProject=projectId,currentOrchestrator=orchestratorId;
@@ -2360,7 +2360,7 @@ export function mountOrchestratorUi({api,onScopeChange,onOpenWork,onShowCoordina
       $('batchWorkForm').reset();$('batchWorkDetails').open=false;
       await refreshWorks();
       $('batchWorkFeedback').textContent=receipt.result.created+' tarefas registradas. Nenhuma mensagem enviada ao GPT.';
-      status(receipt.result.created+' tarefas registradas no projeto. Chats GPT assumem trabalho somente por claim via Forge MCP.');
+      status(receipt.result.created+' tarefas registradas no projeto. Chats GPT assumem trabalho somente por claim via OrdaX MCP.');
     });
   });
   async function createWork(title='Nova tarefa') {

@@ -71,21 +71,49 @@ async function verifyHostFixture({child,root,profile,exchange}) {
     const original=rows.find(p=>p.name==='Projeto E2E isolado');
     const alternate=rows.find(p=>p.name==='Segundo projeto E2E');
     if(projects.ok!==true||rows.length!==2||!original||!alternate||
-      original.id===alternate.id)throw Error('host_shared_project_missing');
+      original.id===alternate.id) {
+      console.error(JSON.stringify({schema:'ordax.lab.runtime-host-project-diagnostic.v1',
+        projectsCallSucceeded:projects.ok===true,
+        projectCount:rows.length,
+        originalProjectFound:Boolean(original),
+        alternateProjectFound:Boolean(alternate),
+        projectIdsDistinct:Boolean(original&&alternate&&original.id!==alternate.id),
+        errorCode:typeof projects.error==='string'&&
+          ['orchestrator_access_denied','orchestrator_project_unavailable'].includes(projects.error)
+          ?projects.error:null}));
+      throw Error('host_shared_project_missing');
+    }
     const projectId=original.id;
     // The Runtime host sees the SAME two projects the Electron app just
     // created, and project isolation survives a real sidebar switch.
     const alternateWorks=await exchange(request('work_list',{projectId:alternate.id}));
-    // The second project was created with the GPT-first one-click action:
-    // it must remain blank, without a fabricated Work or provider send.
-    if(alternateWorks.ok!==true||alternateWorks.result?.works?.length!==0)
+    // The App's follow-on E2E creates one explicit Work in the second project
+    // after verifying the initial quick-create was empty. The Host must observe
+    // that exact scoped Work and must not see the first project's Tasks here.
+    const alternateWorkRows=alternateWorks.result?.works||[];
+    const alternateWork=alternateWorkRows.find(work=>
+      work.title==='Frente criada pela interface');
+    if(alternateWorks.ok!==true||alternateWorkRows.length!==1||!alternateWork||
+      alternateWork.provider_segments!==0||alternateWork.latest_run_status!==null||
+      Number(alternateWork.running_runs)!==0||
+      alternateWorkRows.some(work=>['Primeira frente','Frente registrada pelo App'].includes(work.title))) {
+      console.error(JSON.stringify({schema:'ordax.lab.runtime-host-project-diagnostic.v1',
+        alternateWorkListSucceeded:alternateWorks.ok===true,
+        alternateWorkCount:alternateWorkRows.length,
+        expectedUiWorkFound:Boolean(alternateWork),
+        foreignProjectWorkVisible:alternateWorkRows.some(work=>
+          ['Primeira frente','Frente registrada pelo App'].includes(work.title)),
+        errorCode:typeof alternateWorks.error==='string'&&
+          ['orchestrator_access_denied','orchestrator_project_unavailable','orchestrator_work_unavailable'].includes(alternateWorks.error)
+          ?alternateWorks.error:null}));
       throw Error('host_shared_project_missing');
+    }
     const works=await exchange(request('work_list',{projectId}));
     const workRows=works.result?.works||[];
     const mcpWork=workRows.find(work=>work.title==='Frente registrada pelo App');
-    if(works.ok!==true||workRows.length!==3||!mcpWork||
+    if(works.ok!==true||workRows.length!==2||!mcpWork||
       !workRows.some(work=>work.title==='Primeira frente')||
-      !workRows.some(work=>work.title==='Frente criada pela interface'))
+      workRows.some(work=>work.title==='Frente criada pela interface'))
       throw Error('host_shared_work_missing');
     const taskId=mcpWork.id;
     const work=await exchange(request('work_get',{projectId,taskId}));
@@ -102,7 +130,7 @@ async function verifyHostFixture({child,root,profile,exchange}) {
     if(messages.ok!==true||messages.result?.total_messages!==0)throw Error('host_unexpected_provider_message');
     console.log(JSON.stringify({schema:'ordax.lab.runtime-host-app-e2e.v1',ok:true,
       packagedApp:true,runtimeIdentityVerified:true,privatePipe:true,sharedProjectVerified:true,
-      sharedWorkVerified:true,signatureVerified:true,replayRejected:true,writeRejected:true,
+      sharedWorkVerified:true,projectIsolationVerified:true,secondaryWorkReadOnly:true,signatureVerified:true,replayRejected:true,writeRejected:true,
       providerMessagesSent:0,authorizationFixture:true,externalMcpConnected:false}));
   }finally{key.fill(0);}
 }

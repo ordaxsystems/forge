@@ -1,5 +1,5 @@
 import {createOrchestratorMcp} from './orchestrator-mcp.mjs';
-import {ForgeRemoteGatewayClient} from './forge-remote-gateway-client.mjs';
+import {ForgeRemoteGatewayClient,FORGE_REMOTE_MCP_MAX_TOOLS} from './forge-remote-gateway-client.mjs';
 import {FORGE_APP_MCP_OPERATIONS,FORGE_INTERNAL_APP_MCP_OPERATIONS} from './forge-loopback-mcp.mjs';
 import {observeMcpToolCall} from './forge-mcp-observation.mjs';
 import {dedicatedForgeMcpOperations} from './forge-dedicated-project.mjs';
@@ -23,7 +23,7 @@ export function createForgeRemoteMcpOwner({
      typeof onMutation!=='function'||typeof authorizeFileRead!=='function'||
      typeof onOwnerIdentityBound!=='function'||
      !Array.isArray(allowedOperations)||
-     allowedOperations.length>FORGE_APP_MCP_OPERATIONS.length||
+     allowedOperations.length>FORGE_REMOTE_MCP_MAX_TOOLS||
      new Set(allowedOperations).size!==allowedOperations.length||
      allowedOperations.some(op=>!FORGE_INTERNAL_APP_MCP_OPERATIONS.includes(op)))
     throw Error('forge_remote_mcp_owner_ports_required');
@@ -146,6 +146,14 @@ const NODE_EDITION_OWNER_OPERATIONS=new Set([
 export const FORGE_NODE_EDITION_OWNER_REMOTE_MCP_OPERATIONS=Object.freeze(
   FORGE_APP_MCP_OPERATIONS.filter(op=>NODE_SQLITE_OPERATIONS.has(op)||
     NODE_EDITION_OWNER_OPERATIONS.has(op)));
+// Native Node Owner is an additive, grant-gated projection. Start from the
+// full internal catalog so physical workspace/file/terminal tools are present;
+// the runtime still publishes only operations backed by live native ports.
+// The remote Node Owner surface is the public Forge MCP projection plus
+// independently granted per-repository ports. Do not re-add legacy single-root
+// project_files/project_command/worktree operations: dedicated OrdaX OS has
+// one project with multiple repository owners, each served by repository_*.
+// This also keeps the catalog within the gateway's 64-tool protocol limit.
 export const FORGE_NODE_NATIVE_REMOTE_MCP_OPERATIONS=Object.freeze(
   FORGE_APP_MCP_OPERATIONS.filter(op=>NODE_SQLITE_OPERATIONS.has(op)||
     NODE_NATIVE_OPERATIONS.has(op)));

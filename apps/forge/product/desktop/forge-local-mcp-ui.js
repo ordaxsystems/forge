@@ -85,7 +85,7 @@ function renderRemote(){
   const account=lastStatus?.productAccount||{};
   const gateway=lastStatus?.remoteGateway||{};
   if(!remoteUsable){
-    setRemoteState('Conexão Forge MCP remota indisponível nesta instalação.','blocked');
+    setRemoteState('Conexão OrdaX MCP remota indisponível nesta instalação.','blocked');
     return;
   }
   if(!trusted){
@@ -107,7 +107,7 @@ function renderRemote(){
   }
   const identity=account.email||'Conta OrdaX';
   if(gateway.running&&gateway.connected){
-    setRemoteState(identity+' · Forge MCP conectado ao gateway canônico. Instância '+String(gateway.instanceId||'').slice(0,8)+'…','ready');
+    setRemoteState(identity+' · OrdaX MCP conectado ao gateway canônico. Instância '+String(gateway.instanceId||'').slice(0,8)+'…','ready');
   }else if(gateway.running){
     setRemoteState(identity+' · gateway iniciando/reconectando'+
       (gateway.lastError?' ('+gateway.lastError+')':'')+'.','pending');
@@ -139,7 +139,7 @@ async function refreshMcp(){
     renderRemote();syncControls();
   }catch{
     lastStatus=null;hideLocalSecret();
-    setLocalState('Não foi possível verificar o estado do Forge MCP.');
+    setLocalState('Não foi possível verificar o estado do OrdaX MCP.');
     setRemoteState('Não foi possível verificar Conta/gateway.','blocked');
     syncControls();
   }
@@ -173,7 +173,7 @@ mcpStart?.addEventListener('click',async()=>{
     if(enabled?.running&&enabled?.scope===APP_SCOPE&&enabled?.token&&enabled?.endpoint){
       mcpUrl.value=enabled.endpoint;mcpToken.value=enabled.token;mcpCredentials.hidden=false;
     }else if(enabled?.declined)setLocalState('Autorização do Forge cancelada.');
-  }catch{setLocalState('Não foi possível autorizar/ativar o Forge MCP.');}
+  }catch{setLocalState('Não foi possível autorizar/ativar o OrdaX MCP.');}
   finally{busy=false;await refreshMcp();}
 });
 mcpStop?.addEventListener('click',async()=>{

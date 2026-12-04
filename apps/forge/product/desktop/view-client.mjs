@@ -1,5 +1,5 @@
 // Visual-only Electron adapter for the existing authenticated Node Host UI.
-// This entrypoint MUST NOT import Store, OrchestratorService or Forge MCP.
+// This entrypoint MUST NOT import Store, OrchestratorService or OrdaX MCP.
 import {app,BrowserWindow} from 'electron';
 import fs from 'node:fs';
 import path from 'node:path';
