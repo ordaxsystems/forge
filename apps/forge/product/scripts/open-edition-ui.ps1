@@ -2,8 +2,9 @@
 # Owner grants require native confirmation unless the Owner's own launcher passes
 # -OwnerPreApproved; no path or manifest ever implies consent.
 param(
+  [Parameter(Mandatory = $true)]
   [ValidatePattern('^[a-z][a-z0-9-]{1,39}$')]
-  [string]$Edition = 'acheguese',
+  [string]$Edition,
   [string]$RepositoryRoot = '',
   [switch]$AuthorizeRepositoryRead,
   [switch]$ApproveRepositoryWrite,
@@ -277,9 +278,9 @@ $profileRoot = Join-Path $env:LOCALAPPDATA ('OrdaX\Forge\editions\' +
 [void](New-Item -ItemType Directory -Path $profileRoot -Force)
 # A single Chrome app window is attached to the one edition Host.
 # Reopening the desktop shortcut must focus this window, not spawn a second.
-# Achegue-se opens the new project-first Studio by default. Other editions
-# retain the canonical legacy root until their own Studio shell is ready.
-$editionAppPath = if ($Edition -eq 'acheguese') { '/studio' } else { '/' }
+# Every Forge edition opens the project-first Studio. The classic UI is
+# retained only as a compatibility surface, not the default entrypoint.
+$editionAppPath = '/studio'
 $expectedAppArg = '--app=' + $origin + $editionAppPath
 $expectedProfileArg = '--user-data-dir=' + $profileRoot
 $previousForeground = [IntPtr]::Zero

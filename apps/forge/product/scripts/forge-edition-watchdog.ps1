@@ -3,8 +3,9 @@
 # nunca significa Host saudavel. Uma janela fechada pelo usuario fica fechada;
 # falha HTTP persistente pode recuperar somente o PID exato desta edicao.
 param(
+  [Parameter(Mandatory = $true)]
   [ValidatePattern('^[a-z][a-z0-9-]{1,39}$')]
-  [string]$Edition = 'acheguese',
+  [string]$Edition,
   [string]$RepositoryRoot = '',
   # Store startup previously needed over ten minutes; allow a full recovery window.
   [int]$GraceSeconds = 900,

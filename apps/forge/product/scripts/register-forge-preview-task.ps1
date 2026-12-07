@@ -2,8 +2,9 @@
 # Idempotente. Para desativar:
 #   Unregister-ScheduledTask -TaskName 'ForgePreviewSupervisor-acheguese' -Confirm:$false
 param(
+  [Parameter(Mandatory = $true)]
   [ValidatePattern('^[a-z][a-z0-9-]{1,39}$')]
-  [string]$Edition = 'acheguese',
+  [string]$Edition,
   [int]$Port = 5181,
   [int]$IntervalMinutes = 5
 )

@@ -2,9 +2,11 @@
 # Idempotente: reescreve a tarefa se ela ja existir.
 # Para desativar:  Unregister-ScheduledTask -TaskName 'ForgeEditionWatchdog-acheguese' -Confirm:$false
 param(
+  [Parameter(Mandatory = $true)]
   [ValidatePattern('^[a-z][a-z0-9-]{1,39}$')]
-  [string]$Edition = 'acheguese',
-  [string]$RepositoryRoot = 'C:\Users\ordax\Documents\GitHub\acheguese',
+  [string]$Edition,
+  [Parameter(Mandatory = $true)]
+  [string]$RepositoryRoot,
   [int]$IntervalMinutes = 5
 )
 $ErrorActionPreference = 'Stop'

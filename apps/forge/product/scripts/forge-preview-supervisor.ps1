@@ -7,8 +7,9 @@
 # Existe porque um processo do Forge tem teto de 6 h: mesmo sem falha, a preview
 # precisa ser relancada varias vezes por dia.
 param(
+  [Parameter(Mandatory = $true)]
   [ValidatePattern('^[a-z][a-z0-9-]{1,39}$')]
-  [string]$Edition = 'acheguese',
+  [string]$Edition,
   [int]$Port = 5181,
   [ValidateRange(15, 300)]
   [int]$PenTimeoutSeconds = 120

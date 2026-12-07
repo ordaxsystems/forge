@@ -12,6 +12,31 @@ const hostEntry=fs.readFileSync(path.join(productRoot,'scripts','start-host.mjs'
 const hostApplication=fs.readFileSync(path.join(productRoot,'host','host-application.mjs'),'utf8');
 const previewSupervisor=fs.readFileSync(path.join(productRoot,'scripts','forge-preview-supervisor.ps1'),'utf8');
 
+test('Forge main launcher starts the standalone Core and opens Studio, never an edition',()=>{
+  const launcher=fs.readFileSync(path.join(productRoot,'scripts','open-forge-ui.ps1'),'utf8');
+  assert.match(launcher,/scripts\/start-host\.mjs/);
+  assert.match(launcher,/--forge-owner-core-approved/);
+  assert.match(launcher,/\/studio/);
+  assert.match(launcher,/forge-core-ui/);
+  assert.match(launcher,/--forge-edition/);
+  assert.match(launcher,/line -notmatch/);
+  assert.doesNotMatch(launcher,/acheguese/i);
+});
+test('edition tooling requires an explicit project and never defaults Forge to Achegue-se',()=>{
+  const scripts=[
+    'open-edition-ui.ps1','forge-edition-watchdog.ps1',
+    'forge-preview-supervisor.ps1','register-forge-watchdog-task.ps1',
+    'register-forge-preview-task.ps1'
+  ];
+  for(const name of scripts){
+    const source=fs.readFileSync(path.join(productRoot,'scripts',name),'utf8');
+    assert.match(source,/\[Parameter\(Mandatory = \$true\)\]\s*\[ValidatePattern\('\^\[a-z\]\[a-z0-9-\]\{1,39\}\$'\)\]\s*\[string\]\$Edition,/);
+    assert.doesNotMatch(source,/\[string\]\$Edition\s*=\s*'acheguese'/);
+  }
+  const register=fs.readFileSync(path.join(productRoot,'scripts','register-forge-watchdog-task.ps1'),'utf8');
+  assert.match(register,/\[Parameter\(Mandatory = \$true\)\]\s*\[string\]\$RepositoryRoot,/);
+  assert.doesNotMatch(register,/RepositoryRoot\s*=\s*'[^']*acheguese/);
+});
 test('Host readiness is the canonical HTTP identity check, not a TCP listener check',()=>{
   assert.match(launcher,/\/api\/session/);
   assert.match(launcher,/orchestratorInvoke/);
