@@ -159,6 +159,29 @@ test('Studio shell adopts Achegue-se sidebar/topbar identity and responsive navi
   assert.match(source, /studioTopbarTitle/);
   assert.match(source, /topbarHostStatus/);
 });
+test('Core project onboarding creates only a project and binds through the trusted native folder picker', async () => {
+  const html = await fs.readFile(path.join(productRoot, 'desktop', 'ui.html'), 'utf8');
+  const source = await fs.readFile(path.join(productRoot, 'desktop', 'orchestrator-ui.mjs'), 'utf8');
+  const theme = await fs.readFile(path.join(productRoot, 'desktop', 'forge-shell-theme.css'), 'utf8');
+  const preload = await fs.readFile(path.join(productRoot, 'desktop', 'preload.cjs'), 'utf8');
+  const main = await fs.readFile(path.join(productRoot, 'desktop', 'main.mjs'), 'utf8');
+  const service = await fs.readFile(path.join(productRoot, 'src', 'orchestrator-service.mjs'), 'utf8');
+  const start = source.indexOf("$('newProjectForm').addEventListener('submit',event=>{");
+  const end = source.indexOf("$('renameProjectForm').addEventListener('submit',event=>{", start);
+  assert.ok(start >= 0 && end > start);
+  const createHandler = source.slice(start, end);
+  assert.match(createHandler, /command\('project_create',input\)/);
+  assert.doesNotMatch(createHandler, /mission_create/);
+  assert.match(source, /forgeWorkspaceChoose/);
+  assert.match(source, /forgeWorkspaceStatus/);
+  assert.match(html, /id="bindProjectWorkspaceButton"/);
+  assert.match(html, /Objetivo do projeto \(opcional\)/);
+  assert.match(theme, /\.project-identity button/);
+  assert.match(preload, /forgeWorkspaceChoose: projectId => ipcRenderer\.invoke\('ordax:forge:workspace:choose',projectId\)/);
+  assert.match(main, /dialog\.showOpenDialog\(win,/);
+  assert.match(main, /forgeLocalWorkspaces\.bindSelected\(projectId,chosen\.filePaths\[0\]\)/);
+  assert.match(service, /operation==='project_create'/);
+});
 test('host serves the Studio shell under the same restrictive policy', async () => {
   const server = createHostBrowserServer({productRoot, assetsRoot: path.join(productRoot, 'data', 'assets'), invoke: async () => null});
   const {origin} = await server.listen();

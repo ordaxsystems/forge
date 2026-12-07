@@ -66,6 +66,10 @@ body {
 }
 .project-hub-heading button:hover { background: var(--accent); color: #FFFFFF; }
 .project-identity { border: 1px solid var(--line); border-radius: 12px; background: var(--surface-2); }
+.project-identity { display: flex; flex-direction: column; gap: 8px; padding: 12px; }
+.project-identity button { min-height: 36px; border: 1px solid var(--accent-line); border-radius: 11px; background: var(--accent-soft); color: var(--accent); font-weight: 700; padding: 0 10px; }
+.project-identity button:hover { background: var(--accent); color: #FFFFFF; }
+.project-identity button[hidden] { display: none; }
 .project-identity-kicker, .project-chooser-label { color: var(--muted); font-weight: 800; letter-spacing: .12em; }
 .project-identity strong { color: var(--text); }
 .project-identity small { color: var(--muted); }

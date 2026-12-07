@@ -1854,6 +1854,9 @@ export function mountOrchestratorUi({api,onScopeChange,onOpenWork,onShowCoordina
     if(projectsCache.some(p=>p.id===projectId))$('projectSelect').value=projectId;
     renderProjectNavigation(projectsCache);
     syncProjectRepository();
+    const bindWorkspaceButton=$('bindProjectWorkspaceButton');
+    if(bindWorkspaceButton)bindWorkspaceButton.hidden=dedicatedProject||!projectId||
+      typeof window.ordax?.forgeWorkspaceChoose!=='function';
     return projectsCache;
   }
   async function refreshDedicatedRepositories(){
@@ -2163,26 +2166,37 @@ export function mountOrchestratorUi({api,onScopeChange,onOpenWork,onShowCoordina
       else await onNavigationChange?.({view:'home',projectId,orchestratorId,taskId:null});
       await inspectRequestedProject();}catch{error();}
   });
+  $('bindProjectWorkspaceButton').addEventListener('click',()=>{
+    const p=projectId,button=$('bindProjectWorkspaceButton');if(!p)return;
+    void (async()=>{
+      button.disabled=true;
+      try{
+        const bridge=window.ordax;
+        if(typeof bridge?.forgeWorkspaceChoose!=='function'){status('A vinculação de pasta local requer o app nativo do Forge.');return;}
+        const current=await bridge.forgeWorkspaceStatus(p);
+        if(current?.configured){button.hidden=true;status('A pasta local deste projeto já está vinculada.');return;}
+        const result=await bridge.forgeWorkspaceChoose(p);
+        if(result?.cancelled){status('A seleção da pasta local foi cancelada.');return;}
+        button.hidden=true;status('Pasta local vinculada ao projeto.');
+      }catch{error();}finally{button.disabled=false;}
+    })();
+  });
   $('newProjectForm').addEventListener('submit',event=>{
     event.preventDefault();void formAction(event.currentTarget,async()=>{
       await flushCoordinatorDraft();
       const name=$('projectName').value.trim();
-      const mission=resolveProjectOnboardingMission(name,$('projectObjective').value);
-      if(!mission) {
-        status('Informe o nome do projeto ou descreva o objetivo antes de conectar.');
-        $('projectName').focus();
-        return;
-      }
+      if(!name){status('Informe o nome do projeto.');$('projectName').focus();return;}
+      const objective=$('projectObjective').value.trim();
       const repositoryUrl=$('projectRepositoryUrl').value.trim();
-      const input={mission,...(name?{name}:{}),...(repositoryUrl?{repositoryUrl}:{})};
-      const receipt=await command('mission_create',input);
+      const input={name,...(objective?{objective}:{}),...(repositoryUrl?{repositoryUrl}:{})};
+      const receipt=await command('project_create',input);
       if(receipt.status!=='succeeded')return;
-      projectId=receipt.result.projectId;orchestratorId=receipt.result.orchestratorId;clearProjectPreflight();
+      projectId=receipt.result.projectId;orchestratorId=null;chatTaskId=null;coordinatorOpen=false;
+      clearProjectPreflight();
       $('newProjectForm').reset();$('projectSetup').open=false;
       await refreshProjects();await refreshOrchestrators();
-      await onNavigationChange?.({view:'coordinator',projectId,orchestratorId,taskId:null});
-      await showCoordinator();
-      status('Projeto e missão criados localmente. Use Iniciar para solicitar a análise sem prompt; nenhum envio ao GPT ocorreu.');
+      await onNavigationChange?.({view:'home',projectId,orchestratorId:null,taskId:null});
+      status('Projeto criado localmente sem missão inicial ou envio ao GPT. Vincule a pasta local para abrir o repositório.');
     });
   });
   $('renameProjectForm').addEventListener('submit',event=>{

@@ -29,6 +29,7 @@
           <span class="project-identity-kicker">PROJETO ATIVO</span>
           <strong id="activeProjectName">Nenhum projeto selecionado</strong>
           <small id="activeProjectDetail">Crie um projeto para começar</small>
+          <button id="bindProjectWorkspaceButton" type="button" hidden>Vincular pasta local</button>
         </section>
         <section id="projectSwitcher" class="project-chooser" aria-label="Alternar para outro projeto" hidden>
           <span class="project-chooser-label">PROJETOS RECENTES</span>
@@ -73,9 +74,9 @@
           <summary>Novo projeto</summary>
           <form id="newProjectForm">
             <label for="projectName">Nome do projeto</label><input id="projectName" maxlength="140" placeholder="Ex.: OrdaX" />
-            <label for="projectObjective">O que você quer construir? (opcional)</label><textarea id="projectObjective" maxlength="4000" rows="3" placeholder="Descreva brevemente a ideia do seu projeto."></textarea>
+            <label for="projectObjective">Objetivo do projeto (opcional)</label><textarea id="projectObjective" maxlength="4000" rows="3" placeholder="Descreva brevemente a ideia do seu projeto."></textarea>
             <label for="projectRepositoryUrl">Repositório GitHub (opcional)</label><input id="projectRepositoryUrl" type="url" maxlength="300" placeholder="https://github.com/owner/repository" />
-            <small>O projeto é criado sem enviar mensagens ao GPT. Acesso a arquivos e integrações depende de autorização.</small>
+            <small>O projeto é criado sem missão inicial nem envio ao GPT. Acesso a arquivos e integrações depende de autorização.</small>
             <button type="submit">Criar projeto</button>
           </form>
         </details>
