@@ -134,6 +134,22 @@ test('Studio exposes the persisted conversation and read-only Forge View inspect
   assert.match(source, /legacyRecordOnly/);
 });
 
+test('Studio shell adopts Achegue-se sidebar/topbar identity and responsive navigation', async () => {
+  const html = await fs.readFile(path.join(productRoot, 'desktop', 'studio.html'), 'utf8');
+  const css = await fs.readFile(path.join(productRoot, 'desktop', 'studio.css'), 'utf8');
+  const source = await fs.readFile(path.join(productRoot, 'desktop', 'studio.mjs'), 'utf8');
+  assert.match(html, /class="studio-topbar"/);
+  assert.match(html, /id="studioTopbarTitle"/);
+  assert.match(html, /id="topbarHostStatus"/);
+  assert.match(html, /id="railCollapse"/);
+  assert.doesNotMatch(html, /class="rail-classic"/);
+  assert.match(css, /--accent:\s*#123E3D/);
+  assert.match(css, /--bg:\s*#FAFBF7/);
+  assert.match(css, /\.studio-topbar\s*\{[^}]*position:\s*sticky/s);
+  assert.match(css, /@media \(max-width: 720px\)/);
+  assert.match(source, /studioTopbarTitle/);
+  assert.match(source, /topbarHostStatus/);
+});
 test('host serves the Studio shell under the same restrictive policy', async () => {
   const server = createHostBrowserServer({productRoot, assetsRoot: path.join(productRoot, 'data', 'assets'), invoke: async () => null});
   const {origin} = await server.listen();

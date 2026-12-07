@@ -11,10 +11,7 @@
     <nav class="rail" aria-label="Projetos">
       <div class="rail-brand">
         <svg class="rail-logo" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h16M7 20V9l5-5 5 5v11M10 20v-5h4v5"/></svg>
-        <span class="rail-name" id="studioProductName">Forge</span>
-        <button class="icon-button rail-collapse" id="railCollapse" type="button" aria-label="Recolher barra" aria-pressed="false">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>
-        </button>
+        <span class="rail-name" id="studioProductName">OrdaX Forge</span>
       </div>
       <label class="rail-search">
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
@@ -35,10 +32,21 @@
         <div><dt>Gateway GPT</dt><dd id="healthGateway" data-tone="muted">verificando</dd></div>
         <div><dt>Projetos ativos</dt><dd id="healthActive" data-tone="muted">—</dd></div>
       </dl>
-      <a class="rail-classic" href="./ui.html">Interface clássica</a>
     </nav>
 
     <main class="stage">
+    <header class="studio-topbar" aria-label="Barra superior do Forge">
+  <div class="topbar-leading">
+    <button class="icon-button rail-collapse topbar-toggle" id="railCollapse" type="button" aria-label="Recolher barra" aria-pressed="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>
+    </button>
+    <div class="topbar-context"><span class="topbar-eyebrow">ORDA X / WORKSPACE</span><span class="topbar-title" id="studioTopbarTitle">Painel geral</span></div>
+  </div>
+  <div class="topbar-actions">
+    <span class="topbar-status" id="topbarHostStatus" data-tone="muted"><i aria-hidden="true"></i>Core verificando</span>
+    <a class="button primary topbar-new" href="./ui.html#projectSetup" id="topbarNewProject">Novo projeto</a>
+  </div>
+</header>
       <section class="overview" id="overview" aria-labelledby="overviewTitle">
         <header class="overview-head">
           <div>

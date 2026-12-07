@@ -297,6 +297,9 @@ function render() {
   const studio = $('#studio');
   studio.dataset.route = route.view;
   const projectExists = route.view === 'project' && state.projects.some(project => project.id === route.projectId);
+  const activeProject = projectExists ? state.projects.find(project => project.id === route.projectId) : null;
+  const topbarTitle = $('#studioTopbarTitle');
+  if (topbarTitle) topbarTitle.textContent = activeProject?.name || 'Painel geral';
   $('#overview').hidden = projectExists;
   $('#project').hidden = !projectExists;
   if (projectExists) $('#overviewLink').removeAttribute('aria-current');
@@ -313,6 +316,11 @@ function renderHealth() {
   const host = $('#healthHost');
   host.textContent = state.status ? 'online' : state.api ? 'sem leitura' : 'indisponível';
   host.dataset.tone = state.status ? 'accent' : 'danger';
+  const topbarHost = $('#topbarHostStatus');
+  if (topbarHost) {
+    topbarHost.dataset.tone = state.status ? 'accent' : 'danger';
+    topbarHost.lastChild.textContent = state.status ? 'Core online' : state.api ? 'Core sem leitura' : 'Core offline';
+  }
   const gateway = gatewayState(state.status);
   const gatewayNode = $('#healthGateway');
   gatewayNode.textContent = gateway.label;
