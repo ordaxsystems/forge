@@ -26,6 +26,9 @@ export function resolveLabUserRoot({
   const candidateBuild=typeof executablePath==='string' &&
     /[\\/]dist[\\/]candidate-[^\\/]+[\\/]win-unpacked[\\/][^\\/]+\.exe$/i.test(executablePath);
   const stagedIntent=approved || candidates.length>0 || argv.includes('--remote-debugging-port=9446');
+  const coreIntent=argv.includes('--forge-owner-core');
+  if(coreIntent&&stagedIntent)throw new Error('lab_core_staged_profile_conflict');
+  if(coreIntent)return {userRoot:path.join(localAppData,'OrdaX','Forge','profiles','forge-core'),staged:false};
   if(candidateBuild && !stagedIntent)
     throw new Error('lab_candidate_requires_staged_profile');
   const validStagedPort=debugArgs.length===1 && stagedDebugPorts.has(debugArgs[0]);

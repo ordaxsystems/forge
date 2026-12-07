@@ -23,6 +23,12 @@ test('normal OrdaX App without staged flags keeps its existing private Lab root'
   });
 });
 
+test('standalone Forge Core and Node Host share an isolated non-staged profile',()=>{
+  const local=path.resolve(os.tmpdir(),'ordinary-appdata');
+  const profile=resolveLabUserRoot({argv:['electron','app','--forge-owner-core'],localAppData:local});
+  assert.deepEqual(profile,{userRoot:path.join(local,'OrdaX','Forge','profiles','forge-core'),staged:false});
+  assert.throws(()=>resolveLabUserRoot({argv:['electron','app','--forge-owner-core',approved,flag,debug],localAppData:local}),/lab_core_staged_profile_conflict/);
+});
 test('unpacked candidate cannot attach to the installed owner profile',()=>{
   const candidateExe=String.raw`C:\build\dist\candidate-5bb2b5e\win-unpacked\OrdaX Forge.exe`;
   const installedExe=String.raw`C:\Users\owner\AppData\Local\Programs\OrdaX Forge\OrdaX Forge.exe`;
