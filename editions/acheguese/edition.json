@@ -15,6 +15,13 @@
     "adapter": "acheguese",
     "status": "cutover-pending"
   },
+  "capabilities": {
+    "workbench": true,
+    "remoteMcp": true,
+    "localUserNotes": true,
+    "remoteFileWrite": false,
+    "appUiInspect": true
+  },
   "project": {
     "name": "Achegue-se",
     "coordinator": "Administrador Achegue-se",

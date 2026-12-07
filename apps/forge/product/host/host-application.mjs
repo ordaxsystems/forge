@@ -48,9 +48,12 @@ export function createHostApplication({productRoot,dataRoot,environment=process.
   const selectedEdition=edition===null?null:parseEditionManifest(edition);
   const workspaceGuide=selectedEdition===null?null:
     loadForgeEditionWorkspaceGuide(path.resolve(resolvedProductRoot,'../../..'),selectedEdition);
+  // Edition capabilities (declared in edition.json) decide which Core
+  // surfaces an edition gets; the Core never favors one edition id.
+  const editionHasCapability=capability=>selectedEdition?.capabilities?.[capability]===true;
   const startupStartedAt=performance.now();
   const startupStage=stage=>{
-    if(selectedEdition?.id==='acheguese'&&remoteSession!==null)
+    if(editionHasCapability('remoteMcp')&&remoteSession!==null)
       process.stderr.write('FORGE_HOST_COMPOSITION_STAGE='+stage+' elapsed_ms='+Math.round(performance.now()-startupStartedAt)+'\n');
   };
   if(selectedEdition===null&&(editionCheckoutRoot!==null||approveEditionRepositoryRead||
@@ -266,17 +269,20 @@ export function createHostApplication({productRoot,dataRoot,environment=process.
     JSON.parse(fs.readFileSync(path.join(resolvedProductRoot,'package.json'),'utf8')).version;
   if(remoteSession!==null&&(typeof remoteVersion!=='string'||remoteVersion.length>80))
     throw Error('forge_node_product_version_invalid');
-  // The Achegue-se edition publishes draft/open/apply/save, NOT raw remote
-  // file writes. Its read-only browser-shell inspection is independent of an
-  // Owner checkout; repository operations remain dynamically gated by ports.
-  // The internal canonical writer is available only to shared-document save.
-  const editionMcpOperations=selectedEdition?.id==='acheguese'
-    ?FORGE_NODE_EDITION_OWNER_REMOTE_MCP_OPERATIONS.filter(op=>
-      op!=='repository_file_write').concat('app_ui_inspect')
-    :FORGE_NODE_EDITION_OWNER_REMOTE_MCP_OPERATIONS;
+  // An edition declares its remote MCP shape in edition.json: without
+  // remoteFileWrite it publishes draft/open/apply/save, NOT raw remote file
+  // writes; with appUiInspect it adds read-only browser-shell inspection,
+  // which is independent of an Owner checkout. Repository operations remain
+  // dynamically gated by ports. The internal canonical writer is available
+  // only to shared-document save.
+  const editionMcpOperations=selectedEdition===null
+    ?FORGE_NODE_EDITION_OWNER_REMOTE_MCP_OPERATIONS
+    :FORGE_NODE_EDITION_OWNER_REMOTE_MCP_OPERATIONS.filter(op=>
+      editionHasCapability('remoteFileWrite')||op!=='repository_file_write')
+      .concat(editionHasCapability('appUiInspect')?['app_ui_inspect']:[]);
   // Read the consented browser shell only; no pixels, mutations or product
   // iframe. UI inspection does not depend on an Owner filesystem grant.
-  if(selectedEdition?.id==='acheguese'&&remoteOwnerTrust){
+  if(editionHasCapability('appUiInspect')&&remoteOwnerTrust){
     service.viewPort=Object.freeze({status:()=>({available:false,reason:'forge_native_view_unavailable'}),
       async ui(operation){
         if(operation!=='app_ui_inspect'||!remoteOwnerTrust.isAppTrusted())
@@ -288,7 +294,7 @@ export function createHostApplication({productRoot,dataRoot,environment=process.
       }});
   }
   const ownerMcpOperations=native?FORGE_NODE_NATIVE_REMOTE_MCP_OPERATIONS:
-    (selectedEdition?.id==='acheguese'||editionOwnerRoots)?editionMcpOperations:
+    (editionHasCapability('remoteMcp')||editionOwnerRoots)?editionMcpOperations:
       FORGE_NODE_REMOTE_MCP_OPERATIONS;
   startupStage('remote_mcp_owner_create_started');
   const remote=remoteSession===null?null:createForgeRemoteMcpOwner({
@@ -391,7 +397,7 @@ export function createHostApplication({productRoot,dataRoot,environment=process.
   // Browser-only, session-authenticated UI input. Does not enqueue a GPT
   // request and cannot be called through the Forge MCP tool catalog.
   add('ordax:forge:user-note:create',(_event,payload)=>{
-    if(!_event?.hostSession||selectedEdition?.id!=='acheguese')
+    if(!_event?.hostSession||!editionHasCapability('localUserNotes'))
       throw Error('forge_local_user_note_host_required');
     const result=service.recordLocalUserNote(context,payload);
     notify();

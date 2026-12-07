@@ -2408,77 +2408,79 @@ span.fd-source-link{opacity:.7;cursor:not-allowed}
   font-size:11px;line-height:1.6
 }
 
-/* Achegue-se Forge edition — graphite surfaces, restrained solar focus, high-contrast
-   data and subdued borders. No extra stylesheet or duplicated components. */
-body.forge-dedicated-dashboard[data-forge-edition="acheguese"]{
+/* Forge dedicated dashboard — shared shell theme: graphite surfaces, restrained solar
+   focus, high-contrast data and subdued borders. Applies to every dedicated edition;
+   per-edition overrides can still scope [data-forge-edition="<id>"]. No extra
+   stylesheet or duplicated components. */
+body.forge-dedicated-dashboard{
   --bg:#171a19;--panel:#202422;--panel-2:#272b28;--panel-3:#303630;
   --border:#383e39;--border-soft:#2e3530;--border-strong:#4d5750;
   --text:#f4f3ed;--muted:#b9c0b7;--muted-2:#939d93;
   --accent:#f3cb4c;--accent-ink:#25332a;--focus:#f3cb4c
 }
-body.forge-dedicated-dashboard[data-forge-edition="acheguese"] .left-rail{
+body.forge-dedicated-dashboard .left-rail{
   background:#1d211e;border-color:#333b35
 }
-body.forge-dedicated-dashboard[data-forge-edition="acheguese"] .logo{
+body.forge-dedicated-dashboard .logo{
   color:#26291e;background:#f3cb4c;box-shadow:none
 }
-body.forge-dedicated-dashboard[data-forge-edition="acheguese"] .project-hub .project-identity{
+body.forge-dedicated-dashboard .project-hub .project-identity{
   background:#272e28;border-color:#3c453d;box-shadow:none
 }
-body.forge-dedicated-dashboard[data-forge-edition="acheguese"] .project-identity-kicker{
+body.forge-dedicated-dashboard .project-identity-kicker{
   color:#f3cb4c!important
 }
-body.forge-dedicated-dashboard[data-forge-edition="acheguese"] #activeProjectDetail{
+body.forge-dedicated-dashboard #activeProjectDetail{
   color:#b9c0b7
 }
-body.forge-dedicated-dashboard[data-forge-edition="acheguese"] .fd-nav button{
+body.forge-dedicated-dashboard .fd-nav button{
   color:#d5dbd2
 }
-body.forge-dedicated-dashboard[data-forge-edition="acheguese"] .fd-nav button:hover{
+body.forge-dedicated-dashboard .fd-nav button:hover{
   background:#303831
 }
-body.forge-dedicated-dashboard[data-forge-edition="acheguese"] .fd-nav button.active{
+body.forge-dedicated-dashboard .fd-nav button.active{
   background:#333a30;border-color:#646044;color:#f6e6aa;
   box-shadow:inset 3px 0 #f3cb4c
 }
-body.forge-dedicated-dashboard[data-forge-edition="acheguese"] .fd-nav button.active .fd-nav-icon{
+body.forge-dedicated-dashboard .fd-nav button.active .fd-nav-icon{
   color:#f3cb4c
 }
-body.forge-dedicated-dashboard[data-forge-edition="acheguese"] .fd-nav button:focus-visible{
+body.forge-dedicated-dashboard .fd-nav button:focus-visible{
   outline-color:#f3cb4c
 }
-body.forge-dedicated-dashboard[data-forge-edition="acheguese"] .chat-column{
+body.forge-dedicated-dashboard .chat-column{
   background:#171a19!important
 }
-body.forge-dedicated-dashboard[data-forge-edition="acheguese"] .fd-dashboard{
+body.forge-dedicated-dashboard .fd-dashboard{
   background:#171a19;
   color:#f4f3ed
 }
-body.forge-dedicated-dashboard[data-forge-edition="acheguese"] .fd-card{
+body.forge-dedicated-dashboard .fd-card{
   background:#202422;
   border-color:#373e38;box-shadow:none
 }
-body.forge-dedicated-dashboard[data-forge-edition="acheguese"] .fd-card h3,
-body.forge-dedicated-dashboard[data-forge-edition="acheguese"] .fd-kpi strong,
-body.forge-dedicated-dashboard[data-forge-edition="acheguese"] .fd-header h2{
+body.forge-dedicated-dashboard .fd-card h3,
+body.forge-dedicated-dashboard .fd-kpi strong,
+body.forge-dedicated-dashboard .fd-header h2{
   color:#f4f3ed
 }
-body.forge-dedicated-dashboard[data-forge-edition="acheguese"] #fdBreadcrumb{
+body.forge-dedicated-dashboard #fdBreadcrumb{
   color:#d9c480
 }
-body.forge-dedicated-dashboard[data-forge-edition="acheguese"] .fd-readonly{
+body.forge-dedicated-dashboard .fd-readonly{
   color:#f3dd82;border-color:#7c7040;background:#363e2c
 }
-body.forge-dedicated-dashboard[data-forge-edition="acheguese"] .fd-item{
+body.forge-dedicated-dashboard .fd-item{
   border-color:#31544a
 }
-body.forge-dedicated-dashboard[data-forge-edition="acheguese"] .fd-source-group{
+body.forge-dedicated-dashboard .fd-source-group{
   background:#292f2a;border-color:#444d44
 }
-body.forge-dedicated-dashboard[data-forge-edition="acheguese"] .fd-source-link{
+body.forge-dedicated-dashboard .fd-source-link{
   background:#212622;border-color:#4b554c
 }
-body.forge-dedicated-dashboard[data-forge-edition="acheguese"] a.fd-source-link:hover{
+body.forge-dedicated-dashboard a.fd-source-link:hover{
   background:#333c32;border-color:#f3cb4c
 }
 @media(max-width:900px){

@@ -134,8 +134,8 @@ test('Node Host startup emits bounded stage markers around application creation 
   ])assert.ok(hostEntry.includes("startupStage('"+stage+"')"));
 });
 
-test('Achegue-se Host composition marks synchronous startup seams without recording private data',()=>{
-  assert.ok(hostApplication.includes("if(selectedEdition?.id==='acheguese'&&remoteSession!==null)"));
+test('Host composition marks synchronous startup seams without recording private data',()=>{
+  assert.ok(hostApplication.includes("if(editionHasCapability('remoteMcp')&&remoteSession!==null)"));
   for(const stage of [
     'store_create_started','store_create_completed',
     'kernel_create_started','kernel_create_completed',

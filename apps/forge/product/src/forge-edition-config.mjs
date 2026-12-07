@@ -4,6 +4,7 @@ import path from 'node:path';
 const EDITION_SCHEMA = 'forge.edition/1';
 const MCP_IMPL = 'forge-mcp';
 const MODE = 'shared-code-isolated-state';
+const CAPABILITY_KEYS = ['workbench','remoteMcp','localUserNotes','remoteFileWrite','appUiInspect'];
 const ID_RE = /^[a-z][a-z0-9-]{1,39}$/;
 const REPO_RE = /^[a-zA-Z0-9][a-zA-Z0-9-]{0,38}\/[a-zA-Z0-9_.-]{1,100}$/;
 const FILE_RE = /^[a-z][a-z0-9-]*\.sqlite$/;
@@ -28,7 +29,7 @@ function requiredString(value, pattern, name) {
  * against its real client, project, device and current grants.
  */
 export function parseEditionManifest(value) {
-  exactKeys(value, ['$schema','id','label','primaryRepository','profile','mcp','integration','project'], 'root');
+  exactKeys(value, ['$schema','id','label','primaryRepository','profile','mcp','integration','project','capabilities'], 'root');
   if (value.$schema !== EDITION_SCHEMA) throw new Error('forge_edition_schema_unsupported');
   requiredString(value.id, ID_RE, 'id');
   if (typeof value.label !== 'string' || value.label.length < 3 ||
@@ -53,11 +54,17 @@ export function parseEditionManifest(value) {
   if (value.integration.status !== 'cutover-pending' &&
       value.integration.status !== 'validated')
     throw new Error('forge_edition_invalid_integration_status');
+  exactKeys(value.capabilities, CAPABILITY_KEYS, 'capabilities');
+  for (const key of CAPABILITY_KEYS) {
+    if (typeof value.capabilities[key] !== 'boolean')
+      throw new Error('forge_edition_invalid_capabilities');
+  }
   return Object.freeze({
     ...value,
     profile: Object.freeze({...value.profile}),
     mcp: Object.freeze({...value.mcp}),
     integration: Object.freeze({...value.integration}),
+    capabilities: Object.freeze({...value.capabilities}),
     project: Object.freeze({...value.project})
   });
 }
