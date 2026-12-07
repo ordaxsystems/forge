@@ -25,7 +25,7 @@ import {createForgeProductSession} from '../src/forge-product-session.mjs';
 import {createForgeRemoteMcpOwner} from '../src/forge-remote-mcp-owner.mjs';
 import {ForgeMcpOwnerTrust} from '../src/forge-mcp-owner-trust.mjs';
 import {forgeOwnerWorkspaceScope} from '../src/forge-owner-workspace-scope.mjs';
-import {activateDedicatedForgeProject,dedicatedForgeMcpOperations,readDedicatedForgeProject} from '../src/forge-dedicated-project.mjs';
+import {dedicatedForgeMcpOperations,readDedicatedForgeProject,retireDedicatedForgeProject} from '../src/forge-dedicated-project.mjs';
 import {createForgeOrdaxRepositoryCatalog} from '../src/forge-ordax-repository-catalog.mjs';
 import {createForgeOrdaxProductMcp} from '../src/forge-ordax-product-mcp.mjs';
 import {ForgeLocalRepositoryOwnerBindings} from '../src/forge-local-repository-owner-bindings.mjs';
@@ -116,6 +116,9 @@ protocol.registerSchemesAsPrivileged([
 // canonical SQLite profile as two independent Core authorities.
 const releaseForgeProfileLock=await acquireHostProfileLock(dataRoot);
 const store = new Store(path.join(dataRoot, 'ordax-forge.sqlite'));
+// Retire the former product-level OrdaX OS scope using canonical Store metadata.
+// Project history remains intact; normal Forge is project-centric.
+if(!stagedProfile)retireDedicatedForgeProject(store);
 // Canonical project path lives in the existing SQLite, not another store.
 // Real user workspaces use the Windows-known Documents directory; existing
 // app-private files remain untouched until explicitly reconciled.
@@ -1015,12 +1018,9 @@ const orchestratorKernel=createOrchestratorKernel({
 });
 localOrchestratorContext=orchestratorKernel.context;
 const {service:orchestratorService,mcp:localOrchestratorMcp}=orchestratorKernel;
-// This Owner installation is dedicated to one OrdaX OS development
-// project. Physical Git roots belong to explicit Owner UI consent, never
-// the repository catalogue or the GPT client.
+// OrdaX-specific repository ownership is optional and only runs for an explicit legacy scope.
 let forgeLocalRepositoryOwners=null;
-if(!stagedProfile){
-  activateDedicatedForgeProject(orchestratorService);
+if(!stagedProfile && readDedicatedForgeProject(store)){
   orchestratorService.repositoryCatalogPort=createForgeOrdaxRepositoryCatalog({
     documentsDirectory:app.getPath('documents'),
     // Refresh the same origin/main ref, never the Owner's working tree.

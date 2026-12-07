@@ -4,12 +4,13 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {execFileSync} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
 import {Store} from '../src/store.mjs';
 import {createOrchestratorKernel} from '../src/orchestrator-kernel.mjs';
 import {createOrchestratorMcp} from '../src/orchestrator-mcp.mjs';
 import {FORGE_APP_MCP_OPERATIONS} from '../src/forge-loopback-mcp.mjs';
 import {activateDedicatedForgeProject,readDedicatedForgeProject,
-  dedicatedForgeMcpOperations} from '../src/forge-dedicated-project.mjs';
+  dedicatedForgeMcpOperations,retireDedicatedForgeProject} from '../src/forge-dedicated-project.mjs';
 import {createForgeOrdaxRepositoryCatalog} from '../src/forge-ordax-repository-catalog.mjs';
 
 test('dedicated project is atomic, idempotent and hides archived projects without deleting them',async t=>{
@@ -283,6 +284,28 @@ test('dedicated project is atomic, idempotent and hides archived projects withou
   const historicalCall=await publicMcp.handle({jsonrpc:'2.0',id:23,method:'tools/call',
     params:{name:'forge_orchestrators_list',arguments:{projectId:oldId}}});
   assert.equal(historicalCall.result?.isError,true);
+});
+test('Forge retires legacy dedicated product scope while preserving project history',t=>{
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'forge-retire-dedicated-'));
+  const store=new Store(path.join(dir,'forge.sqlite'));
+  t.after(()=>{store.close();fs.rmSync(dir,{recursive:true,force:true})});
+  let kernel;
+  kernel=createOrchestratorKernel({store,authorize:({context})=>context===kernel?.context});
+  const scope=activateDedicatedForgeProject(kernel.service);
+  assert.equal(readDedicatedForgeProject(store).projectId,scope.projectId);
+  const retired=retireDedicatedForgeProject(store);
+  assert.deepEqual(retired,{retired:true,projectId:scope.projectId,projectPreserved:true});
+  assert.equal(readDedicatedForgeProject(store),null);
+  assert.equal(store.getWorkspaceSession().metadata.forgeDedicatedProject,undefined);
+  assert.equal(store.db.prepare('SELECT COUNT(*) AS n FROM lab_projects WHERE id=?').get(scope.projectId).n,1);
+  assert.deepEqual(retireDedicatedForgeProject(store),{retired:false});
+});
+
+test('normal desktop Forge startup does not recreate the dedicated OrdaX OS project',()=>{
+  const main=fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)),'../desktop/main.mjs'),'utf8');
+  assert.match(main,/retireDedicatedForgeProject\(store\)/);
+  assert.doesNotMatch(main,/activateDedicatedForgeProject\(orchestratorService\)/);
+  assert.match(main,/if\(!stagedProfile && readDedicatedForgeProject\(store\)\)/);
 });
 test('dedicated project metadata fails closed instead of switching to an archived project',()=>{
   const s=new Store(':memory:');

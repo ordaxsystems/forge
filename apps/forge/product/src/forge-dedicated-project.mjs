@@ -96,6 +96,16 @@ export function activateDedicatedForgeProject(service,edition=null){
     return readDedicatedForgeProject(store);
   });
 }
+// Canonical migration from the former product-level OrdaX OS scope.
+// Remove only the scope metadata; keep project history intact.
+export function retireDedicatedForgeProject(store){
+  if(typeof store?.updateWorkspaceMetadata!=='function')
+    throw Error('forge_dedicated_project_store_required');
+  const scope=readDedicatedForgeProject(store);
+  if(!scope)return Object.freeze({retired:false});
+  store.updateWorkspaceMetadata({forgeDedicatedProject:undefined});
+  return Object.freeze({retired:true,projectId:scope.projectId,projectPreserved:true});
+}
 export function enforceDedicatedForgeProject(store,operation,input){
   const scope=readDedicatedForgeProject(store);
   if(!scope)return null;
