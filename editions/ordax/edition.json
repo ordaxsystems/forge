@@ -15,6 +15,13 @@
     "adapter": "ordax",
     "status": "cutover-pending"
   },
+  "capabilities": {
+    "workbench": true,
+    "remoteMcp": true,
+    "localUserNotes": true,
+    "remoteFileWrite": true,
+    "appUiInspect": false
+  },
   "project": {
     "name": "OrdaX OS",
     "coordinator": "Administrador OrdaX OS",

@@ -4,7 +4,7 @@
 // tools, claims, CAS and receipts the GPT gateway uses) and is shown live in
 // "Trabalho ao vivo". Nothing here touches the repository directly.
 //
-//   node scripts/forge-pen.mjs [--edition acheguese] <command> [...]
+//   node scripts/forge-pen.mjs --edition <edition-id> <command> [...]
 //     status                      Forge status + live tool catalog
 //     tools                       list tool names
 //     claim [label]               acquire/renew the Task claim (stored locally)
@@ -21,8 +21,10 @@ import path from 'node:path';
 import {randomUUID} from 'node:crypto';
 
 const argv=process.argv.slice(2);
-let edition='acheguese';
+let edition=process.env.FORGE_EDITION??null;
 if(argv[0]==='--edition'){edition=argv[1];argv.splice(0,2);}
+if(!edition||!/^[a-z][a-z0-9-]{1,39}$/.test(edition))
+  throw Error('forge_pen_edition_required: use --edition <edition-id> or FORGE_EDITION');
 const localAppData=process.env.LOCALAPPDATA;
 if(!localAppData)throw Error('forge_pen_localappdata_required');
 const manifest=JSON.parse(fs.readFileSync(path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/,'$1')),

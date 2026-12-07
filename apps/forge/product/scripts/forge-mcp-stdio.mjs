@@ -4,14 +4,18 @@
 // the Forge with the same tools, claims and receipts, and every call is shown
 // live in the App. No tool logic here: JSON-RPC lines are relayed verbatim.
 //
-// Client config:  {"command":"node","args":["<forge>/apps/forge/product/scripts/forge-mcp-stdio.mjs","--edition","acheguese"]}
+// Client config:  {"command":"node","args":["<forge>/apps/forge/product/scripts/forge-mcp-stdio.mjs","--edition","<edition-id>"]}
 import fs from 'node:fs';
 import path from 'node:path';
 import readline from 'node:readline';
 import {fileURLToPath} from 'node:url';
 
 const argv=process.argv.slice(2);
-const edition=argv[0]==='--edition'&&argv[1]?argv[1]:'acheguese';
+const edition=argv[0]==='--edition'&&argv[1]?argv[1]:process.env.FORGE_EDITION??null;
+if(!edition||!/^[a-z][a-z0-9-]{1,39}$/.test(edition)){
+  process.stderr.write('[forge-mcp-stdio] forge_mcp_edition_required: pass --edition <edition-id> or set FORGE_EDITION\n');
+  process.exit(2);
+}
 const here=path.dirname(fileURLToPath(import.meta.url));
 const manifest=JSON.parse(fs.readFileSync(path.resolve(here,'../../../../editions',edition,'edition.json'),'utf8'));
 const connectionFile=path.join(process.env.LOCALAPPDATA??'','OrdaX','Forge','editions',

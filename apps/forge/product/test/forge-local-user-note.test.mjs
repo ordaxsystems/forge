@@ -83,7 +83,7 @@ test('browser-only note action is unavailable to remote Forge MCP tools and does
   assert.ok(!contract.includes("['forge_local_user_note'"));
   assert.match(server,/forgeUserNoteCreate:\['ordax:forge:user-note:create'/);
   assert.match(bridge,/forgeUserNoteCreate:\['payload'\]/);
-  assert.match(host,/selectedEdition\?\.id!=='acheguese'/);
+  assert.match(host,/!editionHasCapability\('localUserNotes'\)/);
   assert.match(host,/!_event\?\.hostSession/);
   assert.match(ui,/api\.forgeUserNoteCreate\(/);
   assert.match(ui,/state\.uncertain=true/);

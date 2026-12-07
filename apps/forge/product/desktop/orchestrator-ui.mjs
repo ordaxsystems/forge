@@ -437,10 +437,10 @@ export function mountOrchestratorUi({api,onScopeChange,onOpenWork,onShowCoordina
       'Painel do projeto '+(dedicatedScope?.name||''));
     const architectureButton=nav.querySelector('[data-fd-view="architecture"]');
     if(architectureButton)architectureButton.hidden=!workspaceGuide;
-    const achegueseLive=dedicatedScope?.editionId==='acheguese';
+    const workbenchLive=dedicatedScope?.capabilities?.workbench===true;
     const workbenchButton=nav.querySelector('[data-fd-view="workbench"]');
-    if(workbenchButton)workbenchButton.hidden=!achegueseLive;
-    if(fdView==='workbench'&&!achegueseLive)fdView='overview';
+    if(workbenchButton)workbenchButton.hidden=!workbenchLive;
+    if(fdView==='workbench'&&!workbenchLive)fdView='overview';
     if(fdView==='architecture'&&!workspaceGuide)fdView='overview';
     root.hidden=!dedicatedProject;nav.hidden=!dedicatedProject;
     if(!dedicatedProject)return;
@@ -456,7 +456,7 @@ export function mountOrchestratorUi({api,onScopeChange,onOpenWork,onShowCoordina
       else button.removeAttribute('aria-current');
     }
     const overview=fdView==='overview';
-    const live=fdView==='workbench'&&achegueseLive;
+    const live=fdView==='workbench'&&workbenchLive;
     document.body.classList.toggle('forge-full-height-workspace',live);
     fd('fdLiveFollowWrap').hidden=!live;
     fd('forgeLiveWorkbench').hidden=!live;
@@ -497,7 +497,7 @@ export function mountOrchestratorUi({api,onScopeChange,onOpenWork,onShowCoordina
       renderEditionSourceMap(fd('fdSourceMap'),5);
     }
     const evidence=fd('fdEvidenceList');evidence.replaceChildren();
-    if(dedicatedScope?.editionId==='acheguese'){
+    if(dedicatedScope?.capabilities?.remoteMcp===true){
       const connection=forgeEditionConnectionProjection(fdHostStatus);
       fdLine(evidence,'Gateway OrdaX MCP',connection.gatewayLabel,
         connection.catalogSynchronized?'ready':'attention');
@@ -753,7 +753,7 @@ export function mountOrchestratorUi({api,onScopeChange,onOpenWork,onShowCoordina
   // Only real persisted MCP document changes can bring the live workbench
   // forward; never fabricate a Task as running or steal OS window focus.
   document.addEventListener('forge:document:edited',event=>{
-    if(dedicatedScope?.editionId!=='acheguese'||event.detail?.projectId!==projectId||
+    if(dedicatedScope?.capabilities?.workbench!==true||event.detail?.projectId!==projectId||
        fd('forgeLiveFollow')?.checked!==true)return;
     if(fdView!=='workbench'){fdView='workbench';renderFDDashboard();}
   });
@@ -1812,7 +1812,7 @@ export function mountOrchestratorUi({api,onScopeChange,onOpenWork,onShowCoordina
     dedicatedScope=result.projectScope?.mode==='dedicated'?result.projectScope:null;
     dedicatedProject=dedicatedScope!==null;
     if(priorEdition!==dedicatedScope?.editionId)
-      fdView=dedicatedScope?.editionId==='acheguese'?'workbench':'overview';
+      fdView=dedicatedScope?.capabilities?.workbench===true?'workbench':'overview';
     workspaceGuide=dedicatedProject&&result.workspaceGuide?.editionId===dedicatedScope.editionId
       ?result.workspaceGuide:null;
     renderFDDashboard();

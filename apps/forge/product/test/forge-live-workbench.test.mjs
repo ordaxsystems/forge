@@ -23,7 +23,7 @@ function element(tag='div',id=''){
   return node;
 }
 
-test('Achegue-se has a real live workbench separate from the overview and gated to one edition',()=>{
+test('Live workbench is separate from the overview and gated to the workbench capability',()=>{
   const html=read('desktop/ui.html');
   const ui=read('desktop/orchestrator-ui.mjs');
   const source=read('desktop/forge-shared-document-ui.mjs');
@@ -34,8 +34,8 @@ test('Achegue-se has a real live workbench separate from the overview and gated 
   assert.ok(html.indexOf('id="forgeLiveDocuments"')>html.indexOf('id="forgeLiveWorkbench"'));
   for(const id of ['forgeLiveActivityList','forgeLiveActivityStatus','forgeLiveFollow',
       'forgeLiveDocumentText'])assert.match(html,new RegExp('id="'+id+'"'));
-  assert.match(ui,/dedicatedScope\?\.editionId==='acheguese'/);
-  assert.match(ui,/fdView=dedicatedScope\?\.editionId==='acheguese'\?'workbench':'overview'/);
+  assert.match(ui,/dedicatedScope\?\.capabilities\?\.workbench===true/);
+  assert.match(ui,/fdView=dedicatedScope\?\.capabilities\?\.workbench===true\?'workbench':'overview'/);
   assert.match(ui,/forge:document:edited/);
   assert.match(css,/@media\(min-width:621px\) and \(max-width:820px\)\{[\s\S]*?body\.forge-dedicated-dashboard\.orchestrator-focus \.app-shell\{[\s\S]*?grid-template-columns:205px minmax\(0,1fr\)!important;[\s\S]*?grid-template-rows:minmax\(0,1fr\);[\s\S]*?body\.forge-dedicated-dashboard\.orchestrator-focus \.chat-column\{[\s\S]*?grid-column:2;grid-row:1;/);
   assert.match(css,/@media\(max-width:620px\)\{\s*body\.forge-dedicated-dashboard \.app-shell,body\.forge-dedicated-dashboard\.orchestrator-focus \.app-shell\{\s*display:flex!important;flex-direction:column\}[\s\S]*?\.fd-nav\{flex-direction:row;overflow:auto;white-space:nowrap\}/);

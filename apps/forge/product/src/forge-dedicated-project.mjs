@@ -10,6 +10,12 @@ const EDITION_SCHEMA='forge.dedicated-project/2';
 const PROJECT_ID=/^project_[A-Za-z0-9-]{1,100}$/;
 const EDITION_ID=/^[a-z][a-z0-9-]{1,39}$/;
 const REPOSITORY=/^[A-Za-z0-9][A-Za-z0-9-]{0,38}\/[A-Za-z0-9_.-]{1,100}$/;
+const EDITION_CAPABILITIES=['workbench','remoteMcp','localUserNotes','remoteFileWrite','appUiInspect'];
+function validEditionCapabilities(value){
+  return Boolean(value)&&typeof value==='object'&&!Array.isArray(value)&&
+    Object.keys(value).sort().join('|')===EDITION_CAPABILITIES.slice().sort().join('|')&&
+    Object.values(value).every(flag=>typeof flag==='boolean');
+}
 
 const FORBIDDEN=new Set([
   'project_create','project_quick_create','mission_create',
@@ -45,6 +51,12 @@ export function readDedicatedForgeProject(store){
       typeof state.name!=='string'||state.name.length<3||state.name.length>70||
       state.name.trim()!==state.name||state.key!==state.editionId))
     throw Error('forge_dedicated_project_metadata_invalid');
+  let capabilities=null;
+  if(!previous&&state.capabilities!==undefined){
+    if(!validEditionCapabilities(state.capabilities))
+      throw Error('forge_dedicated_project_metadata_invalid');
+    capabilities=Object.freeze({...state.capabilities});
+  }
   const name=previous?ORDAX_FORGE_PROJECT_NAME:state.name;
   const row=store.db.prepare(
     'SELECT id,name FROM lab_projects WHERE id=? AND workspace_session_id=?'
@@ -54,7 +66,8 @@ export function readDedicatedForgeProject(store){
   return Object.freeze({schema:state.schema,key:state.key,mode:'dedicated',
     projectId:state.projectId,name:row.name,editionId:previous?'ordax':state.editionId,
     primaryRepository:previous?'ordaxsystems/ordax-os':state.primaryRepository,
-    repositoryAuthority:previous?'ordax_os_ownership_contract':'edition_manifest_no_grant'});
+    repositoryAuthority:previous?'ordax_os_ownership_contract':'edition_manifest_no_grant',
+    ...(capabilities?{capabilities}:{})});
 }
 
 export function activateDedicatedForgeProject(service,edition=null){
@@ -83,6 +96,16 @@ export function activateDedicatedForgeProject(service,edition=null){
       if(existing.editionId!==editionId||existing.name!==project.name||
          existing.primaryRepository!==repository)
         throw Error('forge_edition_profile_mismatch');
+      // Metadata written before capabilities existed gains them on the next
+      // Host start; the manifest stays the source of truth.
+      if(verified!==null&&!(existing.capabilities&&
+         EDITION_CAPABILITIES.every(key=>existing.capabilities[key]===verified.capabilities[key]))){
+        store.updateWorkspaceMetadata({forgeDedicatedProject:
+          {schema:EDITION_SCHEMA,key:editionId,editionId,projectId:existing.projectId,
+           name:project.name,primaryRepository:repository,
+           capabilities:{...verified.capabilities}}});
+        return readDedicatedForgeProject(store);
+      }
       return existing;
     }
     const projectId=service.createProjectRecord(project.name,project.description,null,store.now());
@@ -92,7 +115,8 @@ export function activateDedicatedForgeProject(service,edition=null){
     store.updateWorkspaceMetadata({forgeDedicatedProject:verified===null?
       {schema:SCHEMA,key:ORDAX_FORGE_PROJECT_KEY,projectId}:
       {schema:EDITION_SCHEMA,key:editionId,editionId,projectId,
-       name:project.name,primaryRepository:repository}});
+       name:project.name,primaryRepository:repository,
+       capabilities:{...verified.capabilities}}});
     return readDedicatedForgeProject(store);
   });
 }

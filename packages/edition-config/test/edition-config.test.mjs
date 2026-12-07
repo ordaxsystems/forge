@@ -19,6 +19,25 @@ test('both editions use the same MCP implementation and isolated profiles',()=>{
   assert.equal(resolveEdition(repoRoot,'ordax').primaryRepository,'ordaxsystems/ordax-os');
 });
 
+test('editions declare their Core capabilities; the parser rejects anything else',()=>{
+  for(const edition of existing){
+    assert.deepEqual(Object.keys(edition.capabilities).sort(),
+      ['appUiInspect','localUserNotes','remoteFileWrite','remoteMcp','workbench']);
+    assert.ok(Object.values(edition.capabilities).every(x=>typeof x==='boolean'));
+  }
+  assert.deepEqual(existing.find(x=>x.id==='acheguese').capabilities,
+    {workbench:true,remoteMcp:true,localUserNotes:true,remoteFileWrite:false,appUiInspect:true});
+  assert.deepEqual(existing.find(x=>x.id==='ordax').capabilities,
+    {workbench:true,remoteMcp:true,localUserNotes:true,remoteFileWrite:true,appUiInspect:false});
+  assert.throws(()=>parseEditionManifest({...existing[0],
+    capabilities:{...existing[0].capabilities,workbench:'yes'}}),/invalid_capabilities$/);
+  assert.throws(()=>parseEditionManifest({...existing[0],
+    capabilities:{workbench:true}}),/invalid_capabilities_fields/);
+  const without={...existing[0]};
+  delete without.capabilities;
+  assert.throws(()=>parseEditionManifest(without),/invalid_root_fields/);
+});
+
 test('does not silently default to OrdaX for unknown editions',()=>{
   assert.throws(()=>resolveEdition(repoRoot,'other'),/not_registered/);
   assert.throws(()=>resolveEdition(repoRoot,'../ordax'),/invalid_id/);
