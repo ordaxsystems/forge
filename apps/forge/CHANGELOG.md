@@ -1,3 +1,11 @@
+## 0.2.0-alpha.49 — edições genéricas por capacidades (07/12/2026)
+
+- O Core deixa de favorecer a edição Achegue-se: os portões `id === 'acheguese'` passam a ser capacidades declaradas no `edition.json` (`workbench`, `remoteMcp`, `localUserNotes`, `remoteFileWrite`, `appUiInspect`).
+- Achegue-se mantém o comportamento que tinha; OrdaX ganha Workbench e MCP remoto, com escrita remota e sem inspeção de UI.
+- `forge-mcp-stdio.mjs` e `forge-pen.mjs` exigem a edição (`--edition` ou `FORGE_EDITION`); fim do padrão `acheguese` embutido.
+- O tema do shell passa a valer para toda edição dedicada, com overrides por edição possíveis.
+- Nota: as versões 0.2.0-alpha.43 a 0.2.0-alpha.48 não tiveram entradas registradas neste changelog; o registro retoma a partir desta versão.
+
 ## 0.2.0-alpha.42 — recomendações Groq fundamentadas (02/11/2026)
 
 - A análise inicial separa evidência local de hipóteses e mantém o diagnóstico de código em aberto quando nenhum snapshot foi observado.
