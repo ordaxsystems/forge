@@ -59,7 +59,9 @@ test('Electron viewer never loads an app-owned Store or remote MCP executor',()=
   assert.doesNotMatch(viewer,/app\.requestSingleInstanceLock/);
   assert.match(viewer,/window\.loadURL\(options\.origin\+'\/'\)/);
   assert.doesNotMatch(viewer,/new Store|createOrchestratorKernel|new ForgeRemoteGatewayClient|forgeLocalMcp|sqlite/);
-  assert.match(host,/server\.listen\(0,'127\.0\.0\.1'/);
+  assert.match(host,/server\.listen\(port,'127\.0\.0\.1'\)/);
+  assert.match(host,/await listenOn\(0\)/);
+  assert.match(host,/origin=`http:\/\/127\.0\.0\.1:\$\{port\}`/);
   assert.match(host,/api\/session/);
   assert.match(host,/api\/invoke/);
 });

@@ -22,8 +22,7 @@ export function describeExecutionMonitor({running,attention}) {
     description:'Nenhum Run GPT em andamento ou tarefa pendente de revisão neste projeto.'
   };
 }
-// Name-only onboarding uses the existing mission_create contract. This
-// description is coordination guidance, never permission to inspect GitHub,
+// This description is coordination guidance, never permission to inspect GitHub,
 // execute work or send messages to GPT Web.
 // Present only canonical receipt counts. Never infer an outcome, retry a
 // command, or attribute another project's pending effect to this project.
@@ -57,13 +56,7 @@ export function describeRepositoryCatalogUnavailable(result){
     return 'A porta e o grant do Owner ainda não estão disponíveis nesta instância.';
   return 'Catálogo indisponível nesta instância. Nenhum acesso foi presumido.';
 }
-export function resolveProjectOnboardingMission(name,objective) {
-  const explicit=String(objective||'').trim();
-  if(explicit)return explicit;
-  const title=String(name||'').trim();
-  if(!title)return null;
-  return `Coordenar o projeto ${title}. Identificar prioridades e dependências apenas a partir das conexões e evidências efetivamente disponíveis; propor próximos passos para revisão humana. Não presumir acesso ao GitHub ou Runtime e não enviar mensagens ao GPT Web sem autorização explícita.`;
-}
+
 // Pure presentation of the SAME read-only project_preflight projection.
  // It cannot confer GitHub/Runtime authority or issue a provider request.
 

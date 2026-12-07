@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import {createRequire} from 'node:module';
-import {resolveProjectOnboardingMission,describeExecutionMonitor,describeUncertainReceiptNotice} from '../desktop/orchestrator-ui.mjs';
+import {describeExecutionMonitor,describeUncertainReceiptNotice} from '../desktop/orchestrator-ui.mjs';
 import {PRODUCT_NAME,PRODUCT_SHORT_NAME} from '../src/product-brand.mjs';
 import {FORGE_APP_MCP_OPERATIONS,FORGE_APP_LOOPBACK_MCP_OPERATIONS,
   FORGE_INTERNAL_APP_MCP_OPERATIONS} from '../src/forge-loopback-mcp.mjs';
@@ -275,20 +275,16 @@ test('application settings remain accessible with no project and own global prov
 });
 
 test('project onboarding accepts a name without a written mission, without implicit GPT execution',()=>{
-  assert.equal(resolveProjectOnboardingMission('',''),null);
-  assert.equal(resolveProjectOnboardingMission('Projeto', '  Analisar com cuidado  '),'Analisar com cuidado');
-  const inferred=resolveProjectOnboardingMission(' OrdaX ','  ');
-  assert.match(inferred,/Coordenar o projeto OrdaX/);
-  assert.match(inferred,/não presumir acesso ao GitHub ou Runtime/i);
-  assert.match(inferred,/não enviar mensagens ao GPT Web/i);
-  assert.ok(inferred.length<4000);
   const html=uiHtml;
   assert.match(html,/id="projectObjective"[^>]+placeholder="Descreva brevemente a ideia do seu projeto\."[^>]*><\/textarea>/);
   assert.equal((html.match(/id="analyzeWorks"/g)||[]).length,0);
   assert.match(html,/id="analysisScopeHint"[^>]*>[^<]*diagnóstico lê somente estado local e recibos/i);
   const orchestration=fs.readFileSync(path.join(root,'desktop','orchestrator-ui.mjs'),'utf8');
-  assert.match(orchestration,/resolveProjectOnboardingMission\(name,\$\('projectObjective'\)\.value\)/);
-  assert.match(orchestration,/command\('mission_create',input\)/);
+  assert.match(orchestration,/\$\('newProjectForm'\)\.addEventListener\('submit'/);
+  assert.match(orchestration,/const input=\{name,\.\.\.\(objective\?\{objective\}:\{\}\),\.\.\.\(repositoryUrl\?\{repositoryUrl\}:\{\}\)\};/);
+  assert.match(orchestration,/command\('project_create',input\)/);
+  assert.doesNotMatch(orchestration,/command\('mission_create',input\)/);
+  assert.match(orchestration,/Projeto criado localmente sem missão inicial ou envio ao GPT\./);
   assert.doesNotMatch(orchestration,/orchestrator_analyze|onStartMission\(/);
 });
 
@@ -912,10 +908,10 @@ test('new missions are local drafts and never silently start a GPT work conversa
   assert.match(orchestration,/command\('project_delete',\{projectId:p,confirmName:name\}\)/);
   assert.match(contract,/\['project_delete'/);
   assert.match(html,/aria-label="Nome da conversa"/);
-  assert.match(orchestration,/command\('mission_create',input\)/);
+  assert.match(orchestration,/command\('project_create',input\)/);
   assert.doesNotMatch(orchestration,/onStartMission\(/);
   assert.doesNotMatch(orchestration,/canStartMission\(/);
-  assert.match(orchestration,/Projeto e missão criados localmente/);
+  assert.match(orchestration,/Projeto criado localmente sem missão inicial ou envio ao GPT\./);
   assert.match(orchestration,/await showCoordinator\(\)/);
   assert.doesNotMatch(ui,/window\.ordax\.send|submitTaskMessage/);
   assert.match(contract,/\['mission_create'/);
@@ -943,8 +939,8 @@ test('new missions are local drafts and never silently start a GPT work conversa
     'packaged E2E checks the trusted renderer full local MCP schema catalog');
   assert.ok(packagedSmoke.includes('ownerLoopbackToolCount:FORGE_APP_LOOPBACK_MCP_OPERATIONS.length'),
     'packaged E2E records the separate Owner loopback catalog');
-  assert.ok(packagedSmoke.includes('expectedOwnerLoopbackToolCount:91'),
-    'packaged E2E keeps the 91-operation Owner loopback contract explicit');
+  assert.ok(packagedSmoke.includes('expectedOwnerLoopbackToolCount:93'),
+    'packaged E2E keeps the 93-operation Owner loopback contract explicit');
   assert.deepEqual(FORGE_APP_LOOPBACK_MCP_OPERATIONS,FORGE_INTERNAL_APP_MCP_OPERATIONS,
     'Owner loopback exposes the full internal catalog behind its explicit local grant');
   assert.ok(FORGE_APP_MCP_OPERATIONS.every(operation=>

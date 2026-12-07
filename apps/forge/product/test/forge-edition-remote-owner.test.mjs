@@ -58,7 +58,8 @@ test('native edition mode shares one sealed login root but separates persistent 
   assert.notEqual(a.dataRoot,o.dataRoot);
   assert.notEqual(a.userRoot,base);
   const main=resolveForgeNodeHostMode({productRoot,argv:argv(...owner),environment:env,platform:'win32'});
-  assert.equal(main.userRoot,base);
+  assert.equal(main.userRoot,path.join(base,'profiles','forge-core'));
+  assert.equal(main.dataRoot,path.join(main.userRoot,'data'));
   assert.equal(main.credentialRoot,base);
   assert.equal(main.edition,null);
   for(const flags of [
