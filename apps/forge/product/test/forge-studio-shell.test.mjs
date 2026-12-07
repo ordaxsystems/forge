@@ -137,14 +137,23 @@ test('Studio exposes the persisted conversation and read-only Forge View inspect
 test('Studio shell adopts Achegue-se sidebar/topbar identity and responsive navigation', async () => {
   const html = await fs.readFile(path.join(productRoot, 'desktop', 'studio.html'), 'utf8');
   const css = await fs.readFile(path.join(productRoot, 'desktop', 'studio.css'), 'utf8');
+  const theme = await fs.readFile(path.join(productRoot, 'desktop', 'forge-shell-theme.css'), 'utf8');
+  const appHtml = await fs.readFile(path.join(productRoot, 'desktop', 'ui.html'), 'utf8');
   const source = await fs.readFile(path.join(productRoot, 'desktop', 'studio.mjs'), 'utf8');
   assert.match(html, /class="studio-topbar"/);
   assert.match(html, /id="studioTopbarTitle"/);
   assert.match(html, /id="topbarHostStatus"/);
   assert.match(html, /id="railCollapse"/);
+  assert.match(html, /href="\.\/forge-shell-theme\.css"/);
+  assert.match(appHtml, /href="\.\/forge-shell-theme\.css\?v=1"/);
+  assert.match(appHtml, /id="brandMode">Workspace/);
+  assert.doesNotMatch(appHtml, /Projeto dedicado/);
+  assert.match(theme, /\.app-shell/);
+  assert.match(theme, /\.left-rail/);
+  assert.match(theme, /\.fd-nav/);
   assert.doesNotMatch(html, /class="rail-classic"/);
-  assert.match(css, /--accent:\s*#123E3D/);
-  assert.match(css, /--bg:\s*#FAFBF7/);
+  assert.match(theme, /--accent:\s*#123E3D/);
+  assert.match(theme, /--bg:\s*#FAFBF7/);
   assert.match(css, /\.studio-topbar\s*\{[^}]*position:\s*sticky/s);
   assert.match(css, /@media \(max-width: 720px\)/);
   assert.match(source, /studioTopbarTitle/);
@@ -154,7 +163,7 @@ test('host serves the Studio shell under the same restrictive policy', async () 
   const server = createHostBrowserServer({productRoot, assetsRoot: path.join(productRoot, 'data', 'assets'), invoke: async () => null});
   const {origin} = await server.listen();
   try {
-    for (const route of ['/studio', '/studio.html', '/studio.css', '/studio.mjs', '/studio-model.mjs', '/studio-async.mjs', '/host-browser-bridge.js']) {
+    for (const route of ['/studio', '/studio.html', '/studio.css', '/studio.mjs', '/studio-model.mjs', '/studio-async.mjs', '/host-browser-bridge.js', '/forge-shell-theme.css']) {
       const response = await fetch(origin + route);
       assert.equal(response.status, 200, route);
       assert.match(response.headers.get('content-security-policy'), /default-src 'none'; script-src 'self'/);

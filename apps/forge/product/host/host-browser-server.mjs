@@ -29,6 +29,7 @@ const STATIC_FILES = new Map([
   ['/studio',['desktop/studio.html','text/html; charset=utf-8']],
   ['/studio.html',['desktop/studio.html','text/html; charset=utf-8']],
   ['/studio.css',['desktop/studio.css','text/css; charset=utf-8']],
+  ['/forge-shell-theme.css',['desktop/forge-shell-theme.css','text/css; charset=utf-8']],
   ['/studio.mjs',['desktop/studio.mjs','text/javascript; charset=utf-8']],
   ['/studio-model.mjs',['desktop/studio-model.mjs','text/javascript; charset=utf-8']],
   ['/studio-async.mjs',['desktop/studio-async.mjs','text/javascript; charset=utf-8']],

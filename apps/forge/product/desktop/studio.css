@@ -1,20 +1,6 @@
 /* Forge Studio — identidade "Grafite técnico".
    Uma única cor de destaque (lima) reservada para estado: onde a IA está agindo.
    O resultado do projeto deve ser a coisa mais colorida da tela. */
-:root {
-  /* Achegue-se shell identity: petroleum, warm canvas and solar accent. */
-  --bg: #FAFBF7; --bg-deep: #FFFFFF; --bg-sunken: #F5F8F3;
-  --surface: #FFFFFF; --surface-2: #F8FAF5; --raised: #EEF3ED;
-  --line: #DCE4DD; --line-strong: #C8D5CC;
-  --text: #203534; --text-2: #415B56; --muted: #61736C; --faint: #7B8C84;
-  --accent: #123E3D; --accent-soft: #E7F0EC; --accent-line: #BFD5CD; --accent-ink: #FAFBF7;
-  --warn: #855900; --warn-soft: #FFF7D8; --danger: #B42318; --danger-soft: #FCE8E6; --solar: #F3CB4C;
-  --radius: 12px; --radius-lg: 16px;
-  --font: "Plus Jakarta Sans", Inter, "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
-  --font-display: "Plus Jakarta Sans", Inter, "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
-  --mono: "JetBrains Mono", "Cascadia Code", Consolas, ui-monospace, monospace;
-  color-scheme: light;
-}
 * { box-sizing: border-box; }
 html, body { height: 100%; }
 body { margin: 0; background: radial-gradient(circle at 5% 0%, rgb(18 62 61 / .07), transparent 28rem), var(--bg); color: var(--text); font: 13px/1.5 var(--font); }
