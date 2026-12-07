@@ -31,7 +31,10 @@ como a tarefa `ForgeEditionWatchdog-<edição>` (logon + a cada 5 min). O watchd
   `projects_list` com o nome exato do projeto da edição. Um processo Node ou listener TCP, sozinho,
   não comprova serviço HTTP.
 - **Falha de start:** quando o launcher cria o Node Host, preserva stdout e stderr em
-  `host-startup-<edição>.out.txt` e `host-startup-<edição>.err.txt` no mesmo diretório de logs.
+  `host-startup-<edição>-<timestamp>.out.txt` e `host-startup-<edição>-<timestamp>.err.txt`
+  no mesmo diretório de logs, um par por lançamento, mantendo os 5 mais recentes. Se o filho
+  sair antes de ficar pronto, o launcher despeja o final do stderr na própria saída do erro
+  antes de abortar, então o diagnóstico não se perde no próximo lançamento.
   O stderr também recebe marcadores `FORGE_HOST_STARTUP_STAGE` para sessão, lock, criação da
   aplicação, criação do servidor e conclusão do listen. Isso localiza falhas anteriores à abertura
   HTTP sem iniciar uma segunda instância e sem registrar credenciais.

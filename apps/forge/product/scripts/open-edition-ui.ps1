@@ -16,7 +16,7 @@ param(
   [switch]$ExistingWindowOnly,
   [switch]$ReadinessOnly,
   [ValidateRange(5, 180)]
-  [int]$HostStartTimeoutSeconds = 90,
+  [int]$HostStartTimeoutSeconds = 180,
   # Owner pre-approval: passing this switch from the Owner's own launcher IS the
   # consent for the READ/WRITE/PROCESS flags also passed, so the native Windows
   # Yes/No box is skipped. Host-side checks (Git root + origin identity, Task
@@ -62,6 +62,25 @@ function Get-ForgeEditionHostProcesses {
       }
     })
 }
+# Listener port remembered per Host PID while this script runs: once the
+# Host has opened its loopback listener, later readiness polls probe that
+# port directly instead of re-enumerating every Node process through WMI.
+$script:forgeEditionHostPortByPid = @{}
+
+function Test-ForgeEditionHostOrigin {
+  param([string]$BaseUrl)
+  $session = New-Object Microsoft.PowerShell.Commands.WebRequestSession
+  $headers = @{ Origin = $BaseUrl; 'Content-Type' = 'application/json' }
+  try {
+    $boot = Invoke-WebRequest -Uri ($BaseUrl + '/api/session') -Method Post -Headers $headers -Body '{}' -WebSession $session -UseBasicParsing -TimeoutSec 2
+    if ($boot.StatusCode -ne 200) { return $false }
+    $projects = Invoke-RestMethod -Uri ($BaseUrl + '/api/invoke') -Method Post -Headers $headers -Body '{"method":"orchestratorInvoke","args":["projects_list",{}]}' -WebSession $session -TimeoutSec 2
+    if (@($projects.projects).Count -ne 1 -or
+        $projects.projects[0].name -cne $expectedProjectName) { return $false }
+    return $true
+  } catch { return $false }
+}
+
 function Find-ForgeEditionHost {
   $nodes = @(Get-ForgeEditionHostProcesses)
   if ($nodes.Count -gt 1) { throw 'forge_edition_multiple_host_candidates' }
@@ -71,20 +90,46 @@ function Find-ForgeEditionHost {
       Where-Object { $_.LocalAddress -eq '127.0.0.1' -and $_.LocalPort -ge 1024 })
     foreach ($listener in $listeners) {
       $base = 'http://127.0.0.1:' + $listener.LocalPort
-      $session = New-Object Microsoft.PowerShell.Commands.WebRequestSession
-      $headers = @{ Origin = $base; 'Content-Type' = 'application/json' }
+      $script:forgeEditionHostPortByPid[$node.ProcessId] = $listener.LocalPort
       try {
-        $boot = Invoke-WebRequest -Uri ($base + '/api/session') -Method Post -Headers $headers -Body '{}' -WebSession $session -UseBasicParsing -TimeoutSec 2
-        if ($boot.StatusCode -ne 200) { continue }
-        $projects = Invoke-RestMethod -Uri ($base + '/api/invoke') -Method Post -Headers $headers -Body '{"method":"orchestratorInvoke","args":["projects_list",{}]}' -WebSession $session -TimeoutSec 2
-        if (@($projects.projects).Count -ne 1 -or
-            $projects.projects[0].name -cne $expectedProjectName) { continue }
-        $matched += $base
+        $probe = Invoke-WebRequest -Uri ($base + '/') -UseBasicParsing -TimeoutSec 2
+        if ($probe.StatusCode -ne 200) { continue }
       } catch { continue }
+      if (Test-ForgeEditionHostOrigin -BaseUrl $base) { $matched += $base }
     }
   }
   if ($matched.Count -gt 1) { throw 'forge_edition_multiple_host_candidates' }
   if ($matched.Count -eq 1) { return [string]$matched[0] }
+  return $null
+}
+
+function Find-ForgeEditionHostByProcessId {
+  param([int]$ProcessId)
+  # A Host keeps its loopback port for its whole lifetime, so a port found
+  # once is probed directly on later polls. Only when no port is known yet
+  # is the listener list read, and only for this one PID.
+  $bases = @()
+  $cachedPort = $script:forgeEditionHostPortByPid[$ProcessId]
+  if ($null -ne $cachedPort) {
+    $bases += ('http://127.0.0.1:' + $cachedPort)
+  } else {
+    $listeners = @(Get-NetTCPConnection -State Listen -OwningProcess $ProcessId -ErrorAction SilentlyContinue |
+      Where-Object { $_.LocalAddress -eq '127.0.0.1' -and $_.LocalPort -ge 1024 })
+    foreach ($listener in $listeners) {
+      $script:forgeEditionHostPortByPid[$ProcessId] = $listener.LocalPort
+      $bases += ('http://127.0.0.1:' + $listener.LocalPort)
+    }
+  }
+  foreach ($base in $bases) {
+    # Cheap probe first: GET / only answers once the Host HTTP server is
+    # listening. The two session POSTs run only after that, so a booting
+    # Host costs one fast probe per poll instead of two timed-out calls.
+    try {
+      $probe = Invoke-WebRequest -Uri ($base + '/') -UseBasicParsing -TimeoutSec 2
+      if ($probe.StatusCode -ne 200) { continue }
+    } catch { continue }
+    if (Test-ForgeEditionHostOrigin -BaseUrl $base) { return $base }
+  }
   return $null
 }
 
@@ -236,24 +281,58 @@ if ($null -eq $origin) {
   $pending = @(Get-ForgeEditionHostProcesses)
   if ($pending.Count -gt 1) { throw 'forge_edition_multiple_host_candidates' }
   $started = $null
+  $hostStdoutFile = $null
+  $hostStderrFile = $null
   if ($pending.Count -eq 0) {
     $launchLogDir = Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'GitHub\_forge-ops-logs'
     [void](New-Item -ItemType Directory -Path $launchLogDir -Force)
-    $hostStdoutFile = Join-Path $launchLogDir ('host-startup-' + $Edition + '.out.txt')
-    $hostStderrFile = Join-Path $launchLogDir ('host-startup-' + $Edition + '.err.txt')
+    # One log pair per launch, stamped to the millisecond: a retry never
+    # truncates the evidence of the launch that just failed.
+    $launchStamp = [DateTime]::UtcNow.ToString('yyyyMMdd-HHmmss-fff')
+    $hostStdoutFile = Join-Path $launchLogDir ('host-startup-' + $Edition + '-' + $launchStamp + '.out.txt')
+    $hostStderrFile = Join-Path $launchLogDir ('host-startup-' + $Edition + '-' + $launchStamp + '.err.txt')
     $started = Start-Process -FilePath $nodeExecutable -ArgumentList $argv -WorkingDirectory $productRoot -WindowStyle Hidden -RedirectStandardOutput $hostStdoutFile -RedirectStandardError $hostStderrFile -PassThru
     Write-Output ('FORGE_EDITION_HOST_STARTUP_STDOUT=' + $hostStdoutFile)
     Write-Output ('FORGE_EDITION_HOST_STARTUP_STDERR=' + $hostStderrFile)
+    # Keep the newest startup logs; prune older launches so the directory
+    # does not grow without bound. The files of this launch were just
+    # created, so they are the newest and are never pruned here.
+    $forgeEditionStartupLogRetention = 5
+    foreach ($stream in @('out', 'err')) {
+      $staleLogs = @(Get-ChildItem -LiteralPath $launchLogDir -Filter ('host-startup-' + $Edition + '-*.' + $stream + '.txt') -File -ErrorAction SilentlyContinue |
+        Sort-Object LastWriteTime -Descending |
+        Select-Object -Skip $forgeEditionStartupLogRetention)
+      foreach ($staleLog in $staleLogs) {
+        Remove-Item -LiteralPath $staleLog.FullName -Force -ErrorAction SilentlyContinue
+      }
+    }
   }
   $hostStartStartedAt = [DateTime]::UtcNow
   $hostStartDeadline = $hostStartStartedAt.AddSeconds($HostStartTimeoutSeconds)
   $nextHostStartProgress = $hostStartStartedAt.AddSeconds(5)
   while ($null -eq $origin -and [DateTime]::UtcNow -lt $hostStartDeadline) {
     if ($null -ne $started -and $started.HasExited) {
+      # The child is gone: surface the tail of its stderr before failing so
+      # the next launch cannot destroy the only copy of the failure.
+      if ($null -ne $hostStderrFile -and (Test-Path -LiteralPath $hostStderrFile -PathType Leaf)) {
+        $stderrTail = @(Get-Content -LiteralPath $hostStderrFile -Tail 40 -ErrorAction SilentlyContinue)
+        if ($stderrTail.Count -gt 0) {
+          Write-Output 'FORGE_EDITION_HOST_STARTUP_STDERR_TAIL_BEGIN'
+          $stderrTail | ForEach-Object { Write-Output $_ }
+          Write-Output 'FORGE_EDITION_HOST_STARTUP_STDERR_TAIL_END'
+        }
+      }
       throw ('forge_edition_host_start_exited:' + $started.ExitCode)
     }
     Start-Sleep -Milliseconds 500
-    $origin = Find-ForgeEditionHost
+    # When this script launched the Host itself, its PID is known: probe only
+    # that process instead of re-enumerating every Node process through WMI
+    # on every poll. A pre-existing booting Core still takes the full path.
+    if ($null -ne $started) {
+      $origin = Find-ForgeEditionHostByProcessId -ProcessId $started.Id
+    } else {
+      $origin = Find-ForgeEditionHost
+    }
     if ($null -eq $origin -and [DateTime]::UtcNow -ge $nextHostStartProgress) {
       $elapsed = [int][Math]::Floor(([DateTime]::UtcNow - $hostStartStartedAt).TotalSeconds)
       Write-Output ('FORGE_EDITION_HOST_START_WAITING_SECONDS=' + $elapsed)
