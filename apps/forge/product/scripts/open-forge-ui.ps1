@@ -1,7 +1,7 @@
 $ErrorActionPreference='Stop'
 $productRoot=(Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $repoRoot=(Resolve-Path (Join-Path $productRoot '..\..\..')).Path
-$logsRoot=Join-Path $repoRoot '_forge-ops-logs'
+$logsRoot=Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'GitHub\_forge-ops-logs'
 [void](New-Item -ItemType Directory -Path $logsRoot -Force)
 $stdoutPath=Join-Path $logsRoot 'host-startup-forge-main.out.txt'
 $stderrPath=Join-Path $logsRoot 'host-startup-forge-main.err.txt'
