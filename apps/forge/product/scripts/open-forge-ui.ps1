@@ -63,6 +63,8 @@ if(-not $origin){throw 'forge_main_host_readiness_unconfirmed'}
 $appUrl=$origin+'/studio'
 $appArg='--app='+$appUrl
 $profileArg='--user-data-dir='+$profileRoot
+$chromeStdoutPath=Join-Path $logsRoot 'forge-studio-chrome.out.txt'
+$chromeStderrPath=Join-Path $logsRoot 'forge-studio-chrome.err.txt'
 $existing=@(Get-Process -Name chrome -ErrorAction SilentlyContinue | ForEach-Object {
   $p=Get-CimInstance Win32_Process -Filter ('ProcessId='+$_.Id) -ErrorAction SilentlyContinue
   if($null -ne $p -and ([string]$p.CommandLine).Contains($appArg) -and ([string]$p.CommandLine).Contains($profileArg)){$p}
@@ -70,6 +72,7 @@ $existing=@(Get-Process -Name chrome -ErrorAction SilentlyContinue | ForEach-Obj
 if($existing.Count -gt 0){
   Write-Output ('FORGE_STUDIO_ALREADY_OPEN='+$appUrl)
 }else{
-  [void](Start-Process -FilePath $chrome -ArgumentList @($appArg,$profileArg,'--start-maximized','--no-first-run') -PassThru)
+  Remove-Item $chromeStdoutPath,$chromeStderrPath -Force -ErrorAction SilentlyContinue
+  [void](Start-Process -FilePath $chrome -ArgumentList @($appArg,$profileArg,'--start-maximized','--no-first-run') -RedirectStandardOutput $chromeStdoutPath -RedirectStandardError $chromeStderrPath -PassThru)
   Write-Output ('FORGE_STUDIO_OPENED='+$appUrl)
 }

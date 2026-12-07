@@ -19,6 +19,8 @@ test('Forge main launcher starts the standalone Core and opens Studio, never an 
   assert.match(launcher,/\/studio/);
   assert.match(launcher,/forge-core-ui/);
   assert.match(launcher,/GitHub\\_forge-ops-logs/);
+  assert.match(launcher,/RedirectStandardOutput\s+\$chromeStdoutPath/);
+  assert.match(launcher,/RedirectStandardError\s+\$chromeStderrPath/);
   assert.doesNotMatch(launcher,/Join-Path \$repoRoot '_forge-ops-logs'/);
   assert.match(launcher,/listeners\.Count -lt 2/);
   assert.match(launcher,/--forge-edition/);
