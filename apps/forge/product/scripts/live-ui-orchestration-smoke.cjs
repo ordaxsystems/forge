@@ -31,6 +31,7 @@ let cleanupFailurePhase=null;
   let sequence=0;
   const pending=new Map();
   let successReport=null;
+  let lastEvaluationDetail=null;
   const evaluate=expression=>new Promise((resolve,reject)=>{
     const id=++sequence;
     const timer=setTimeout(()=>{pending.delete(id);reject(Error('app_evaluation_timeout'));},20000);
@@ -47,7 +48,11 @@ let cleanupFailurePhase=null;
       let message;try{message=JSON.parse(event.data);}catch{return;}
       const waiter=pending.get(message.id);if(!waiter)return;
       pending.delete(message.id);clearTimeout(waiter.timer);
-      if(message.error||message.result?.exceptionDetails)waiter.reject(Error('app_evaluation_failed'));
+      if(message.error||message.result?.exceptionDetails){
+        const details=message.result?.exceptionDetails;
+        lastEvaluationDetail=details?.exception?.description||details?.text||message.error?.message||null;
+        waiter.reject(Error('app_evaluation_failed'));
+      }
       else waiter.resolve(message.result?.result?.value);
     };
     phase='app_ready';
@@ -129,8 +134,12 @@ let cleanupFailurePhase=null;
     // project, its coordinator and the first Work with the mission saved
     // as a draft, and never submits to GPT.
     const missionCreated=await evaluate(`(async()=>{
+      // Every non-read-only contract op requires requestId (forge-contract.mjs:
+      // the canonical inputSchema adds it for all writes). The native UI injects
+      // one in command(); a raw orchestratorInvoke must do the same, or the call
+      // is rejected with orchestrator_invalid_input before any effect.
       const receipt=await window.ordax.orchestratorInvoke('mission_create',
-        {name:'Projeto E2E isolado',mission:'Criar missão isolada sem enviar ao provedor'});
+        {requestId:'app-only-mission-once',name:'Projeto E2E isolado',mission:'Criar missão isolada sem enviar ao provedor'});
       return {succeeded:receipt?.status==='succeeded',projectId:receipt?.result?.projectId||null};
     })()`);
     if(!missionCreated?.succeeded||!missionCreated.projectId)throw Error('mission_draft_not_persisted');
@@ -485,6 +494,7 @@ let cleanupFailurePhase=null;
     :cleanupFailurePhase?(cleanupReasons.has(error?.message)?error.message:'app_orchestration_cleanup_failed')
     :'app_orchestration_scenario_failed';
   const report={schema:'ordax.lab.orchestration-app-e2e.v1',ok:false,phase:reportedPhase,reason};
+  if(lastEvaluationDetail)report.detail=String(lastEvaluationDetail).split('\n')[0].slice(0,300);
   if(cleanupFailurePhase)report.cleanupPhase=cleanupFailurePhase;
   console.error(JSON.stringify(report));
   process.exitCode=2;
