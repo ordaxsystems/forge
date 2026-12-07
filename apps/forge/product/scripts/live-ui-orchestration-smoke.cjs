@@ -269,11 +269,11 @@ let cleanupFailurePhase=null;
       projectScopeMatches:summary.projectId===projectId,
       toolCount:summary.toolCount,
       // This IPC tests the trusted renderer's full local protocol catalog (98 schemas).
-      // The Owner loopback MCP remains the narrower 91-operation catalog, covered
+      // The Owner loopback MCP remains the narrower 93-operation catalog, covered
       // separately by forge-loopback-mcp.test.mjs and its capability-filter checks.
       expectedToolCount:ORCHESTRATOR_TOOLS.length,
       ownerLoopbackToolCount:FORGE_APP_LOOPBACK_MCP_OPERATIONS.length,
-      expectedOwnerLoopbackToolCount:91,
+      expectedOwnerLoopbackToolCount:93,
       continuationAvailable:summary.continuationAvailable===true,
       commandSucceeded:summary.commandSucceeded===true,
       rendererMcpWriteBlocked:summary.rendererMcpWriteBlocked===true,
