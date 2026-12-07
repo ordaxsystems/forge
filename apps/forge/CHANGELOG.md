@@ -1,3 +1,8 @@
+## 0.2.0-alpha.50 — correções de testes e do launcher (07/12/2026)
+
+- PR #93: cinco falhas pré-existentes de teste alinhadas ao comportamento intencional — onboarding sem missão (`project_create`, sem `mission_create`), perfil isolado do Core (`profiles\forge-core`), catálogo 66/93 operações (novas operações Pilot) e viewer só loopback.
+- PR #95: launcher `open-edition-ui.ps1` com timeout de subida de 90 s para 180 s, sonda de prontidão barateada (porta guardada por PID, verificação completa só após HTTP responder), logs de startup rotacionados por lançamento (5 mais recentes por stream) e cauda do stderr no erro de subida.
+
 ## 0.2.0-alpha.49 — edições genéricas por capacidades (07/12/2026)
 
 - O Core deixa de favorecer a edição Achegue-se: os portões `id === 'acheguese'` passam a ser capacidades declaradas no `edition.json` (`workbench`, `remoteMcp`, `localUserNotes`, `remoteFileWrite`, `appUiInspect`).
