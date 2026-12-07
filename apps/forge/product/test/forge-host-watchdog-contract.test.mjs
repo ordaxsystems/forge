@@ -117,12 +117,15 @@ test('persistent failure is bounded by grace and recovery terminates only the ve
 });
 
 test('failed Node Host startup preserves stdout and stderr in the canonical operations log directory',()=>{
-  assert.ok(launcher.includes("host-startup-' + $Edition + '.out.txt'"));
-  assert.ok(launcher.includes("host-startup-' + $Edition + '.err.txt'"));
+  assert.ok(launcher.includes("('host-startup-' + $Edition + '-' + $launchStamp + '.out.txt')"));
+  assert.ok(launcher.includes("('host-startup-' + $Edition + '-' + $launchStamp + '.err.txt')"));
   assert.match(launcher,/RedirectStandardOutput \$hostStdoutFile/);
   assert.match(launcher,/RedirectStandardError \$hostStderrFile/);
   assert.match(launcher,/FORGE_EDITION_HOST_STARTUP_STDOUT=/);
   assert.match(launcher,/FORGE_EDITION_HOST_STARTUP_STDERR=/);
+  assert.match(launcher,/FORGE_EDITION_HOST_STARTUP_STDERR_TAIL_BEGIN/);
+  assert.match(launcher,/FORGE_EDITION_HOST_STARTUP_STDERR_TAIL_END/);
+  assert.match(launcher,/Select-Object -Skip \$forgeEditionStartupLogRetention/);
 });
 
 test('Node Host startup emits bounded stage markers around application creation and HTTP listen',()=>{
@@ -166,10 +169,20 @@ test('preview supervisor bounds the Forge pen RPC and stops only its helper on t
 
 test('edition launcher waits for bounded cold Store initialization instead of failing after four seconds',()=>{
   assert.ok(launcher.includes('[ValidateRange(5, 180)]'));
-  assert.ok(launcher.includes('[int]$HostStartTimeoutSeconds = 90'));
+  assert.ok(launcher.includes('[int]$HostStartTimeoutSeconds = 180'));
   assert.ok(launcher.includes('$hostStartDeadline = $hostStartStartedAt.AddSeconds($HostStartTimeoutSeconds)'));
   assert.ok(launcher.includes('while ($null -eq $origin -and [DateTime]::UtcNow -lt $hostStartDeadline)'));
   assert.ok(launcher.includes('FORGE_EDITION_HOST_START_WAITING_SECONDS='));
   assert.ok(!launcher.includes('attempt -lt 8'));
   assert.ok(hostApplication.includes('elapsed_ms='));
+});
+
+test('edition launcher probes a known Host PID cheaply and dumps stderr on early exit',()=>{
+  assert.ok(launcher.includes('function Test-ForgeEditionHostOrigin'));
+  assert.ok(launcher.includes('function Find-ForgeEditionHostByProcessId'));
+  assert.ok(launcher.includes('Get-NetTCPConnection -State Listen -OwningProcess $ProcessId'));
+  assert.ok(launcher.includes("Invoke-WebRequest -Uri ($base + '/')"));
+  assert.ok(launcher.includes('forgeEditionHostPortByPid'));
+  assert.ok(launcher.includes('Find-ForgeEditionHostByProcessId -ProcessId $started.Id'));
+  assert.match(launcher,/Get-Content -LiteralPath \$hostStderrFile -Tail 40/);
 });
