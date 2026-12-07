@@ -1,0 +1,155 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {createHostBrowserServer} from '../host/host-browser-server.mjs';
+import {settleRead} from '../desktop/studio-async.mjs';
+import {ORCHESTRATOR_TOOLS} from '../src/forge-contract.mjs';
+import {assertPassiveUiOperation} from '../src/forge-passive-ui-policy.mjs';
+import {
+  parseRoute, routeFor, projectState, activeTask, activityFeed, projectCard, overviewTotals,
+  gatewayState, previewState, initials, relativeTime, VIEWPORTS
+} from '../desktop/studio-model.mjs';
+
+const productRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const P = 'project_11111111-2222-3333-4444-555555555555';
+
+test('Studio read requests settle on failure or timeout instead of leaving the shell loading', async () => {
+  assert.equal(await settleRead(Promise.resolve('ready'), 50), 'ready');
+  const offline = Object.assign(new Error('Host offline'), {code: 'host_offline'});
+  assert.deepEqual(await settleRead(Promise.reject(offline), 50), {__error: 'host_offline'});
+  assert.deepEqual(await settleRead(new Promise(() => {}), 5), {__error: 'timeout'});
+});
+
+const activity = (overrides = {}) => ({
+  schema: 'ordax.forge.project-activity/1', project: {id: P},
+  counts: {tasks: 2, active: 0, idle: 2, expired: 0},
+  tasks: [
+    {taskId: 'task_a', title: 'Refazer checkout', state: 'idle', lastActivityAt: '2026-12-02T20:00:00.000Z', claim: null},
+    {taskId: 'task_b', title: 'Ajustar header', state: 'idle', lastActivityAt: '2026-12-02T21:00:00.000Z', claim: null}
+  ],
+  userNoteInbox: {pendingCount: 0},
+  workUpdates: {entries: []},
+  ...overrides
+});
+
+test('studio routes are hash based and only accept canonical project ids', () => {
+  assert.deepEqual(parseRoute(''), {view: 'overview', projectId: null});
+  assert.deepEqual(parseRoute('#/painel'), {view: 'overview', projectId: null});
+  assert.equal(parseRoute('#/p/' + P).projectId, P);
+  assert.equal(parseRoute('#/p/' + P + '/tasks').panel, 'tasks');
+  assert.deepEqual(parseRoute('#/p/../../etc'), {view: 'overview', projectId: null});
+  assert.deepEqual(parseRoute('#/p/javascript:alert(1)'), {view: 'overview', projectId: null});
+  assert.equal(routeFor('project', P), '#/p/' + P);
+  assert.equal(routeFor('project', 'bad id'), '#/painel');
+});
+
+test('project state is derived only from the canonical activity projection', () => {
+  assert.equal(projectState(null), 'unknown');
+  assert.equal(projectState({schema: 'other'}), 'unknown');
+  assert.equal(projectState(activity()), 'idle');
+  assert.equal(projectState(activity({counts: {active: 1}})), 'working');
+  assert.equal(projectState(activity({counts: {active: 1}, userNoteInbox: {pendingCount: 2}})), 'waiting');
+  assert.equal(projectState(activity({counts: {active: 0, expired: 1}})), 'stalled');
+  assert.equal(projectState(activity({counts: {active: 1},
+    workUpdates: {entries: [{kind: 'action'}, {kind: 'blocked', content: 'preciso de decisão'}]}})), 'waiting');
+  assert.equal(projectState(activity({project: {id: 'project_other'}}), P), 'unknown');
+});
+
+test('active task prefers the occupied claim, then the most recent task', () => {
+  assert.equal(activeTask(activity()).title, 'Ajustar header');
+  const busy = activity({tasks: [...activity().tasks, {taskId: 'task_c', title: 'Em curso', state: 'active',
+    claim: {chatLabel: 'GPT · Achegue-se'}, lastActivityAt: '2026-12-01T00:00:00.000Z'}]});
+  assert.deepEqual(activeTask(busy).title, 'Em curso');
+  assert.equal(activeTask(busy).chatLabel, 'GPT · Achegue-se');
+  assert.equal(activeTask(null), null);
+});
+
+test('activity feed keeps MCP actions and progress bounded and labelled', () => {
+  const feed = activityFeed(activity({workUpdates: {entries: [
+    {seq: 3, kind: 'action', operation: 'repository_document_apply', target: 'src/App.tsx', content: 'x'.repeat(2000),
+      ingress: 'remote_gateway', createdAt: '2026-12-02T21:15:00.000Z', outcome: 'ok'},
+    {seq: 2, kind: 'progress', content: 'Header ajustado', createdAt: '2026-12-02T21:10:00.000Z'}
+  ]}}));
+  assert.equal(feed.length, 2);
+  assert.equal(feed[0].operation, 'repository_document_apply');
+  assert.equal(feed[0].ingress, 'GPT (gateway)');
+  assert.equal(feed[0].text.length, 600);
+  assert.equal(feed[1].kindLabel, 'progresso');
+  assert.equal(feed[1].operation, null);
+});
+
+test('cards, totals and gateway read only what exists', () => {
+  const card = projectCard({id: P, name: 'Achegue-se', repository_url: 'https://github.com/a/b'},
+    {activity: activity({counts: {active: 1}}), works: [{id: 'task_a', running_runs: 1}]});
+  assert.equal(card.initials, 'A');
+  assert.equal(card.state, 'working');
+  assert.equal(card.works.running, 1);
+  assert.deepEqual(overviewTotals([card]), {projects: 1, working: 1, waiting: 0, stalled: 0});
+  assert.equal(gatewayState(null).state, 'off');
+  assert.equal(gatewayState({remoteGateway: {configured: true, connected: true, activeRequestCount: 0}}).state, 'connected');
+  assert.equal(gatewayState({remoteGateway: {configured: true, running: false, connected: false}}).state, 'down');
+  assert.equal(initials('Tonart Studio'), 'TS');
+  assert.equal(relativeTime('2026-12-02T21:00:00.000Z', Date.parse('2026-12-02T21:10:00.000Z')), 'há 10 min');
+});
+
+test('preview state opens only a verified Host process through /preview/live', () => {
+  const processId = 'process_12345678-1234-1234-1234-123456789abc';
+  const live = previewState({schema: 'forge.live-preview/1', projectId: P, verified: true, processId, port: 5181}, P);
+  assert.equal(live.live, true);
+  assert.equal(live.src, '/preview/live?projectId=' + encodeURIComponent(P) + '&processId=' + processId);
+  assert.equal(previewState({schema: 'forge.live-preview/1', projectId: 'project_x', verified: true, processId, port: 5181}, P).live, false);
+  assert.equal(previewState({schema: 'forge.live-preview/1', projectId: P, verified: true, processId, port: 80}, P).live, false);
+  const off = previewState({schema: 'forge.live-preview/1', projectId: P, verified: false, reason: 'forge_preview_no_live_process'}, P);
+  assert.equal(off.live, false);
+  assert.match(off.message, /Nenhum servidor/);
+  assert.deepEqual(VIEWPORTS.map(item => item.width), [null, 390, 768, 1440]);
+});
+
+test('studio controller calls only passive read tools allowed to the UI', async () => {
+  const source = await fs.readFile(path.join(productRoot, 'desktop', 'studio.mjs'), 'utf8');
+  const operations = [...source.matchAll(/call\('([a-z_]+)'/g)].map(match => match[1]);
+  assert.deepEqual([...new Set(operations)].sort(), ['app_ui_inspect', 'app_view_status', 'orchestrators_list', 'pilot_runtime_status', 'project_activity', 'projects_list', 'status', 'work_list']);
+  const byOperation = new Map(ORCHESTRATOR_TOOLS.map(tool => [tool.operation, tool]));
+  for (const operation of operations) {
+    assert.equal(byOperation.get(operation)?.readOnly, true, operation + ' must be read-only');
+    assert.doesNotThrow(() => assertPassiveUiOperation(operation, {dedicatedProject: true}));
+  }
+  assert.doesNotMatch(source, /innerHTML|insertAdjacentHTML|eval\(|new Function/);
+  assert.match(source, /state\.api\.loadMessagePage\(taskId, before\)/, 'conversation reads canonical task messages');
+  assert.doesNotMatch(source, /state\.api\.(?:send|orchestratorMcp)\s*\(/, 'Studio must not submit chat messages or raw MCP calls');
+  assert.match(source, /conversation-message-body.*text:/, 'transcript uses textContent-backed nodes');
+});
+
+test('Studio exposes the persisted conversation and read-only Forge View inspector', async () => {
+  const html = await fs.readFile(path.join(productRoot, 'desktop', 'studio.html'), 'utf8');
+  const source = await fs.readFile(path.join(productRoot, 'desktop', 'studio.mjs'), 'utf8');
+  for (const id of ['convHistoryMessages', 'convHistoryRefresh', 'convHistoryOlder', 'convHistoryRecent',
+    'viewInspect', 'viewInspection', 'viewInspectionControls', 'pilotBadge', 'pilotDetail']) assert.match(html, new RegExp('id="' + id + '"'));
+  assert.match(source, /call\('app_view_status'\)/);
+  assert.match(source, /call\('app_ui_inspect'\)/);
+  assert.match(source, /loadConversation\(projectId, task\?\.taskId/);
+  assert.match(source, /automaticGPTSends/);
+  assert.match(source, /legacyRecordOnly/);
+});
+
+test('host serves the Studio shell under the same restrictive policy', async () => {
+  const server = createHostBrowserServer({productRoot, assetsRoot: path.join(productRoot, 'data', 'assets'), invoke: async () => null});
+  const {origin} = await server.listen();
+  try {
+    for (const route of ['/studio', '/studio.html', '/studio.css', '/studio.mjs', '/studio-model.mjs', '/studio-async.mjs', '/host-browser-bridge.js']) {
+      const response = await fetch(origin + route);
+      assert.equal(response.status, 200, route);
+      assert.match(response.headers.get('content-security-policy'), /default-src 'none'; script-src 'self'/);
+      assert.match(response.headers.get('x-frame-options'), /DENY/);
+    }
+    const page = await (await fetch(origin + '/studio')).text();
+    assert.doesNotMatch(page, /<script>(?!\s*<\/script>)|<script(?![^>]*\bsrc=)[^>]*>/, 'no inline scripts under script-src self');
+    for (const id of ['railProjects', 'overview', 'project', 'viewIframe', 'activityFeed', 'taskList',
+      'convHistoryMessages', 'viewInspect', 'viewInspection', 'pilotBadge', 'pilotDetail', 'hostBrowserConfirmation',
+      'hostBrowserConfirmationApprove', 'hostBrowserConfirmationCancel', 'hostBrowserSessionNotice'])
+      assert.match(page, new RegExp('id="' + id + '"'), id);
+    assert.match(page, /sandbox="allow-scripts allow-same-origin"/);
+  } finally { await server.close(); }
+});

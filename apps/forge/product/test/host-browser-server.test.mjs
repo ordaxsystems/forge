@@ -67,6 +67,34 @@ test('host serves only the current UI allowlist with a restrictive browser polic
   } finally {await server.close();}
 });
 
+test('host prefers a stable loopback port and falls back only when it is occupied',async()=>{
+  const reserve=http.createServer();
+  await new Promise((resolve,reject)=>{reserve.once('error',reject);reserve.listen(0,'127.0.0.1',resolve);});
+  const preferredPort=reserve.address().port;
+  await new Promise(resolve=>reserve.close(resolve));
+  const server=createHostBrowserServer({productRoot,assetsRoot:path.join(productRoot,'data','assets'),invoke:async()=>null});
+  try{
+    const preferred=await server.listen(preferredPort);
+    assert.equal(preferred.port,preferredPort);
+    assert.equal(preferred.usedFallback,false);
+    await server.close();
+  }finally{await server.close().catch(()=>{});}
+
+  const blocker=http.createServer();
+  await new Promise((resolve,reject)=>{blocker.once('error',reject);blocker.listen(preferredPort,'127.0.0.1',resolve);});
+  const fallbackServer=createHostBrowserServer({productRoot,assetsRoot:path.join(productRoot,'data','assets'),invoke:async()=>null});
+  try{
+    const fallback=await fallbackServer.listen(preferredPort);
+    assert.equal(fallback.preferredPort,preferredPort);
+    assert.equal(fallback.usedFallback,true);
+    assert.notEqual(fallback.port,preferredPort);
+    assert.equal((await fetch(fallback.origin+'/')).status,200);
+  }finally{
+    await fallbackServer.close();
+    await new Promise(resolve=>blocker.close(resolve));
+  }
+});
+
 test('host requires same-origin browser bootstrap and recovers a browser session safely',async()=>{
   const server=createHostBrowserServer({productRoot,assetsRoot:path.join(productRoot,'data','assets'),invoke:async()=>null});
   const {origin}=await server.listen();

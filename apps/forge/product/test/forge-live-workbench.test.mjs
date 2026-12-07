@@ -49,8 +49,14 @@ test('Achegue-se has a real live workbench separate from the overview and gated 
   assert.match(launcher,/FORGE_EDITION_UI_REUSED/);
   assert.match(launcher,/forge_edition_stale_ui_close_rejected/);
   assert.match(launcher,/forge_edition_stale_ui_close_unconfirmed/);
-  assert.match(launcher,/FORGE_EDITION_STALE_UI_CLOSED/);
+  assert.match(launcher,/FORGE_EDITION_STALE_UI_WINDOW_CLOSED/);
   assert.match(launcher,/\$unquoted\.Contains\('--app=http:\/\/127\.0\.0\.1:'\)/);
+  assert.match(launcher,/\$editionAppPath = if \(\$Edition -eq 'acheguese'\) \{ '\/studio' \} else \{ '\/' \}/);
+  assert.match(launcher,/\$expectedAppArg = '--app=' \+ \$origin \+ \$editionAppPath/);
+  assert.match(launcher,/\$arguments = \@\('--app=' \+ \$origin \+ \$editionAppPath/);
+  assert.ok(launcher.indexOf('$previousForeground = [ForgeEditionWindow]::GetForegroundWindow()')<
+    launcher.indexOf('$editionBrowsers = @('), 'NoFocus captures the user window before checking for a dedicated app');
+  assert.match(launcher,/if \(\$NoFocus\.IsPresent -and \$previousForeground -ne \[IntPtr\]::Zero\)/);
   assert.ok(launcher.indexOf('CloseMainWindow()')<
     launcher.lastIndexOf('Start-Process -FilePath $chromeExecutable'));
   assert.ok(launcher.indexOf('if ($editionBrowsers.Count -eq 1)')<
@@ -201,7 +207,7 @@ test('edition launcher distinguishes an existing booting Core from a missing Cor
   assert.match(source,/\$nodeExecutable = \[string\]\$nodeCommands\[0\]\.Source/);
   assert.match(source,/function Get-ForgeEditionHostProcesses/);
   assert.match(source,/\$pending = @\(Get-ForgeEditionHostProcesses\)/);
-  assert.match(source,/if \(\$pending\.Count -eq 0\) \{\s*\$started = Start-Process -FilePath \$nodeExecutable[^\n]*-WindowStyle Hidden/);
+  assert.match(source,/if \(\$pending\.Count -eq 0\) \{[\s\S]*?\$started = Start-Process -FilePath \$nodeExecutable[^\n]*-WindowStyle Hidden/);
   assert.match(source,/\$started\.HasExited/);
   assert.match(source,/forge_edition_host_start_exited:/);
   assert.match(source,/\$nodes\.Count -gt 1/);

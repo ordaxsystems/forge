@@ -18,7 +18,10 @@ test('two editions share code and isolate projects and receipts',async t=>{
   const root=fs.mkdtempSync(path.join(os.tmpdir(),'forge-editions-'));
   let a=createHostApplication({productRoot,dataRoot:path.join(root,'a'),edition:acheguese,environment:{}});
   const b=createHostApplication({productRoot,dataRoot:path.join(root,'b'),edition:ordax,environment:{}});
-  t.after(()=>{a?.close();b.close();fs.rmSync(root,{recursive:true,force:true});});
+  t.after(async()=>{
+    try{if(a)await a.close();await b.close();}
+    finally{fs.rmSync(root,{recursive:true,force:true});}
+  });
   const as=readDedicatedForgeProject(a.store),bs=readDedicatedForgeProject(b.store);
   assert.equal(as.name,'Achegue-se');
   assert.equal(bs.name,'OrdaX OS');

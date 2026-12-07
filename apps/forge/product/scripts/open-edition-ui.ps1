@@ -11,6 +11,11 @@ param(
   [switch]$RevokeRepositoryWrite,
   [switch]$RevokeRepositoryProcess,
   [switch]$NoHostStart,
+  [switch]$NoFocus,
+  [switch]$ExistingWindowOnly,
+  [switch]$ReadinessOnly,
+  [ValidateRange(5, 180)]
+  [int]$HostStartTimeoutSeconds = 90,
   # Owner pre-approval: passing this switch from the Owner's own launcher IS the
   # consent for the READ/WRITE/PROCESS flags also passed, so the native Windows
   # Yes/No box is skipped. Host-side checks (Git root + origin identity, Task
@@ -19,6 +24,9 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
+if ($ReadinessOnly.IsPresent -and -not $NoHostStart.IsPresent) {
+  throw 'forge_edition_readiness_requires_no_host_start'
+}
 
 $productRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $repoRoot = (Resolve-Path (Join-Path $productRoot '..\..\..')).Path
@@ -36,20 +44,21 @@ if ($nodeCommands.Count -eq 0 -or [string]::IsNullOrWhiteSpace([string]$nodeComm
   throw 'forge_edition_node_unavailable'
 }
 $nodeExecutable = [string]$nodeCommands[0].Source
-$chromeExecutable = 'C:\Program Files\Google\Chrome\Application\chrome.exe'
-if (-not (Test-Path -LiteralPath $chromeExecutable -PathType Leaf)) {
-  throw 'forge_edition_chromium_view_unavailable'
-}
 $expectedEditionArg = '--forge-edition=' + $Edition
 $expectedProjectName = [string]$editionManifest.project.name
 function Get-ForgeEditionHostProcesses {
-  @(Get-CimInstance Win32_Process -Filter "Name='node.exe'" |
-    Where-Object {
-      $line = [string]$_.CommandLine
-      # Only the canonical product-root scripts/start-host.mjs entrypoint is owned here.
-      $line -match '(?:^|[\s"])scripts[\\/]start-host\.mjs(?:[\s"]|$)' -and
-      $line -match ('(?:^|[\s"])' + [regex]::Escape($expectedEditionArg) + '(?:[\s"]|$)') -and
-      $line -match '(?:^|[\s"])--forge-owner-core-approved(?:[\s"]|$)'
+  @(Get-Process -Name 'node' -ErrorAction SilentlyContinue |
+    ForEach-Object {
+      $candidate = Get-CimInstance Win32_Process -Filter ('ProcessId=' + $_.Id) -ErrorAction SilentlyContinue
+      if ($null -ne $candidate) {
+        $line = [string]$candidate.CommandLine
+        # Only the canonical product-root scripts/start-host.mjs entrypoint is owned here.
+        if ($line -match '(?:^|[\s"])scripts[\\/]start-host\.mjs(?:[\s"]|$)' -and
+            $line -match ('(?:^|[\s"])' + [regex]::Escape($expectedEditionArg) + '(?:[\s"]|$)') -and
+            $line -match '(?:^|[\s"])--forge-owner-core-approved(?:[\s"]|$)') {
+          $candidate
+        }
+      }
     })
 }
 function Find-ForgeEditionHost {
@@ -64,9 +73,9 @@ function Find-ForgeEditionHost {
       $session = New-Object Microsoft.PowerShell.Commands.WebRequestSession
       $headers = @{ Origin = $base; 'Content-Type' = 'application/json' }
       try {
-        $boot = Invoke-WebRequest -Uri ($base + '/api/session') -Method Post -Headers $headers -Body '{}' -WebSession $session -UseBasicParsing -TimeoutSec 3
+        $boot = Invoke-WebRequest -Uri ($base + '/api/session') -Method Post -Headers $headers -Body '{}' -WebSession $session -UseBasicParsing -TimeoutSec 2
         if ($boot.StatusCode -ne 200) { continue }
-        $projects = Invoke-RestMethod -Uri ($base + '/api/invoke') -Method Post -Headers $headers -Body '{"method":"orchestratorInvoke","args":["projects_list",{}]}' -WebSession $session -TimeoutSec 3
+        $projects = Invoke-RestMethod -Uri ($base + '/api/invoke') -Method Post -Headers $headers -Body '{"method":"orchestratorInvoke","args":["projects_list",{}]}' -WebSession $session -TimeoutSec 2
         if (@($projects.projects).Count -ne 1 -or
             $projects.projects[0].name -cne $expectedProjectName) { continue }
         $matched += $base
@@ -95,6 +104,9 @@ if (($ApproveRepositoryWrite.IsPresent -and $RevokeRepositoryWrite.IsPresent) -o
 $ownerAuthorizationRequested = $AuthorizeRepositoryRead.IsPresent -or
   $ApproveRepositoryWrite.IsPresent -or $ApproveRepositoryProcess.IsPresent -or
   $RevokeRepositoryWrite.IsPresent -or $RevokeRepositoryProcess.IsPresent
+if ($ReadinessOnly.IsPresent -and $ownerAuthorizationRequested) {
+  throw 'forge_edition_readiness_cannot_change_owner_grants'
+}
 $origin = Find-ForgeEditionHost
 $pending = @(Get-ForgeEditionHostProcesses)
 if ($ownerAuthorizationRequested) {
@@ -224,34 +236,84 @@ if ($null -eq $origin) {
   if ($pending.Count -gt 1) { throw 'forge_edition_multiple_host_candidates' }
   $started = $null
   if ($pending.Count -eq 0) {
-    $started = Start-Process -FilePath $nodeExecutable -ArgumentList $argv -WorkingDirectory $productRoot -WindowStyle Hidden -PassThru
+    $launchLogDir = Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'GitHub\_forge-ops-logs'
+    [void](New-Item -ItemType Directory -Path $launchLogDir -Force)
+    $hostStdoutFile = Join-Path $launchLogDir ('host-startup-' + $Edition + '.out.txt')
+    $hostStderrFile = Join-Path $launchLogDir ('host-startup-' + $Edition + '.err.txt')
+    $started = Start-Process -FilePath $nodeExecutable -ArgumentList $argv -WorkingDirectory $productRoot -WindowStyle Hidden -RedirectStandardOutput $hostStdoutFile -RedirectStandardError $hostStderrFile -PassThru
+    Write-Output ('FORGE_EDITION_HOST_STARTUP_STDOUT=' + $hostStdoutFile)
+    Write-Output ('FORGE_EDITION_HOST_STARTUP_STDERR=' + $hostStderrFile)
   }
-  for ($attempt = 0; $attempt -lt 30 -and $null -eq $origin; $attempt++) {
+  $hostStartStartedAt = [DateTime]::UtcNow
+  $hostStartDeadline = $hostStartStartedAt.AddSeconds($HostStartTimeoutSeconds)
+  $nextHostStartProgress = $hostStartStartedAt.AddSeconds(5)
+  while ($null -eq $origin -and [DateTime]::UtcNow -lt $hostStartDeadline) {
     if ($null -ne $started -and $started.HasExited) {
       throw ('forge_edition_host_start_exited:' + $started.ExitCode)
     }
-    Start-Sleep -Milliseconds 400
+    Start-Sleep -Milliseconds 500
     $origin = Find-ForgeEditionHost
+    if ($null -eq $origin -and [DateTime]::UtcNow -ge $nextHostStartProgress) {
+      $elapsed = [int][Math]::Floor(([DateTime]::UtcNow - $hostStartStartedAt).TotalSeconds)
+      Write-Output ('FORGE_EDITION_HOST_START_WAITING_SECONDS=' + $elapsed)
+      $nextHostStartProgress = [DateTime]::UtcNow.AddSeconds(5)
+    }
   }
 }
 if ($null -eq $origin) { throw 'forge_edition_host_start_unconfirmed' }
+Write-Output ('FORGE_EDITION_HOST_VERIFIED=' + $origin)
+if ($ReadinessOnly.IsPresent) {
+  if (-not $NoHostStart.IsPresent) { throw 'forge_edition_readiness_requires_no_host_start' }
+  Write-Output 'FORGE_EDITION_READINESS_ONLY=True'
+  exit 0
+}
+$chromeExecutable = 'C:\Program Files\Google\Chrome\Application\chrome.exe'
+if (-not (Test-Path -LiteralPath $chromeExecutable -PathType Leaf)) {
+  throw 'forge_edition_chromium_view_unavailable'
+}
 
 $profileRoot = Join-Path $env:LOCALAPPDATA ('OrdaX\Forge\editions\' +
   $editionManifest.profile.key + '\chrome-ui-profile')
 [void](New-Item -ItemType Directory -Path $profileRoot -Force)
 # A single Chrome app window is attached to the one edition Host.
 # Reopening the desktop shortcut must focus this window, not spawn a second.
-$expectedAppArg = '--app=' + $origin + '/'
+# Achegue-se opens the new project-first Studio by default. Other editions
+# retain the canonical legacy root until their own Studio shell is ready.
+$editionAppPath = if ($Edition -eq 'acheguese') { '/studio' } else { '/' }
+$expectedAppArg = '--app=' + $origin + $editionAppPath
 $expectedProfileArg = '--user-data-dir=' + $profileRoot
+$previousForeground = [IntPtr]::Zero
+if ($NoFocus.IsPresent) {
+  # Preserve the current desktop window even when this edition has no app
+  # window yet; opening the dedicated Studio must not steal user focus.
+  if (-not ('ForgeEditionWindow' -as [type])) {
+    Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+public static class ForgeEditionWindow {
+  [DllImport("user32.dll")] public static extern bool ShowWindowAsync(IntPtr window, int command);
+  [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr window);
+  [DllImport("user32.dll")] public static extern bool IsWindow(IntPtr window);
+  [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+}
+'@
+  }
+  $previousForeground = [ForgeEditionWindow]::GetForegroundWindow()
+}
 # Match this edition's app identity even when the Host's ephemeral port
 # changed after an update. Never close the ordinary user's Chrome profile.
-$editionBrowsers = @(Get-CimInstance Win32_Process -Filter "Name='chrome.exe'" |
-  Where-Object {
-    $line = [string]$_.CommandLine
-    $unquoted = $line.Replace('"', '')
-    $unquoted.Contains('--app=http://127.0.0.1:') -and
-      $unquoted.Contains($expectedProfileArg)
-  })
+$editionBrowsers = @(
+  Get-Process -Name 'chrome' -ErrorAction SilentlyContinue |
+    Where-Object { $_.MainWindowHandle -ne [IntPtr]::Zero } |
+    ForEach-Object {
+      $candidate = Get-CimInstance Win32_Process -Filter ('ProcessId=' + $_.Id) -ErrorAction SilentlyContinue
+      if ($null -ne $candidate) {
+        $unquoted = ([string]$candidate.CommandLine).Replace('"', '')
+        if ($unquoted.Contains('--app=http://127.0.0.1:') -and $unquoted.Contains($expectedProfileArg)) {
+          $candidate
+        }
+      }
+    })
 if ($editionBrowsers.Count -gt 1) {
   throw 'forge_edition_multiple_ui_instances_detected'
 }
@@ -267,29 +329,64 @@ using System.Runtime.InteropServices;
 public static class ForgeEditionWindow {
   [DllImport("user32.dll")] public static extern bool ShowWindowAsync(IntPtr window, int command);
   [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr window);
+  [DllImport("user32.dll")] public static extern bool IsWindow(IntPtr window);
+  [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
 }
 '@
   }
   $existingCommand = [string]$editionBrowsers[0].CommandLine
   if ($existingCommand.Replace('"', '').Contains($expectedAppArg)) {
-    [void][ForgeEditionWindow]::ShowWindowAsync($existing.MainWindowHandle, 3)
-    [void][ForgeEditionWindow]::SetForegroundWindow($existing.MainWindowHandle)
+    if (-not $NoFocus.IsPresent) {
+      [void][ForgeEditionWindow]::ShowWindowAsync($existing.MainWindowHandle, 3)
+      [void][ForgeEditionWindow]::SetForegroundWindow($existing.MainWindowHandle)
+    }
     Write-Output ('FORGE_EDITION_UI_REUSED=' + $origin)
     exit 0
   }
   # The same edition profile points at a retired Host port. Close only that
   # identified app window gracefully, and refuse to spawn on uncertain exit.
+  $previousForeground = [IntPtr]::Zero
+  if ($NoFocus.IsPresent) {
+    $previousForeground = [ForgeEditionWindow]::GetForegroundWindow()
+    if ($previousForeground -eq $existing.MainWindowHandle) {
+      Write-Output 'FORGE_EDITION_UI_RECONCILE_DEFERRED_FOREGROUND=True'
+      exit 0
+    }
+  }
   if (-not $existing.CloseMainWindow()) {
     throw 'forge_edition_stale_ui_close_rejected'
   }
-  # The dedicated Chrome process may keep flushing its profile after the
-  # window closes. Wait on that exact process, not another launcher invocation.
-  if (-not $existing.WaitForExit(30000)) {
-    throw 'forge_edition_stale_ui_close_unconfirmed'
+  # Chrome may keep a background process after its app window closes. Wait for
+  # the exact HWND to disappear; never kill the process or ordinary Chrome.
+  $staleWindow = $existing.MainWindowHandle
+  $deadline = [DateTime]::UtcNow.AddSeconds(30)
+  $windowClosed = $false
+  while ([DateTime]::UtcNow -lt $deadline) {
+    if (-not [ForgeEditionWindow]::IsWindow($staleWindow)) {
+      $windowClosed = $true
+      break
+    }
+    $existing.Refresh()
+    if (-not $existing.Responding) {
+      Write-Output 'FORGE_EDITION_UI_RECONCILE_DEFERRED_UNRESPONSIVE=True'
+      return
+    }
+    Start-Sleep -Milliseconds 250
   }
-  Write-Output 'FORGE_EDITION_STALE_UI_CLOSED=True'
+  if (-not $windowClosed) { throw 'forge_edition_stale_ui_close_unconfirmed' }
+  Write-Output 'FORGE_EDITION_STALE_UI_WINDOW_CLOSED=True'
 }
-$arguments = @('--app=' + $origin + '/',
+if ($editionBrowsers.Count -eq 0 -and $ExistingWindowOnly.IsPresent) {
+  Write-Output 'FORGE_EDITION_UI_NOT_OPEN=True'
+  exit 0
+}
+$arguments = @('--app=' + $origin + $editionAppPath,
   '--user-data-dir=' + $profileRoot, '--start-maximized', '--no-first-run')
 [void](Start-Process -FilePath $chromeExecutable -ArgumentList $arguments -PassThru)
+if ($NoFocus.IsPresent -and $previousForeground -ne [IntPtr]::Zero) {
+  # Chrome may briefly activate its new app window. Restore the exact foreground
+  # window captured before replacing the stale edition window.
+  Start-Sleep -Milliseconds 750
+  [void][ForgeEditionWindow]::SetForegroundWindow($previousForeground)
+}
 Write-Output ('FORGE_EDITION_UI_OPENED=' + $origin)

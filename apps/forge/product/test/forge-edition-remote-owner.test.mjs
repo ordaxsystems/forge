@@ -77,9 +77,9 @@ test('native edition mode shares one sealed login root but separates persistent 
 test('two editions register independent instances on the SAME existing Forge MCP without inheriting grants',async t=>{
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),'forge-remote-editions-'));
   const apps=[],calls=[];
-  t.after(()=>{
-    for(const app of apps)app.close();
-    fs.rmSync(dir,{recursive:true,force:true});
+  t.after(async()=>{
+    try{for(const app of apps)await app.close();}
+    finally{fs.rmSync(dir,{recursive:true,force:true});}
   });
   const fakeFetch=async(url,opts)=>{
     const pathname=new URL(url).pathname;

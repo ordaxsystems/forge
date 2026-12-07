@@ -76,9 +76,9 @@ test('one shared Forge MCP gains only Owner-approved Git READ after live identit
     editionCheckoutRoot:physicalRoot,approveEditionRepositoryRead:true,
     remoteSession:session,remoteFetchImpl:fetchImpl,environment:{}});
   apps.push(app);
-  t.after(()=>{
-    for(const instance of apps){try{instance.close();}catch{}}
-    fs.rmSync(dir,{recursive:true,force:true});
+  t.after(async()=>{
+    try{for(const instance of apps)await instance.close();}
+    finally{fs.rmSync(dir,{recursive:true,force:true});}
   });
   const userRoot=path.dirname(dataRoot);
   const trust=new ForgeMcpOwnerTrust({store:app.store,appIdentity:userRoot,
@@ -174,7 +174,10 @@ test('no explicit read approval or invalid origin means no repository tool catal
     edition,editionCheckoutRoot:checkout,remoteSession:session,
     remoteFetchImpl:async()=>new Response(JSON.stringify({ok:true}),
       {status:200,headers:{'content-type':'application/json'}})});
-  t.after(()=>{app.close();fs.rmSync(dir,{recursive:true,force:true});});
+  t.after(async()=>{
+    try{await app.close();}
+    finally{fs.rmSync(dir,{recursive:true,force:true});}
+  });
   const trust=new ForgeMcpOwnerTrust({store:app.store,
     appIdentity:path.join(dir,'profile'),scopeSignature:id=>'app-private:'+id});
   trust.trustApp({expectedScopeHash:trust.appScopeHash()});
@@ -263,9 +266,9 @@ test('edition grants READ, WRITE and PROCESS independently; same gateway recatal
     return app;
   };
   let app;
-  t.after(()=>{
-    for(const instance of apps){try{instance.close();}catch{}}
-    fs.rmSync(dir,{recursive:true,force:true});
+  t.after(async()=>{
+    try{for(const instance of apps)await instance.close();}
+    finally{fs.rmSync(dir,{recursive:true,force:true});}
   });
   // A WRITE or PROCESS command cannot bypass a previous verified local READ root.
   const noRead=await start({approveEditionRepositoryWrite:false});

@@ -5,6 +5,8 @@ import path from 'node:path';
 import {randomUUID} from 'node:crypto';
 import {spawn,execFile} from 'node:child_process';
 import {promisify} from 'node:util';
+import {fileURLToPath} from 'node:url';
+import {forgeCanvasPreviewLaunchArgv,isForgeCanvasParentOrigin} from './forge-canvas-preview-launch.mjs';
 import {FORGE_INTEGRATION_MAX_PATHS} from './forge-contract.mjs';
 import {forgeValidationCommandDigest,NATIVE_VALIDATION_SCOPE,NATIVE_INTEGRATION_SCOPE,isNativeAcceptanceScope} from './forge-work-acceptance-evidence.mjs';
 import {ForgeRepositoryOwnerReadPort,forgeRepositoryRootDigest} from './forge-repository-owner-read-port.mjs';
@@ -136,6 +138,7 @@ function checkpoint(stdout){
 export class ForgeRepositoryOwnerProcessPort extends ForgeRepositoryOwnerReadPort {
   constructor(options={}){
     super(options);
+    this.canvasParentOrigin=null;
     this.db=this.store.db;
     this.live=new Map();
     // Process receipts are a projection in the EXISTING Forge SQLite, linked
@@ -191,9 +194,9 @@ export class ForgeRepositoryOwnerProcessPort extends ForgeRepositoryOwnerReadPor
           Number(live.errTruncated),cp?JSON.stringify(cp):null,live.id);
     }catch{ /* SQLite may be closed: outcome is uncertain, never success. */ }
   }
-  terminate(live,reason){
-    if(live.stopReason)return;
-    live.stopReason=reason;
+  terminate(live,reason,force=false){
+    if(live.stopReason&&!force)return;
+    live.stopReason ||= reason;
     if(process.platform==='win32'&&Number.isInteger(live.child.pid)){
       try{
         const killer=spawn('taskkill.exe',
@@ -202,7 +205,34 @@ export class ForgeRepositoryOwnerProcessPort extends ForgeRepositoryOwnerReadPor
         killer.on('error',()=>{try{live.child.kill();}catch{}});
         killer.unref();
       }catch{try{live.child.kill();}catch{}}
-    }else{try{live.child.kill('SIGTERM');}catch{}}
+    }else{try{live.child.kill(force?'SIGKILL':'SIGTERM');}catch{}}
+  }
+  async close({timeoutMs=10000,forceTimeoutMs=5000}={}){
+    if(!Number.isSafeInteger(timeoutMs)||timeoutMs<1000||timeoutMs>30000||
+       !Number.isSafeInteger(forceTimeoutMs)||forceTimeoutMs<1000||forceTimeoutMs>15000)
+      throw Error('forge_repository_process_close_timeout_invalid');
+    const live=[...this.live.values()];
+    if(live.length===0)return {requested:0,stopped:0,unconfirmed:0};
+    const waitForClose=(item,timeout)=>new Promise(resolve=>{
+      let settled=false,timer;
+      const finish=closed=>{
+        if(settled)return;
+        settled=true;clearTimeout(timer);item.child.off('close',onClose);resolve(closed);
+      };
+      const onClose=()=>finish(true);
+      timer=setTimeout(()=>finish(false),timeout);
+      item.child.once('close',onClose);
+      if(item.finished)finish(true);
+    });
+    const firstWait=live.map(item=>waitForClose(item,timeoutMs));
+    for(const item of live)this.terminate(item,'host_shutdown');
+    const first=await Promise.all(firstWait);
+    const retry=live.filter((item,index)=>!first[index]&&!item.finished);
+    const secondWait=retry.map(item=>waitForClose(item,forceTimeoutMs));
+    for(const item of retry)this.terminate(item,'host_shutdown',true);
+    await Promise.all(secondWait);
+    const stopped=live.filter(item=>item.finished).length;
+    return {requested:live.length,stopped,unconfirmed:live.length-stopped};
   }
   finalize(live,code,error=null){
     if(live.finished)return;
@@ -219,6 +249,11 @@ export class ForgeRepositoryOwnerProcessPort extends ForgeRepositoryOwnerReadPor
     }catch{}
     this.live.delete(live.id);
   }
+  setCanvasParentOrigin(origin){
+    if(!isForgeCanvasParentOrigin(origin))throw Error('forge_canvas_host_origin_invalid');
+    this.canvasParentOrigin=origin;
+    return {configured:true};
+  }
   async start(input,commandId,assertLease=()=>{},validationContract=null){
     const {argv,relative,timeoutMs,previewPort}=checkedInput(input);
     if(!/^command_[a-f0-9-]{36}$/.test(commandId??''))
@@ -230,6 +265,11 @@ export class ForgeRepositoryOwnerProcessPort extends ForgeRepositoryOwnerReadPor
     if(input.expectedHeadSha!==first.head)
       throw Error('forge_repository_head_version_conflict');
     const cwd=safeCwd(first.root,relative);
+    const runnerPath=fileURLToPath(new URL('../scripts/start-canvas-preview.mjs',import.meta.url));
+    const launchArgv=previewPort===null?argv:forgeCanvasPreviewLaunchArgv({
+      argv,cwd,projectId:input.projectId,previewPort,
+      parentOrigin:this.canvasParentOrigin,runnerPath
+    });
     let validation=null;
     if(validationContract){
       const integrated=validationContract.scope===NATIVE_INTEGRATION_SCOPE;
@@ -271,7 +311,7 @@ export class ForgeRepositoryOwnerProcessPort extends ForgeRepositoryOwnerReadPor
       .run(id,session.id,input.projectId,input.taskId,input.repository,commandId,iso());
     let child;
     try{
-      child=spawn(argv[0],argv.slice(1),{
+      child=spawn(launchArgv[0],launchArgv.slice(1),{
         cwd,env:forgeExternalProcessEnvironment(),
         shell:false,windowsHide:true,stdio:['ignore','pipe','pipe']});
     }catch(error){

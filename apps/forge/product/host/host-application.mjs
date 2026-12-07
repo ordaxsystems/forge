@@ -16,6 +16,7 @@ import {createForgeOrdaxRepositoryCatalog} from '../src/forge-ordax-repository-c
 import {createForgeOrdaxProductMcp} from '../src/forge-ordax-product-mcp.mjs';
 import {ForgeRepositoryOwnerReadPort,ForgeRepositoryOwnerWritePort} from '../src/forge-repository-owner-read-port.mjs';
 import {ForgeRepositoryOwnerProcessPort} from '../src/forge-repository-owner-process-port.mjs';
+import {isForgeCanvasParentOrigin} from '../src/forge-canvas-preview-launch.mjs';
 import {ForgeLocalRepositoryOwnerBindings} from '../src/forge-local-repository-owner-bindings.mjs';
 import {FORGE_NATIVE_OAUTH_CLIENT_ID} from '../src/forge-product-session.mjs';
 import {parseEditionManifest} from '../src/forge-edition-config.mjs';
@@ -47,6 +48,11 @@ export function createHostApplication({productRoot,dataRoot,environment=process.
   const selectedEdition=edition===null?null:parseEditionManifest(edition);
   const workspaceGuide=selectedEdition===null?null:
     loadForgeEditionWorkspaceGuide(path.resolve(resolvedProductRoot,'../../..'),selectedEdition);
+  const startupStartedAt=performance.now();
+  const startupStage=stage=>{
+    if(selectedEdition?.id==='acheguese'&&remoteSession!==null)
+      process.stderr.write('FORGE_HOST_COMPOSITION_STAGE='+stage+' elapsed_ms='+Math.round(performance.now()-startupStartedAt)+'\n');
+  };
   if(selectedEdition===null&&(editionCheckoutRoot!==null||approveEditionRepositoryRead||
      approveEditionRepositoryWrite||approveEditionRepositoryProcess||
      revokeEditionRepositoryWrite||revokeEditionRepositoryProcess))
@@ -70,12 +76,15 @@ export function createHostApplication({productRoot,dataRoot,environment=process.
     throw Error('forge_edition_native_authority_not_configured');
   const assetsRoot=path.join(resolvedDataRoot,'assets');
   fs.mkdirSync(assetsRoot,{recursive:true});
+  startupStage('store_create_started');
   const store=new Store(path.join(resolvedDataRoot,selectedEdition?.profile.databaseFile??'ordax-forge.sqlite'));
+  startupStage('store_create_completed');
   const recoveredRuns=store.recoverInterruptedRuns();
   store.updateWorkspaceMetadata({last_started_at:new Date().toISOString(),recovered_runs_on_start:recoveredRuns,
     sqlite_open_retries:store.openRetryCount,execution_surface:'node_host'});
 
   let hostServer=null;
+  let canvasParentOrigin=null;
   const sessionMetadata=store.getWorkspaceSession()?.metadata||{};
   const hostId=typeof sessionMetadata.ext_agent_host_id==='string'&&/^urn:uuid:[0-9a-f-]{36}$/i.test(sessionMetadata.ext_agent_host_id)
     ?sessionMetadata.ext_agent_host_id:`urn:uuid:${randomUUID()}`;
@@ -94,19 +103,23 @@ export function createHostApplication({productRoot,dataRoot,environment=process.
     documentsDirectory:nativeOwner.documentsDirectory,environment
   });
   let kernel;
+  startupStage('kernel_create_started');
   kernel=createOrchestratorKernel({
     store,
     authorize:({context})=>context===kernel?.context,
     ...(native?{fileBroker:native.files,development:native.development}:{}),
     version:'node-host'
   });
+  startupStage('kernel_create_completed');
   const {context,service,mcp}=kernel;
   // Project-scoped navigation pointers, not an execution authority or Store.
   // The existing project_context MCP tool may return these to GPT for
   // self-orientation across chats; no new Forge MCP operation is introduced.
   if(workspaceGuide!==null)service.editionWorkspaceGuide=workspaceGuide;
   if(selectedEdition!==null){
+    startupStage('dedicated_project_activation_started');
     activateDedicatedForgeProject(service,selectedEdition);
+    startupStage('dedicated_project_activation_completed');
     // Origin verification is not file, Git, process or Owner permission.
     service.repositoryCatalogPort=createForgeEditionRepositoryCatalog({
       edition:selectedEdition,selectedRoot:editionCheckoutRoot});
@@ -165,15 +178,19 @@ export function createHostApplication({productRoot,dataRoot,environment=process.
       });
     }
   }
+  startupStage('interrupted_command_recovery_started');
   service.recoverInterruptedCommands();
+  startupStage('interrupted_command_recovery_completed');
 
   const assetUrl=id=>`/assets/${encodeURIComponent(id)}`;
   const decorateMessages=messages=>messages.map(message=>({...message,
     assets:(message.assets||[]).map(asset=>({...asset,url:assetUrl(asset.id)}))}));
   const decorateTask=task=>task?{...task,messages:decorateMessages(task.messages||[])}:null;
   const getTaskView=id=>decorateTask(store.getTask(String(id),{messageLimit:MESSAGE_PAGE_SIZE}));
+  startupStage('task_ui_handlers_create_started');
   const handlers=createTaskUiHandlers({store,decorateTask,decorateMessages,getTaskView,
     dedicatedProjectId:()=>readDedicatedForgeProject(store)?.projectId??null});
+  startupStage('task_ui_handlers_create_completed');
   const add=(channel,handler)=>{
     if(handlers.has(channel))throw Error('host_handler_duplicate');
     handlers.set(channel,handler);
@@ -183,11 +200,14 @@ export function createHostApplication({productRoot,dataRoot,environment=process.
   // native launcher provides the same sealed-credential session port.
   // Neither environment variables nor browser IPC may supply credentials.
   // The default plain Node Host remains disconnected (fail-closed).
+  startupStage('remote_owner_trust_create_started');
   const remoteOwnerTrust=native?.ownerTrust||
     (remoteSession===null?null:new ForgeMcpOwnerTrust({
       store,appIdentity:path.dirname(resolvedDataRoot),
       scopeSignature:projectId=>'app-private:'+projectId
     }));
+  startupStage('remote_owner_trust_create_completed');
+  startupStage('edition_owner_bindings_create_started');
   const editionOwnerRoots=selectedEdition!==null&&remoteSession!==null&&
     editionCheckoutRoot!==null?
     new ForgeLocalRepositoryOwnerBindings({
@@ -198,6 +218,7 @@ export function createHostApplication({productRoot,dataRoot,environment=process.
         environment.ProgramData,environment['ProgramFiles(x86)']]
         .filter(p=>typeof p==='string'&&path.isAbsolute(p))
     }):null;
+  startupStage('edition_owner_bindings_create_completed');
   const restoreEditionOwnerPorts=()=>{
     if(!editionOwnerRoots)return;
     const scope=readDedicatedForgeProject(store);
@@ -237,6 +258,8 @@ export function createHostApplication({productRoot,dataRoot,environment=process.
       ?new ForgeRepositoryOwnerWritePort(args):null;
     service.repositoryProcessPort=editionOwnerRoots.hasApprovedRoot(scope.projectId,{access:'process'})
       ?new ForgeRepositoryOwnerProcessPort(args):null;
+    if(canvasParentOrigin&&service.repositoryProcessPort)
+      service.repositoryProcessPort.setCanvasParentOrigin(canvasParentOrigin);
   };
   const remoteVersion=remoteSession===null?null:
     JSON.parse(fs.readFileSync(path.join(resolvedProductRoot,'package.json'),'utf8')).version;
@@ -266,6 +289,7 @@ export function createHostApplication({productRoot,dataRoot,environment=process.
   const ownerMcpOperations=native?FORGE_NODE_NATIVE_REMOTE_MCP_OPERATIONS:
     (selectedEdition?.id==='acheguese'||editionOwnerRoots)?editionMcpOperations:
       FORGE_NODE_REMOTE_MCP_OPERATIONS;
+  startupStage('remote_mcp_owner_create_started');
   const remote=remoteSession===null?null:createForgeRemoteMcpOwner({
     store,service,getContext:()=>context,ownerTrust:remoteOwnerTrust,
     session:remoteSession,version:remoteVersion,
@@ -286,6 +310,7 @@ export function createHostApplication({productRoot,dataRoot,environment=process.
       return output;
     }
   });
+  startupStage('remote_mcp_owner_create_completed');
   // Owner-local ingress ("the hand passes through the pen"): the SAME Forge
   // MCP the GPT gateway uses (same tools, ports, claims, CAS and receipts),
   // bound to 127.0.0.1 only for the trusted Owner Host. Every tools/call is
@@ -298,6 +323,7 @@ export function createHostApplication({productRoot,dataRoot,environment=process.
     try{recordOwnerAction(store,{operation,toolName,args,output,error});}catch{}
     notify();
   };
+  startupStage('owner_local_loopback_create_started');
   const ownerLocal=remoteOwnerTrust===null?null:createForgeLoopbackMcp({
     createMcp:()=>{
       const base=createOrchestratorMcp({
@@ -329,6 +355,8 @@ export function createHostApplication({productRoot,dataRoot,environment=process.
     authorizeProject:projectId=>projectId===FORGE_APP_MCP_SCOPE&&
       remoteOwnerTrust.isAppTrusted()
   });
+  startupStage('owner_local_loopback_create_completed');
+  startupStage('host_handler_registration_started');
 
   add('ordax:orchestrator:invoke',async(_event,payload)=>{
     // Apply the exact native App rule to the browser Host, not a second
@@ -415,6 +443,7 @@ export function createHostApplication({productRoot,dataRoot,environment=process.
   for(const channel of ['ordax:supervisor:plan','ordax:supervisor:inspect','ordax:supervisor:approve','ordax:supervisor:dispatch'])
     add(channel,()=>{throw Error('host_supervisor_not_configured');});
 
+  startupStage('host_handler_registration_completed');
   const invoke=async(_method,channel,args,{session}={})=>{
     if(!session)throw Error('host_session_required');
     const handler=handlers.get(channel);
@@ -435,7 +464,15 @@ export function createHostApplication({productRoot,dataRoot,environment=process.
     hostServer=server;
     return server;
   };
+  startupStage('host_application_composition_completed');
   return Object.freeze({store,service,context,assetsRoot,invoke,createServer,
+    setCanvasParentOrigin(origin){
+      if(!isForgeCanvasParentOrigin(origin))
+        throw Error('forge_canvas_host_origin_invalid');
+      canvasParentOrigin=origin;
+      service.repositoryProcessPort?.setCanvasParentOrigin?.(origin);
+      return {configured:Boolean(service.repositoryProcessPort),origin};
+    },
     remoteGateway:remote?.gateway??null,
     async startRemoteGateway(){
       if(!remote)throw Error('forge_node_secure_session_port_unavailable');
@@ -451,8 +488,14 @@ export function createHostApplication({productRoot,dataRoot,environment=process.
     },
     async stopOwnerLocalMcp(){return ownerLocal?.stop()??null;},
     ownerLocalMcpStatus(){return ownerLocal?.status()??null;},
-    close(){
+    async close(){
       if(remote?.gateway.status().running)throw Error('forge_node_gateway_shutdown_required');
-      hostServer=null;store.close();
+      let processShutdown=null;
+      try{
+        processShutdown=await service.repositoryProcessPort?.close?.()??null;
+      }finally{
+        hostServer=null;store.close();
+      }
+      return processShutdown;
     }});
 }

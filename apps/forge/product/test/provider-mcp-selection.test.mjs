@@ -311,7 +311,7 @@ test('project continuation classification stays isolated from the passive provid
     'project MCP classification does not restore the retired provider send path');
 });
 
-test('Forge displays read-only MCP state without silent grants or provider submission',()=>{
+test('Forge displays read-only OrdaX gateway state without silent grants or provider submission',()=>{
   const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
   const html=fs.readFileSync(path.join(root,'desktop/ui.html'),'utf8');
   const ui=fs.readFileSync(path.join(root,'desktop/ui.js'),'utf8');
@@ -321,7 +321,17 @@ test('Forge displays read-only MCP state without silent grants or provider submi
   const worker=fs.readFileSync(path.join(root,'desktop/embedded-worker.mjs'),'utf8');
   for(const id of ['forjadorMcpCheck','forjadorMcpStatus','settingsMcpCheck','settingsMcpState'])
     assert.match(html,new RegExp('id="'+id+'"'));
-  assert.match(ui,/providerMcpSelection\?\.\('ordax-mcp'\)/);
+  assert.match(ui,/forgeProductAuthStatus/);
+  assert.match(ui,/onForgeRemoteGatewayChanged/);
+  assert.match(ui,/gateway\?\.connected===true&&gateway\?\.catalogSynchronized===true/);
+  assert.doesNotMatch(ui,/providerMcpSelection|@forge-mcp/);
+  assert.match(main,/ordax:forge:product-auth:status/);
+  assert.match(preload,/forgeProductAuthStatus/);
+  assert.match(preload,/onForgeRemoteGatewayChanged/);
+  assert.match(html,/GPT Web.*OrdaX MCP/);
+  assert.match(html,/OrdaX MCP é a única conexão/);
+  assert.match(html,/Estado do gateway ainda não consultado/);
+  assert.doesNotMatch(html,/GPT Web.*Forge MCP|@forge-mcp/);
   assert.match(main,/ordax:provider:mcp-selection/);
   assert.match(preload,/ordax:provider:mcp-selection/);
   assert.match(worker,/classifyProviderMcpSelection/);
@@ -343,9 +353,9 @@ test('Forge displays read-only MCP state without silent grants or provider submi
   assert.match(worker,/inspectMcpSelectionReadOnly\(\{allowDuringRun=false,app='ordax-mcp'\}/);
   assert.match(worker,/mcpApp='ordax-mcp'/);
   assert.match(coordinatorUi,/Conecte e selecione OrdaX MCP/);
-  assert.match(html,/A seleção visual de um app não concede permissões/);
-  assert.match(ui,/mention_requested:'A mensagem incluiu/);
-  assert.match(ui,/Ainda não há recibo de execução/);
+  assert.match(html,/O estado do gateway confirma registro e catálogo/);
+  assert.match(ui,/Nenhuma chamada do GPT é presumida/);
+  assert.match(ui,/Nenhuma chamada do GPT é presumida/);
 });
 
 test('missing Add Context button permits only exact-ID @ mention search, never a textual Forge claim',()=>{

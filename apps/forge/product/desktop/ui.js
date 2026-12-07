@@ -2258,47 +2258,46 @@ labInspectButton.addEventListener("click", async () => {
     labMessage.textContent=error?.message||"Inspeção não concluída.";
   } finally { labInspectButton.disabled=false; }
 });
-// GPT-only: new work is prepared in the Forjador, not a second supervisor.
-// The existing recovery view above remains read-only.
-// The Forjador owns GPT coordination. This checks only the current GPT
-// composer, never installs, attaches or silently invokes a ChatGPT plugin.
-const mcpCheckButtons=['forjadorMcpCheck','settingsMcpCheck']
+// The Forge App uses the single OrdaX MCP control plane. This is a
+// read-only local gateway diagnostic, not a claim that ChatGPT made a tool call.
+const gatewayCheckButtons=['forjadorMcpCheck','settingsMcpCheck']
   .map(id=>document.getElementById(id)).filter(Boolean);
-const mcpStatusLabels=['forjadorMcpStatus','settingsMcpState']
+const gatewayStatusLabels=['forjadorMcpStatus','settingsMcpState']
   .map(id=>document.getElementById(id)).filter(Boolean);
-function mcpStatusText(state,app='ordax-mcp'){
-  const name='OrdaX MCP';
-  const mention='@ordax-mcp';
-  const messages={
-    selection_visible:name+' marcado no compositor do GPT. Ainda não há recibo de execução; a seleção precisa ser verificada a cada mensagem.',
-    mention_requested:'A mensagem incluiu '+mention+', mas texto não confirma seleção, autorização nem execução de ferramentas.',
-    name_visible_unverified:name+' aparece no compositor, mas a seleção efetiva não foi confirmada. Nenhuma ação MCP comprovada.',
-    not_observed:name+' não foi observado na mensagem atual do GPT. Selecione o app no ChatGPT antes do envio; escrever o nome no prompt não basta.',
-    unavailable:'Não foi possível verificar '+name+' nesta sessão. Nenhum envio ou permissão foi criado.'
-  };
-  return messages[state]||messages.unavailable;
+function gatewayStatusMessage(snapshot){
+  const account=snapshot?.account;
+  const gateway=snapshot?.gateway;
+  if(account?.connected!==true)
+    return {state:'blocked',text:'Conta OrdaX não conectada ao Forge. Conecte a conta para registrar esta instância no OrdaX MCP.'};
+  if(gateway?.connected===true&&gateway?.catalogSynchronized===true){
+    const workers=Number.isFinite(gateway.workers)?gateway.workers:0;
+    return {state:'connected',text:'Forge conectado ao OrdaX MCP; catálogo sincronizado ('+workers+' workers). Isso confirma o registro do Host, não uma chamada de ferramenta do ChatGPT.'};
+  }
+  if(gateway?.running===true)
+    return {state:'pending',text:'Conta OrdaX conectada; o gateway do Forge ainda está reconectando ou sincronizando o catálogo.'};
+  return {state:'blocked',text:'Conta OrdaX conectada, mas o gateway do Forge não está ativo. Nenhuma execução externa é presumida.'};
 }
-function displayMcpSelectionState(rawState,app='ordax-mcp'){
-  const state=app==='ordax-mcp'&&['selection_visible','mention_requested','name_visible_unverified','not_observed','unavailable']
-    .includes(rawState)?rawState:'unavailable';
-  for(const label of mcpStatusLabels){
-    label.textContent=mcpStatusText(state,app);
-    label.dataset.state=state==='selection_visible'?'unverified':'blocked';
+function renderGatewayStatus(message){
+  for(const label of gatewayStatusLabels){
+    label.textContent=message.text;
+    label.dataset.state=message.state;
   }
 }
-window.ordax?.onProviderMcpObserved?.(observation=>
-  displayMcpSelectionState(observation?.state,observation?.app||'ordax-mcp'));
-async function inspectMcpForForjador(){
-  for(const button of mcpCheckButtons)button.disabled=true;
-  for(const label of mcpStatusLabels)label.textContent='Observando somente OrdaX MCP no compositor do GPT…';
+async function refreshOrdaXMcpStatus(){
+  for(const button of gatewayCheckButtons)button.disabled=true;
+  for(const label of gatewayStatusLabels)label.textContent='Consultando o estado do gateway OrdaX MCP…';
   try{
-    const result=await window.ordax?.providerMcpSelection?.('ordax-mcp');
-    displayMcpSelectionState(result?.state,'ordax-mcp');
+    const snapshot=await window.ordax?.forgeProductAuthStatus?.();
+    renderGatewayStatus(gatewayStatusMessage(snapshot));
   }catch{
-    displayMcpSelectionState('unavailable','ordax-mcp');
-  }finally{for(const button of mcpCheckButtons)button.disabled=false;}
+    renderGatewayStatus({state:'unavailable',text:'Estado do gateway OrdaX MCP indisponível neste modo do Forge. Nenhuma chamada do GPT é presumida.'});
+  }finally{
+    for(const button of gatewayCheckButtons)button.disabled=false;
+  }
 }
-for(const button of mcpCheckButtons)button.addEventListener('click',inspectMcpForForjador);
+for(const button of gatewayCheckButtons)button.addEventListener('click',refreshOrdaXMcpStatus);
+window.ordax?.onForgeRemoteGatewayChanged?.(()=>{void refreshOrdaXMcpStatus();});
+void refreshOrdaXMcpStatus();
 
 const diagnosticButton = document.getElementById('providerDiagnostic');
 const diagnosticOutput = document.getElementById('providerDiagnosticResult');
@@ -2314,5 +2313,6 @@ diagnosticButton.addEventListener('click', async () => {
     diagnosticButton.disabled = false;
   }
 });
-// Explicit readiness signal for packaged E2E: all synchronous App UI listeners are registered.
+
+// Readiness contract for packaged E2E; all synchronous UI listeners are registered.
 document.documentElement.dataset.forgeUiReady='true';

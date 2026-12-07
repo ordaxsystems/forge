@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>OrdaX Forge</title>
+  <link rel="stylesheet" href="./studio.css" />
+</head>
+<body>
+  <div class="studio" id="studio" data-route="overview">
+    <nav class="rail" aria-label="Projetos">
+      <div class="rail-brand">
+        <svg class="rail-logo" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h16M7 20V9l5-5 5 5v11M10 20v-5h4v5"/></svg>
+        <span class="rail-name" id="studioProductName">Forge</span>
+        <button class="icon-button rail-collapse" id="railCollapse" type="button" aria-label="Recolher barra" aria-pressed="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>
+        </button>
+      </div>
+      <label class="rail-search">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
+        <input id="projectFilter" type="search" placeholder="Buscar projeto  Ctrl K" aria-label="Buscar projeto" autocomplete="off" />
+      </label>
+      <a class="rail-link" id="overviewLink" href="#/painel">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+        <span>Painel geral</span>
+      </a>
+      <div class="rail-section-title">Projetos</div>
+      <ul class="rail-projects" id="railProjects" aria-live="polite"></ul>
+      <a class="rail-new" href="./ui.html#projectSetup" id="railNewProject">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+        <span>Novo projeto</span>
+      </a>
+      <dl class="rail-health" id="railHealth">
+        <div><dt>Host</dt><dd id="healthHost" data-tone="muted">verificando</dd></div>
+        <div><dt>Gateway GPT</dt><dd id="healthGateway" data-tone="muted">verificando</dd></div>
+        <div><dt>Projetos ativos</dt><dd id="healthActive" data-tone="muted">—</dd></div>
+      </dl>
+      <a class="rail-classic" href="./ui.html">Interface clássica</a>
+    </nav>
+
+    <main class="stage">
+      <section class="overview" id="overview" aria-labelledby="overviewTitle">
+        <header class="overview-head">
+          <div>
+            <h1 id="overviewTitle">Painel geral</h1>
+            <p>O que cada projeto está fazendo agora.</p>
+          </div>
+          <button class="button" type="button" id="refreshAll">Atualizar</button>
+        </header>
+        <div class="kpis" id="overviewKpis">
+          <div class="kpi"><span>Projetos</span><strong id="kpiProjects">—</strong></div>
+          <div class="kpi"><span>Trabalhando</span><strong id="kpiWorking" data-tone="accent">—</strong></div>
+          <div class="kpi"><span>Esperando você</span><strong id="kpiWaiting" data-tone="warn">—</strong></div>
+          <div class="kpi"><span>Gateway GPT</span><strong id="kpiGateway">—</strong></div>
+        </div>
+        <div class="cards" id="projectCards" aria-live="polite"></div>
+        <p class="empty" id="overviewEmpty" hidden>Nenhum projeto ainda. Crie o primeiro em <a href="./ui.html#projectSetup">Novo projeto</a>.</p>
+      </section>
+
+      <section class="project" id="project" aria-labelledby="projectTitle" hidden>
+        <header class="project-head">
+          <div class="project-title">
+            <h1 id="projectTitle">Projeto</h1>
+            <span class="chip mono" id="projectRepo" hidden></span>
+            <span class="state-pill" id="projectState" data-tone="muted">—</span>
+          </div>
+          <p class="project-task" id="projectTask">Sem Task ativa.</p>
+        </header>
+
+        <div class="workspace">
+          <section class="view" aria-label="View">
+            <div class="view-bar">
+              <div class="segmented" role="tablist" aria-label="Modo do View">
+                <button type="button" role="tab" aria-selected="true" data-view-mode="live">Ao vivo</button>
+                <button type="button" role="tab" aria-selected="false" data-view-mode="grid">Grade</button>
+              </div>
+              <div class="viewports" id="viewports" role="group" aria-label="Largura"></div>
+              <span class="view-proof mono" id="viewProof"></span>
+              <button class="button" type="button" id="viewInspect">Inspecionar Forge</button>
+              <button class="icon-button" type="button" id="viewReload" aria-label="Recarregar preview">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5"/></svg>
+              </button>
+            </div>
+            <section class="view-inspection" id="viewInspection" hidden aria-live="polite">
+              <div class="view-inspection-head"><strong id="viewInspectionTitle">Inspeção do Forge</strong><span class="mono" id="viewInspectionStatus"></span></div>
+              <p id="viewInspectionDetail"></p>
+              <ul id="viewInspectionControls"></ul>
+            </section>
+            <div class="view-stage" id="viewStage">
+              <div class="view-empty" id="viewEmpty">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M8 21h8"/></svg>
+                <strong id="viewEmptyTitle">Preview desligado</strong>
+                <p id="viewEmptyText">Lendo o estado do preview…</p>
+              </div>
+              <div class="view-live" id="viewLive" hidden>
+                <div class="view-frame" id="viewFrame"><iframe id="viewIframe" title="Projeto em execução" sandbox="allow-scripts allow-same-origin" referrerpolicy="no-referrer"></iframe></div>
+              </div>
+              <div class="view-grid" id="viewGrid" hidden></div>
+            </div>
+          </section>
+
+          <aside class="side" aria-label="Conversa e atividade">
+            <div class="tabs" role="tablist" aria-label="Painel do projeto">
+              <button type="button" role="tab" aria-selected="true" data-side="activity">Atividade</button>
+              <button type="button" role="tab" aria-selected="false" data-side="conversation">Conversa</button>
+              <button type="button" role="tab" aria-selected="false" data-side="tasks">Tasks</button>
+            </div>
+            <div class="side-panel" data-panel="activity">
+              <ol class="feed" id="activityFeed" aria-live="polite"></ol>
+              <p class="empty" id="activityEmpty" hidden>Nenhuma atividade registrada ainda.</p>
+            </div>
+            <div class="side-panel" data-panel="conversation" hidden>
+              <div class="conversation-card">
+                <div class="conversation-row"><span>Gateway GPT</span><strong id="convGateway" data-tone="muted">—</strong></div>
+                <div class="conversation-row"><span>Sessão da Task</span><strong id="convSession">—</strong></div>
+                <div class="conversation-row"><span>Notas aguardando resposta</span><strong id="convNotes">—</strong></div>
+              </div>
+              <section class="conversation-history" aria-label="Histórico da conversa da Task">
+                <div class="conversation-history-head"><strong>Histórico da Task</strong><div class="conversation-history-actions"><button class="mini-secondary" type="button" id="convHistoryRefresh">Atualizar</button><button class="mini-secondary" type="button" id="convHistoryRecent" hidden>Recentes</button><button class="mini-secondary" type="button" id="convHistoryOlder" disabled>Mais antigas</button></div></div>
+                <p class="conversation-history-status" id="convHistoryStatus" aria-live="polite">Selecione uma Task para ler o histórico.</p>
+                <ol class="conversation-messages" id="convHistoryMessages"></ol>
+              </section>
+              <div class="pilot-card">
+                <div class="pilot-head"><strong>Piloto</strong><span class="state-pill" id="pilotBadge" data-tone="muted">consultando</span></div>
+                <p id="pilotStatus">Lendo o estado canônico do piloto neste projeto.</p>
+                <p class="pilot-detail" id="pilotDetail"></p>
+              </div>
+              <button class="button wide" type="button" id="openChat" hidden>Abrir ChatGPT</button>
+            </div>
+            <div class="side-panel" data-panel="tasks" hidden>
+              <ul class="task-list" id="taskList"></ul>
+              <p class="empty" id="tasksEmpty" hidden>Nenhuma Task neste projeto.</p>
+            </div>
+          </aside>
+        </div>
+      </section>
+    </main>
+
+    <footer class="statusbar" id="statusbar">
+      <span id="statusLine" class="mono">Forge Studio</span>
+      <span class="statusbar-gap"></span>
+      <span id="statusUpdated" class="mono"></span>
+    </footer>
+  </div>
+
+  <div class="notice" id="hostBrowserSessionNotice" role="alert" hidden>
+    <strong id="hostBrowserSessionTitle">Sessão local</strong>
+    <p id="hostBrowserSessionMessage"></p>
+  </div>
+  <div class="notice" id="hostBrowserOfflineNotice" role="alert" hidden>
+    <strong id="hostBrowserOfflineTitle">Host desconectado</strong>
+    <p id="hostBrowserOfflineMessage"></p>
+  </div>
+
+  <dialog id="hostBrowserConfirmation" class="confirm">
+    <form method="dialog">
+      <p id="hostBrowserConfirmationStatus">Confirmação pendente.</p>
+      <menu>
+        <button id="hostBrowserConfirmationCancel" value="cancel" class="button">Cancelar</button>
+        <button id="hostBrowserConfirmationApprove" value="approve" class="button primary">Aprovar</button>
+      </menu>
+    </form>
+  </dialog>
+
+  <script src="./host-browser-bridge.js"></script>
+  <script type="module" src="./studio.mjs"></script>
+</body>
+</html>

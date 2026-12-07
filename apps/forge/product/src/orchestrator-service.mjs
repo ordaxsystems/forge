@@ -186,6 +186,16 @@ export class OrchestratorService {
             THEN json_extract(c.result,'$.taskId') END END
       WHERE c.status NOT IN ('running','uncertain') OR
         EXISTS(SELECT 1 FROM lab_command_active_unresolved u WHERE u.id=c.id)`);
+    // Pilot consent is canonical, project/coordinator scoped, and deliberately
+    // separate from execution. The scheduler/provider executor is unavailable
+    // until its own runtime is implemented and verified.
+    this.db.exec(`CREATE TABLE IF NOT EXISTS lab_pilot_runtime_policies (
+      project_id TEXT NOT NULL REFERENCES lab_projects(id) ON DELETE CASCADE,
+      orchestrator_id TEXT NOT NULL REFERENCES lab_orchestrators(id) ON DELETE CASCADE,
+      consent_enabled INTEGER NOT NULL CHECK(consent_enabled IN (0,1)),
+      consent_updated_at TEXT NOT NULL,
+      PRIMARY KEY(project_id,orchestrator_id)
+    );`);
     this.continuation=new LabContinuation({store,service:this});
     this.autonomous=new AutonomousDialogue({store,service:this});
     this.workspace=new ProjectWorkspace({store,port:workspacePort});
@@ -1793,6 +1803,19 @@ export class OrchestratorService {
       this.orchestrator(input.projectId,input.orchestratorId);
       return this.continuation.status(input.projectId,input.orchestratorId);
     }
+    if(operation==='pilot_runtime_status') {
+      this.requireAccess(context,operation,input.projectId);
+      this.orchestrator(input.projectId,input.orchestratorId);
+      const policy=this.db.prepare(`SELECT consent_enabled,consent_updated_at
+        FROM lab_pilot_runtime_policies WHERE project_id=? AND orchestrator_id=?`)
+        .get(input.projectId,input.orchestratorId);
+      return {schema:'ordax.forge.pilot-runtime-status/1',projectId:input.projectId,
+        orchestratorId:input.orchestratorId,consentEnabled:policy?.consent_enabled===1,
+        consentUpdatedAt:policy?.consent_updated_at||null,
+        state:policy?.consent_enabled===1?'consent_recorded_waiting_runtime':'not_activated',
+        runtimeAvailable:false,schedulerActive:false,automaticGPTSends:false,
+        providerMessagesSent:0,blockedReason:'pilot_executor_not_implemented'};
+    }
     if(operation==='status'){
       // One bounded, read-only grouping from the existing receipt ledger. A
       // global session count must not be presented as this project's count.
@@ -1820,7 +1843,7 @@ export class OrchestratorService {
         contract:ORCHESTRATOR_CONTRACT,engine:'passive-app',
         tools:ORCHESTRATOR_TOOLS.filter(t=>visible.has(t.operation)).map(t=>t.name),
         ...(activeScope?{projectScope:activeScope}:{}),
-        externalTransport:'forge_mcp_only',autonomousExecution:false,
+        externalTransport:'ordax_mcp',autonomousExecution:false,
         autonomousAnalysisAvailable:false,
         coordinatorDraftCommitAvailable:true,
         workspacePortAvailable:this.workspace.available(),
@@ -1833,7 +1856,7 @@ export class OrchestratorService {
         repositoryWritePortAvailable:writePortAvailable,
         repositoryProcessPortAvailable:processPortAvailable,
         continuationEnabled:0,
-        analysisAvailable:false,analysisMode:'gpt_via_forge_mcp',
+        analysisAvailable:false,analysisMode:'gpt_via_ordax_mcp',
         providerExecutionAvailable:false,
         activeRuns:Number(this.db.prepare("SELECT COUNT(*) n FROM runs WHERE status='running'").get().n),
         uncertainCommands:uncertainRows.reduce((total,row)=>total+Number(row.count),0),
@@ -1895,7 +1918,7 @@ export class OrchestratorService {
           state:project.observation_requested===1?'awaiting_external_authority':'paused',
           automaticGptDispatchAllowed:false,backgroundSchedulerActive:false},
         runtime:{grantVerified:false},
-        analysisEngine:{state:'mcp_only',available:false,mode:'gpt_via_forge_mcp',externalModelUsed:false},
+        analysisEngine:{state:'mcp_only',available:false,mode:'gpt_via_ordax_mcp',externalModelUsed:false},
         work:{registered:Number(work.total),started:Number(work.started),unresolvedSends:Number(unresolved.total)},
         analysis:{attempts:Number(analysis.attempts),completed:Number(analysis.completed),
           lastStatus:analysis.last_status,lastAttemptAt:analysis.last_attempt_at},
@@ -2261,6 +2284,25 @@ export class OrchestratorService {
 
   mutate(operation,input) {
     const now=this.store.now();
+    if(operation==='pilot_consent_set') {
+      const owner=this.orchestrator(input.projectId,input.orchestratorId);
+      this.db.prepare(`INSERT INTO lab_pilot_runtime_policies
+        (project_id,orchestrator_id,consent_enabled,consent_updated_at)
+        VALUES(?,?,?,?) ON CONFLICT(project_id,orchestrator_id) DO UPDATE SET
+        consent_enabled=excluded.consent_enabled,
+        consent_updated_at=excluded.consent_updated_at`)
+        .run(input.projectId,input.orchestratorId,input.enabled?1:0,now);
+      this.store.event(owner.chat_task_id,'forge.pilot.consent_changed',{
+        projectId:input.projectId,orchestratorId:input.orchestratorId,
+        enabled:input.enabled,updatedAt:now,executionStarted:false,
+        providerMessagesSent:0
+      });
+      return {schema:'ordax.forge.pilot-consent/1',
+        projectId:input.projectId,orchestratorId:input.orchestratorId,
+        consentEnabled:input.enabled,updatedAt:now,executionStarted:false,
+        runtimeAvailable:false,schedulerActive:false,automaticGPTSends:false,
+        providerMessagesSent:0,blockedReason:'pilot_executor_not_implemented'};
+    }
     if(operation==='project_create') {
       return {projectId:this.createProjectRecord(input.name,input.objective||'',input.repositoryUrl,now)};
     }

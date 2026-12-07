@@ -354,7 +354,7 @@ test('Node-only advertised operations remain a subset of the canonical app MCP c
 
 test('local Node Host listens before remote gateway registration and reconnects independently',()=>{
   const start=readFileSync(path.join(root,'scripts/start-host.mjs'),'utf8');
-  const listen=start.indexOf('await server.listen()');
+  const listen=start.indexOf('await server.listen(preferredPort)');
   const gateway=start.indexOf('application.startRemoteGateway()');
   assert.ok(listen>=0&&gateway>listen,
     'local UI readiness cannot wait on the remote Forge MCP network');

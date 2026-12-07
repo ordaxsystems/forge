@@ -26,7 +26,7 @@ test('Node host runs the shared project and task services over its authenticated
   let {origin}=await server.listen();
   t.after(async()=>{
     await server?.close().catch(()=>{});
-    application?.close();
+    await application?.close();
     await fs.rm(root,{recursive:true,force:true});
   });
 
@@ -100,7 +100,7 @@ test('Node host runs the shared project and task services over its authenticated
   assert.equal(application.store.db.prepare('PRAGMA quick_check').get().quick_check,'ok');
 
   await server.close();server=null;
-  application.close();application=null;
+  await application.close();application=null;
   application=createHostApplication({productRoot,dataRoot,environment:{}});
   server=application.createServer();
   ({origin}=await server.listen());
@@ -109,6 +109,18 @@ test('Node host runs the shared project and task services over its authenticated
   const reopenedCookie=reopened.headers.get('set-cookie').split(';',1)[0];
   const persisted=await fetch(`${origin}/api/invoke`,{method:'POST',headers:{Origin:origin,'Content-Type':'application/json',Cookie:reopenedCookie},body:JSON.stringify({method:'orchestratorInvoke',args:['projects_list',{}]})});
   assert.deepEqual((await persisted.json()).projects.map(project=>project.id),[projectId]);
+});
+
+test('Node Host records only the actual loopback origin for Canvas preview messages',async t=>{
+  const root=await fs.mkdtemp(path.join(os.tmpdir(),'ordax-host-canvas-origin-'));
+  const application=createHostApplication({productRoot,dataRoot:path.join(root,'profile'),environment:{}});
+  t.after(async()=>{application.close();await fs.rm(root,{recursive:true,force:true});});
+  assert.deepEqual(application.setCanvasParentOrigin('http://127.0.0.1:47820'),
+    {configured:false,origin:'http://127.0.0.1:47820'});
+  assert.throws(()=>application.setCanvasParentOrigin('http://localhost:47820'),
+    /forge_canvas_host_origin_invalid/);
+  assert.throws(()=>application.setCanvasParentOrigin('http://127.0.0.1:80'),
+    /forge_canvas_host_origin_invalid/);
 });
 
 test('Node host profile lock prevents concurrent owners and releases for restart',async t=>{
@@ -135,7 +147,7 @@ test('Node Host exposes no external model credentials, routes or inference',asyn
     credentialStore:store,
     fetchImpl:async()=>{apiCalls++;throw Error('model_api_should_not_be_called');}
   });
-  t.after(async()=>{application.close();await fs.rm(root,{recursive:true,force:true});});
+  t.after(async()=>{await application.close();await fs.rm(root,{recursive:true,force:true});});
   const invoke=(channel,args=[])=>application.invoke('test',channel,args,{session:'test-host-session'});
   const status=await invoke('ordax:orchestrator:chat-status');
   assert.equal(status.enabled,false);
@@ -155,15 +167,36 @@ test('Host restart preserves projects without reviving external-model routes',as
   const root=await fs.mkdtemp(path.join(os.tmpdir(),'ordax-host-gpt-only-restart-'));
   const dataRoot=path.join(root,'profile');
   let application=createHostApplication({productRoot,dataRoot,environment:{GROQ_API_KEY:'gsk_ignored'}});
-  t.after(async()=>{application?.close();await fs.rm(root,{recursive:true,force:true});});
+  t.after(async()=>{await application?.close();await fs.rm(root,{recursive:true,force:true});});
   const invoke=(channel,args=[])=>application.invoke('test',channel,args,{session:'test-host-session'});
   const created=await invoke('ordax:orchestrator:invoke',[{operation:'project_create',
     input:{requestId:'gpt-only-project',name:'Projeto GPT',objective:'Somente GPT Web e Forge MCP'}}]);
   assert.equal(created.status,'succeeded');
   const projectId=created.result.projectId;
-  application.close();
+  await application.close();
   application=createHostApplication({productRoot,dataRoot,environment:{}});
   const projects=await invoke('ordax:orchestrator:invoke',[{operation:'projects_list',input:{}}]);
   assert.deepEqual(projects.projects.map(p=>p.id),[projectId]);
   assert.equal((await invoke('ordax:orchestrator:chat-status')).available,false);
+});
+
+test('Host application waits for process-tree shutdown before closing its canonical Store',async t=>{
+  const root=await fs.mkdtemp(path.join(os.tmpdir(),'ordax-host-process-shutdown-'));
+  const application=createHostApplication({
+    productRoot,dataRoot:path.join(root,'profile'),environment:{}
+  });
+  t.after(async()=>{await application.close().catch(()=>{});await fs.rm(root,{recursive:true,force:true});});
+  let completed=false;
+  application.service.repositoryProcessPort={
+    async close(){
+      assert.equal(application.store.db.prepare('PRAGMA quick_check').get().quick_check,'ok');
+      await new Promise(resolve=>setTimeout(resolve,25));
+      assert.equal(application.store.db.prepare('SELECT 1 AS value').get().value,1);
+      completed=true;
+      return {requested:2,stopped:2,unconfirmed:0};
+    }
+  };
+  const result=await application.close();
+  assert.equal(completed,true);
+  assert.deepEqual(result,{requested:2,stopped:2,unconfirmed:0});
 });

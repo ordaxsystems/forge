@@ -13,6 +13,7 @@ import {createOrchestratorKernel} from '../src/orchestrator-kernel.mjs';
 import {activateDedicatedForgeProject,dedicatedForgeMcpOperations} from '../src/forge-dedicated-project.mjs';
 import {FORGE_APP_MCP_OPERATIONS} from '../src/forge-loopback-mcp.mjs';
 import {FORGE_NATIVE_OAUTH_CLIENT_ID} from '../src/forge-product-session.mjs';
+import {installVitePreviewFixture} from './forge-vite-preview-fixture.mjs';
 
 const REPO='ordaxsystems/ordax-apps';
 const SUBJECT='11111111-2222-4333-8444-555555555555';
@@ -382,12 +383,14 @@ test('all Owner root checks get bounded Git timeout without weakening grants or 
 
 test('Windows Owner status verifies real child loopback listener and rejects unrelated ports', {skip:process.platform!=='win32',timeout:90000},async t=>{
   const f=await fixture(t),projectId=f.scope.projectId;
+  installVitePreviewFixture(f.root);
   f.trust.trustApp({expectedScopeHash:f.trust.appScopeHash()});
   f.trust.bindRemoteOwnerIdentity({subjectId:SUBJECT,issuer:ISSUER});
   f.roots.bindSelected({projectId,repository:REPO,selectedRoot:f.root});
   f.roots.approveProcess({projectId,repository:REPO});
   const port=new ForgeRepositoryOwnerProcessPort({store:f.store,
     repositoryCatalog:f.catalog,resolveOwnerBinding:x=>f.roots.resolve(x)});
+  port.setCanvasParentOrigin('http://127.0.0.1:47820');
   f.kernel.service.repositoryProcessPort=port;
   const claim={projectId,taskId:f.taskId,repository:REPO,
     claimToken:f.claim.claimToken,claimGeneration:f.claim.claim.generation};
@@ -399,7 +402,7 @@ test('Windows Owner status verifies real child loopback listener and rejects unr
   await new Promise(resolve=>probe.close(resolve));
   const first=await f.kernel.service.invoke(f.kernel.context,'repository_process_start',{
     ...claim,requestId:'preview_listener_physical_start',expectedHeadSha:head,previewPort:selectedPort,
-    argv:[process.execPath,'-e','const s=require("node:http").createServer((q,r)=>r.end("ok"));s.listen('+selectedPort+',"127.0.0.1",()=>console.log(s.address().port));'],
+    argv:[process.execPath,'node_modules/vite/bin/vite.js'],
     timeoutMs:120000});
   const processId=first.result.processId;
   try{

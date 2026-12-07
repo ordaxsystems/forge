@@ -128,7 +128,7 @@ test('project preflight advertises MCP-only analysis and pause without changing 
   const ready=await f.call('project_preflight',{projectId:a.p,orchestratorId:a.o});
   assert.deepEqual(ready.blockers,[]);
   assert.deepEqual(ready.analysisEngine,{
-    state:'mcp_only',available:false,mode:'gpt_via_forge_mcp',externalModelUsed:false
+    state:'mcp_only',available:false,mode:'gpt_via_ordax_mcp',externalModelUsed:false
   });
   assert.equal(ready.gates.recordedWorkAnalysisEligible,true);
   assert.equal(ready.gates.automaticGptDispatchAllowed,false);
@@ -137,7 +137,7 @@ test('project preflight advertises MCP-only analysis and pause without changing 
   assert.deepEqual(paused.blockers,['orchestrator_paused']);
   assert.equal(paused.gates.recordedWorkAnalysisEligible,false);
   assert.equal(paused.analysisEngine.available,false);
-  assert.equal(paused.analysisEngine.mode,'gpt_via_forge_mcp');
+  assert.equal(paused.analysisEngine.mode,'gpt_via_ordax_mcp');
   assert.equal(f.store.getTask(a.w).status,'ready');
 });
 
@@ -901,7 +901,7 @@ test('linked GitHub remote remains stored context without an App provider-send p
   assert.equal(listed.repository_url,'https://github.com/ordaxsystems/veste');
   const preflight=await f.call('project_preflight',{projectId,orchestratorId});
   assert.equal(preflight.repository.urlRegistered,true);
-  assert.equal(preflight.analysisEngine.mode,'gpt_via_forge_mcp');
+  assert.equal(preflight.analysisEngine.mode,'gpt_via_ordax_mcp');
   await assert.rejects(f.service.invoke(f.context,'work_send',{
     requestId:'removed_remote_send',projectId,taskId,content:'nao executar'
   }),/orchestrator_unknown_operation/);
@@ -982,8 +982,8 @@ test('MCP initialize/discovery/call use exactly the same App service and persist
   const forgeStatus=(await rpc('tools/call',{name:'forge_app_status',arguments:{}}))
     .result.structuredContent;
   assert.equal(forgeStatus.engine,'passive-app');
-  assert.equal(forgeStatus.externalTransport,'forge_mcp_only');
-  assert.equal(forgeStatus.analysisMode,'gpt_via_forge_mcp');
+  assert.equal(forgeStatus.externalTransport,'ordax_mcp');
+  assert.equal(forgeStatus.analysisMode,'gpt_via_ordax_mcp');
   assert.equal(forgeStatus.analysisAvailable,false);
   assert.equal(forgeStatus.providerExecutionAvailable,false);
   assert.equal(forgeStatus.workspacePortAvailable,false);

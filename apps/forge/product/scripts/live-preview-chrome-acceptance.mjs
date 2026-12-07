@@ -78,7 +78,7 @@ try{
   console.log('VITE_PRODUCTION_ADAPTER_ABSENT=PASS: real fixture build, no DEV adapter');
   product=await createServer({...config,mode:'development',server:{host:'127.0.0.1',port:0,strictPort:true}});
   await product.listen();port=product.httpServer.address().port;originProduct='http://127.0.0.1:'+port;
-  chromeProcess=spawn(chrome,['--headless=new','--no-first-run','--no-default-browser-check','--remote-debugging-port=0','--window-size=1000,800','--user-data-dir='+profile,'about:blank'],{stdio:'ignore',windowsHide:true});
+  chromeProcess=spawn(chrome,['--headless=new','--no-first-run','--no-default-browser-check','--no-proxy-server','--remote-debugging-port=0','--window-size=1000,800','--user-data-dir='+profile,'about:blank'],{stdio:'ignore',windowsHide:true});
   const devPort=await wait(async()=>Number((await fs.readFile(path.join(profile,'DevToolsActivePort'),'utf8')).split(/\r?\n/)[0]));
   const target=await wait(async()=>(await (await fetch('http://127.0.0.1:'+devPort+'/json/list')).json()).find(x=>x.type==='page'));
   socket=new WebSocket(target.webSocketDebuggerUrl);
@@ -94,6 +94,12 @@ try{
   await evaluate('document.cookie="forge_preview_canary=private; path=/";true');
   // Read through the already authorized Host; no per-tab approval or synthetic click.
   await wait(()=>evaluate('document.documentElement.dataset.ordaxHostSession==="ready"'));
+  // Headless Chrome has no native foreground window. Model the active fixture tab
+  // as focused for DOM inspection only; physicalPixelsVerified remains false.
+  const headlessFocus=await evaluate('document.hasFocus()');
+  const visibility=await evaluate('document.visibilityState');
+  assert.equal(visibility,'visible');
+  if(!headlessFocus)await evaluate('Object.defineProperty(document,"hasFocus",{configurable:true,value:()=>true})');
   await evaluate('(()=>{window.ordax.onOrchestratorChanged(()=>{});const b=document.createElement("button");b.id="fixtureInspectionControl";b.textContent="Fixture control";Object.assign(b.style,{position:"fixed",top:"10px",left:"10px",zIndex:"2147483647"});document.body.append(b);return true})()');
   const inspected=await wait(()=>host.inspectBrowserUi());
   assert.equal(inspected.source,'forge_browser_renderer_reported');

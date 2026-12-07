@@ -25,6 +25,13 @@ const STATIC_FILES = new Map([
   ['/forge-markdown-view.mjs',['desktop/forge-markdown-view.mjs','text/javascript; charset=utf-8']],
   ['/orchestrator-ui.mjs',['desktop/orchestrator-ui.mjs','text/javascript; charset=utf-8']],
   ['/host-browser-bridge.js',['desktop/host-browser-bridge.js','text/javascript; charset=utf-8']],
+  // Forge Studio: the new project-first shell. Same bridge, same read tools.
+  ['/studio',['desktop/studio.html','text/html; charset=utf-8']],
+  ['/studio.html',['desktop/studio.html','text/html; charset=utf-8']],
+  ['/studio.css',['desktop/studio.css','text/css; charset=utf-8']],
+  ['/studio.mjs',['desktop/studio.mjs','text/javascript; charset=utf-8']],
+  ['/studio-model.mjs',['desktop/studio-model.mjs','text/javascript; charset=utf-8']],
+  ['/studio-async.mjs',['desktop/studio-async.mjs','text/javascript; charset=utf-8']],
   ['/src/product-brand.mjs',['src/product-brand.mjs','text/javascript; charset=utf-8']],
   ['/src/static-html-preview.mjs',['src/static-html-preview.mjs','text/javascript; charset=utf-8']],
   ['/src/forge-app-ui-dom.mjs',['src/forge-app-ui-dom.mjs','text/javascript; charset=utf-8']],
@@ -220,7 +227,7 @@ export function createHostBrowserServer({productRoot,assetsRoot,invoke,readAsset
         let body=await fs.readFile(file);
         // Reuse the canonical product-brand source. The Host may override only
         // its presentation label, without forking the shared Forge UI.
-        if((url.pathname==='/'||url.pathname==='/ui.html')&&presentationName!==null){
+        if(['/','/ui.html','/studio','/studio.html'].includes(url.pathname)&&presentationName!==null){
           const current=body.toString('utf8');
           const original='<title>OrdaX Forge</title>';
           if(!current.includes(original))
@@ -293,7 +300,7 @@ export function createHostBrowserServer({productRoot,assetsRoot,invoke,readAsset
       if(url.searchParams.getAll('path').length>1||!isForgeCanvasRoute(previewPath))return json(res,400,{error:'forge_canvas_route_invalid'});
       const target=previewPath==='/'?proof.origin:proof.origin+previewPath;
       const nonce=randomBytes(18).toString('base64url');
-      const html='<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>Preview isolado</title><style>html,body,iframe{width:100%;height:100%;margin:0;border:0}body{font:12px system-ui;display:flex;flex-direction:column;overflow:hidden;background:#172e28}iframe{flex:1;min-height:0;max-width:100%;align-self:center}.canvas-toolbar{display:flex;align-items:center;gap:6px;padding:6px;flex-wrap:wrap;background:#e8eee9;color:#203b30}.canvas-toolbar span{overflow-wrap:anywhere;flex:1;min-width:100px}.canvas-toolbar button,.canvas-toolbar select{font:inherit;cursor:pointer;border:1px solid #a6bbb0;border-radius:5px;background:#fff;color:#203b30;padding:5px 8px}</style><body>Preview indisponível neste navegador.<script nonce="'+nonce+'">if("credentialless" in HTMLIFrameElement.prototype){const f=document.createElement("iframe");f.credentialless=true;f.setAttribute("sandbox","allow-scripts allow-same-origin");f.referrerPolicy="no-referrer";f.title="Projeto em execução";f.src='+JSON.stringify(target) +';document.body.replaceChildren(f);'+buildCanvasParentScript({projectId,processId:proof.processId,taskId:/^task_[A-Za-z0-9-]{1,100}$/.test(proof.taskId||'')?proof.taskId:null,productOrigin:proof.origin})+'}</script></body></html>';
+      const html='<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>Preview isolado</title><style>html,body,iframe{width:100%;height:100%;margin:0;border:0}body{font:12px system-ui;display:flex;flex-direction:column;overflow:hidden;background:#172e28}.fallback{margin:auto;max-width:420px;padding:24px;color:#e6e8eb;font:14px/1.5 system-ui;text-align:center}.fallback code{color:#b6f23a}iframe{flex:1;min-height:0;max-width:100%;align-self:center}.canvas-toolbar{display:flex;align-items:center;gap:6px;padding:6px;flex-wrap:wrap;background:#e8eee9;color:#203b30}.canvas-toolbar span{overflow-wrap:anywhere;flex:1;min-width:100px}.canvas-toolbar button,.canvas-toolbar select{font:inherit;cursor:pointer;border:1px solid #a6bbb0;border-radius:5px;background:#fff;color:#203b30;padding:5px 8px}</style><body><p class="fallback">Preview indisponível neste navegador: ele precisa de iframes <code>credentialless</code> (Chrome ou Edge atuais).</p><script nonce="'+nonce+'">if("credentialless" in HTMLIFrameElement.prototype){const f=document.createElement("iframe");f.credentialless=true;f.setAttribute("sandbox","allow-scripts allow-same-origin");f.referrerPolicy="no-referrer";f.title="Projeto em execução";f.src='+JSON.stringify(target) +';document.body.replaceChildren(f);'+buildCanvasParentScript({projectId,processId:proof.processId,taskId:/^task_[A-Za-z0-9-]{1,100}$/.test(proof.taskId||'')?proof.taskId:null,productOrigin:proof.origin})+'}</script></body></html>';
       res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff','X-Frame-Options':'SAMEORIGIN','Content-Security-Policy':"default-src 'none'; script-src 'nonce-"+nonce+"'; style-src 'unsafe-inline'; frame-src "+proof.origin+"; frame-ancestors 'self'; base-uri 'none'; form-action 'none'"});
       return res.end(html);
     }
@@ -391,11 +398,27 @@ export function createHostBrowserServer({productRoot,assetsRoot,invoke,readAsset
             client.res.write('event: ui-inspection\ndata: '+JSON.stringify({id,clientId:client.id})+'\n\n');
       });
     },
-    async listen() {
+    async listen(preferredPort=0) {
       if(origin)throw new Error('host_browser_already_listening');
-      await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(0,'127.0.0.1',()=>{server.removeListener('error',reject);resolve();});});
-      origin=`http://127.0.0.1:${server.address().port}`;
-      return {origin,url:origin+'/'};
+      if(!Number.isInteger(preferredPort)||preferredPort<0||preferredPort>65535)
+        throw Error('host_browser_port_invalid');
+      const listenOn=port=>new Promise((resolve,reject)=>{
+        const onError=error=>{server.removeListener('listening',onListening);reject(error);};
+        const onListening=()=>{server.removeListener('error',onError);resolve();};
+        server.once('error',onError);
+        server.once('listening',onListening);
+        server.listen(port,'127.0.0.1');
+      });
+      let usedFallback=false;
+      try{await listenOn(preferredPort);}
+      catch(error){
+        if(preferredPort===0||error?.code!=='EADDRINUSE')throw error;
+        usedFallback=true;
+        await listenOn(0);
+      }
+      const port=server.address().port;
+      origin=`http://127.0.0.1:${port}`;
+      return {origin,url:origin+'/',port,preferredPort,usedFallback};
     },
     getAuthorizationRedirectUri() {
       if(!origin)throw new Error('host_browser_not_listening');

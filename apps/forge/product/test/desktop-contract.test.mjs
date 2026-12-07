@@ -937,7 +937,7 @@ test('new missions are local drafts and never silently start a GPT work conversa
     'packaged E2E follows the current passive App diagnostic contract');
   assert.ok(packagedSmoke.includes('analysisAvailable!==false'),
     'packaged E2E never enables an App-owned GPT analysis dispatcher');
-  assert.ok(packagedSmoke.includes("analysisMode!=='gpt_via_forge_mcp'"),
+  assert.ok(packagedSmoke.includes("analysisMode!=='gpt_via_ordax_mcp'"),
     'packaged E2E requires the GPT-via-Forge-MCP execution surface');
   assert.ok(packagedSmoke.includes('expectedToolCount:ORCHESTRATOR_TOOLS.length'),
     'packaged E2E checks the trusted renderer full local MCP schema catalog');

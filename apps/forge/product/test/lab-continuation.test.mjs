@@ -58,6 +58,37 @@ test('old enabled policies are reported as historical and never active',async t=
   assert.equal(status.nextProposals.legacyRecordOnly,true);
 });
 
+test('Pilot consent is persisted but cannot activate an unavailable executor',async t=>{
+  const f=fixture(t),p=await setup(f);
+  const input={projectId:p.projectId,orchestratorId:p.orchestratorId};
+  const before=await f.call('pilot_runtime_status',input);
+  assert.equal(before.consentEnabled,false);
+  assert.equal(before.runtimeAvailable,false);
+  assert.equal(before.schedulerActive,false);
+  assert.equal(before.automaticGPTSends,false);
+  const enabled=await f.call('pilot_consent_set',{...input,enabled:true});
+  assert.equal(enabled.result.consentEnabled,true);
+  assert.equal(enabled.result.executionStarted,false);
+  assert.equal(enabled.result.providerMessagesSent,0);
+  const after=await f.call('pilot_runtime_status',input);
+  assert.equal(after.consentEnabled,true);
+  assert.equal(after.state,'consent_recorded_waiting_runtime');
+  assert.equal(after.blockedReason,'pilot_executor_not_implemented');
+  const revoked=await f.call('pilot_consent_set',{...input,enabled:false});
+  assert.equal(revoked.result.consentEnabled,false);
+  const final=await f.call('pilot_runtime_status',input);
+  assert.equal(final.consentEnabled,false);
+});
+
+test('Pilot MCP contract keeps status read-only and consent explicit',()=>{
+  const status=ORCHESTRATOR_TOOLS.find(tool=>tool.operation==='pilot_runtime_status');
+  const consent=ORCHESTRATOR_TOOLS.find(tool=>tool.operation==='pilot_consent_set');
+  assert.equal(status?.readOnly,true);
+  assert.equal(consent?.readOnly,false);
+  assert.deepEqual(consent.inputSchema.required,
+    ['requestId','projectId','orchestratorId','enabled']);
+});
+
 test('removed continuation and App-owned decision operations are unknown',async t=>{
   const f=fixture(t),p=await setup(f);
   for(const operation of [

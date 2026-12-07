@@ -9,6 +9,7 @@ import {createForgeWindowsSafeStorage} from '../src/forge-windows-safe-storage.m
 import {createForgeProductSession,FORGE_NATIVE_OAUTH_CLIENT_ID} from '../src/forge-product-session.mjs';
 import {ForgeMcpOwnerTrust} from '../src/forge-mcp-owner-trust.mjs';
 
+const startupStage=stage=>process.stderr.write('FORGE_HOST_STARTUP_STAGE='+stage+'\n');
 const [major,minor]=process.versions.node.split('.').map(Number);
 if(major<22||(major===22&&minor<13))throw Error('node_22_13_or_newer_required');
 if(process.versions.electron)throw Error('node_host_must_not_run_inside_electron');
@@ -40,9 +41,11 @@ if(mode.owner){
      renewed.clientId!==state.clientId||renewed.mode!=='oauth'||
      renewed.expiresAt<=Date.now())
     throw Error('forge_node_owner_session_not_ready');
+  startupStage('owner_session_ready');
 }
 // Acquire the single on-disk profile lock BEFORE creating the SQLite Store.
 const releaseLock=await acquireHostProfileLock(dataRoot);
+startupStage('profile_lock_acquired');
 // Owner-local Forge MCP connection (loopback endpoint + RAM bearer of THIS
 // process). Lives next to the Owner's private SQLite profile and is removed on
 // shutdown; a stale file is useless once the process and its bearer are gone.
@@ -66,6 +69,7 @@ const shutdown=()=>{
   return stopping;
 };
 try {
+  startupStage('host_application_create_started');
   application=createHostApplication({productRoot,dataRoot,remoteSession,edition:mode.edition,
     editionCheckoutRoot:mode.repositoryRoot??null,
     approveEditionRepositoryRead:mode.approveEditionRepositoryRead??false,
@@ -75,6 +79,7 @@ try {
     revokeEditionRepositoryProcess:mode.revokeEditionRepositoryProcess??false,
     nativeOwner:mode.owner&&mode.edition===null?{userRoot:mode.userRoot,dedicatedProject:true,
       documentsDirectory:resolveForgeNodeOwnerDocumentsDirectory()}:null});
+  startupStage('host_application_create_completed');
   // An explicit native Owner launch flag is the ONLY path to grant this
   // edition's SQLite-only MCP access. Identity alone does not imply consent.
   if(mode.owner&&mode.edition&&mode.approveEditionRemoteMcp){
@@ -87,9 +92,18 @@ try {
   // Local Forge readiness must not depend on remote gateway registration.
   // The gateway owns its bounded retry/backoff and can recover in background;
   // start the authenticated Owner service only after the local Core is ready.
+  startupStage('host_http_server_create_started');
   server=application.createServer({onShutdown:()=>{void shutdown();}});
-  const {url}=await server.listen();
+  startupStage('host_http_server_create_completed');
+  const configuredPort=process.env.ORDAX_FORGE_HOST_PORT;
+  const preferredPort=configuredPort===undefined?47820:Number(configuredPort);
+  startupStage('host_http_listen_started');
+  const {url,origin,port,usedFallback}=await server.listen(preferredPort);
+  startupStage('host_http_listen_completed');
+  application.setCanvasParentOrigin(origin);
   process.stdout.write(`ORDAX_HOST_BROWSER_URL=${url}\n`);
+  process.stdout.write(`ORDAX_HOST_BROWSER_PORT=${port}\n`);
+  if(usedFallback)process.stderr.write(`ORDAX_HOST_BROWSER_PORT_FALLBACK=${preferredPort}->${port}\n`);
   process.stdout.write(`${PRODUCT_NAME} Node host iniciado. Core único; gateway remoto: ${mode.owner?'reconectando':'desativado'}. Nenhum executor GPT no App.\n`);
   process.once('SIGINT',()=>{void shutdown().finally(()=>process.exit(0));});
   process.once('SIGTERM',()=>{void shutdown().finally(()=>process.exit(0));});

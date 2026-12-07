@@ -130,12 +130,34 @@ async function scoped(){
 const print=value=>process.stdout.write((typeof value==='string'?value:JSON.stringify(value,null,2))+'\n');
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 
+// The Owner read port fails transiently while the machine is loaded
+// (forge_repository_git_read_failed). A bounded retry is the difference between
+// a supervisor that survives the night and one that gives up on the first blip.
+async function gitHead(base){
+  let lastError=null;
+  for(let attempt=0;attempt<4;attempt++){
+    if(attempt)await sleep(2000*attempt);
+    try{
+      const status=await call('forge_repository_git_status',base);
+      const head=status?.result?.gitHeadSha??status?.gitHeadSha;
+      if(/^[a-f0-9]{40}$/.test(head||''))return head;
+      lastError=Error('forge_pen_head_unavailable');
+    }catch(error){
+      lastError=error;
+      process.stderr.write('[forge] leitura de HEAD falhou ('+(attempt+1)+'/4): '+
+        String(error?.message??error).slice(0,120)+'\n');
+    }
+  }
+  throw lastError??Error('forge_pen_head_unavailable');
+}
+
 async function run(rest){
-  let timeoutMs=1_800_000,cwd='';
+  let timeoutMs=1_800_000,cwd='',previewPort=0;
   while(rest[0]&&rest[0]!=='--'){
     const flag=rest.shift();
     if(flag==='--timeout')timeoutMs=Number(rest.shift());
     else if(flag==='--cwd')cwd=rest.shift();
+    else if(flag==='--preview-port')previewPort=Number(rest.shift());
     else throw Error('forge_pen_run_flag_unknown: '+flag);
   }
   if(rest[0]==='--')rest.shift();
@@ -146,11 +168,10 @@ async function run(rest){
   else if(/^npx(\.cmd)?$/i.test(rest[0]))rest=[process.execPath,path.join(npmCli,'npx-cli.js'),...rest.slice(1)];
   else if(/^node(\.exe)?$/i.test(rest[0]))rest=[process.execPath,...rest.slice(1)];
   const base=await scoped();
-  const status=await call('forge_repository_git_status',base);
-  const head=status?.result?.gitHeadSha??status?.gitHeadSha;
-  if(!/^[a-f0-9]{40}$/.test(head||''))throw Error('forge_pen_head_unavailable');
+  const head=await gitHead(base);
   const started=await call('forge_repository_process_start',{...base,requestId:'pen_'+randomUUID(),
-    expectedHeadSha:head,argv:rest,timeoutMs,...(cwd?{workingDirectory:cwd}:{})});
+    expectedHeadSha:head,argv:rest,timeoutMs,...(cwd?{workingDirectory:cwd}:{}),
+    ...(previewPort?{previewPort}:{})});
   const processId=started?.result?.processId??started?.processId;
   if(!processId){print(started);throw Error('forge_pen_process_not_started');}
   process.stderr.write('[forge] processo '+processId+' iniciado pelo Forge\n');
@@ -178,6 +199,69 @@ async function run(rest){
   const exit=info?.result?.exitCode??info?.exitCode;
   process.stderr.write('[forge] estado='+state+' exit='+exit+'\n');
   process.exitCode=Number.isInteger(exit)?exit:(state==='succeeded'||state==='exited'?0:1);
+}
+
+// preview: keeps ONE supervised DEV server alive for the Task, through the
+// Forge Process port only. A Forge process is bounded (6 h hard maximum), so a
+// scheduled caller must re-run `preview ensure`; each run either confirms the
+// live listener or starts a replacement. It never spawns or kills anything
+// outside the Forge, and never starts a second server while one is running.
+const HUNG_GRACE_MS=5*60*1000;
+async function preview(rest){
+  const sub=rest.shift()??'status';
+  let port=0,timeoutMs=21_600_000;
+  while(rest[0]&&rest[0]!=='--'){
+    const flag=rest.shift();
+    if(flag==='--port')port=Number(rest.shift());
+    else if(flag==='--timeout')timeoutMs=Number(rest.shift());
+    else throw Error('forge_pen_preview_flag_unknown: '+flag);
+  }
+  if(rest[0]==='--')rest.shift();
+  if(!Number.isInteger(port)||port<1024)throw Error('forge_pen_preview_port_required');
+  const base=await scoped();
+  const listed=await call('forge_repository_process_list',base);
+  const records=(listed?.result?.processes??listed?.processes??[]);
+  const live=records.find((item)=>['running','starting'].includes(item?.state));
+  if(live){
+    // `state:running` only says the child was spawned. The Forge's own socket
+    // observation is what proves the DEV server is actually listening, so a
+    // process that never binds is treated as hung, not as alive.
+    const verified=await call('forge_repository_process_status',
+      {...base,processId:live.processId,previewPort:port});
+    const info=verified?.result??verified;
+    const listener=info?.previewListener??null;
+    const ageMs=Date.now()-Date.parse(live.startedAt??info?.startedAt??0);
+    if(listener?.verified){
+      print({preview:'alive',processId:live.processId,state:info?.state,previewPort:port,
+        listenerVerified:true,observedAt:listener.observedAt,startedAt:live.startedAt});
+      return;
+    }
+    if(sub!=='ensure'||ageMs<HUNG_GRACE_MS){
+      print({preview:'starting',processId:live.processId,state:info?.state,previewPort:port,
+        listenerVerified:false,ageSeconds:Math.round(ageMs/1000)});
+      return;
+    }
+    print({preview:'hung',processId:live.processId,previewPort:port,
+      ageSeconds:Math.round(ageMs/1000),action:'stop_and_restart'});
+    await call('forge_repository_process_stop',
+      {...base,requestId:'pen_'+randomUUID(),processId:live.processId});
+    await sleep(3000);
+  }
+  if(sub!=='ensure'){
+    print({preview:'absent',previewPort:port,
+      lastState:records[0]?.state??null,lastEndedAt:records[0]?.endedAt??null});
+    process.exitCode=1;
+    return;
+  }
+  if(!rest.length)throw Error('forge_pen_preview_argv_required');
+  if(/^node(\.exe)?$/i.test(rest[0]))rest=[process.execPath,...rest.slice(1)];
+  const head=await gitHead(base);
+  const started=await call('forge_repository_process_start',{...base,requestId:'pen_'+randomUUID(),
+    expectedHeadSha:head,argv:rest,timeoutMs,previewPort:port});
+  const processId=started?.result?.processId??started?.processId;
+  if(!processId){print(started);throw Error('forge_pen_preview_not_started');}
+  print({preview:'started',processId,previewPort:port,timeoutMs,
+    previousState:records[0]?.state??null});
 }
 
 // Targeted edits through the Forge: each {old,new} must match exactly once,
@@ -254,8 +338,17 @@ try{
     case 'write':await write(rest[0],rest[1]);break;
     case 'edits':await edits(rest[0],rest[1]);break;
     case 'run':await run(rest);break;
+    case 'preview':await preview(rest);break;
     case 'call':print(await call(rest[0],JSON.parse(rest[1]??'{}')));break;
-    default:print('uso: forge-pen status|tools|claim|release|note|git-status|git-diff|git-log|ls|read|write|run|call');
+    // Long arguments (memory, directives, Page bodies) do not survive shell
+    // quoting: read them from a local JSON file instead.
+    case 'call-file':{
+      const args=JSON.parse(fs.readFileSync(rest[1],'utf8'));
+      const scope=rest.includes('--scoped')?await scoped():{};
+      print(await call(rest[0],{...scope,...args}));
+      break;
+    }
+    default:print('uso: forge-pen status|tools|claim|release|note|git-status|git-diff|git-log|ls|read|write|run|preview|call');
       process.exitCode=2;
   }
 }catch(error){
