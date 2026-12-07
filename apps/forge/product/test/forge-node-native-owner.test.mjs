@@ -28,13 +28,16 @@ test('standalone Forge Core remains multi-project and does not auto-create OrdaX
     accessToken:async()=> 'SYNTHETIC_TOKEN_NOT_VALID_FOR_NETWORK'};
   app=createHostApplication({productRoot:product,dataRoot,
     nativeOwner:{userRoot,documentsDirectory:path.join(folder,'Documents'),
-      dedicatedProject:false},remoteSession:session,environment:{}});
+      dedicatedProject:false,approveLocalMcp:true},remoteSession:session,environment:{}});
   assert.equal(readDedicatedForgeProject(app.store),null);
   assert.ok(app.service.repositoryCatalogPort==null);
   assert.ok(app.service.ordaxProductMcp==null);
   const projects=app.service.invoke(app.context,'projects_list',{});
   assert.ok(projects.projectScope==null);
   assert.equal(Object.hasOwn(projects,'projectScope'),false);
+  const local=await app.startOwnerLocalMcp();
+  assert.match(local.endpoint,/^http:\/\/127\.0\.0\.1:/);
+  await app.stopOwnerLocalMcp();
 });
 test('Native Node MCP exposes bounded per-repository tools, never legacy single-root operations',()=>{
   const operations=FORGE_NODE_NATIVE_REMOTE_MCP_OPERATIONS;

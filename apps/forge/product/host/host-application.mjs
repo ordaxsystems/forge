@@ -100,7 +100,8 @@ export function createHostApplication({productRoot,dataRoot,environment=process.
     throw Error('forge_node_native_owner_session_required');
   const native=nativeOwner===null?null:createForgeNodeNativeOwnerPorts({
     store,dataRoot:resolvedDataRoot,userRoot:nativeOwner.userRoot,
-    documentsDirectory:nativeOwner.documentsDirectory,environment
+    documentsDirectory:nativeOwner.documentsDirectory,
+    approveLocalMcp:nativeOwner.approveLocalMcp===true,environment
   });
   let kernel;
   startupStage('kernel_create_started');

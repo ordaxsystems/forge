@@ -11,8 +11,9 @@ import {forgeOwnerWorkspaceScope} from './forge-owner-workspace-scope.mjs';
  * implementation. Only the explicitly selected Owner process may compose it.
  */
 export function createForgeNodeNativeOwnerPorts({
-  store,dataRoot,userRoot,documentsDirectory,environment=process.env
+  store,dataRoot,userRoot,documentsDirectory,approveLocalMcp=false,environment=process.env
 }={}){
+  if(typeof approveLocalMcp!=='boolean')throw Error('forge_node_native_owner_mcp_approval_invalid');
   if(!store?.db||typeof userRoot!=='string'||typeof dataRoot!=='string'||
     typeof documentsDirectory!=='string'||!path.isAbsolute(userRoot)||
     !path.isAbsolute(dataRoot)||!path.isAbsolute(documentsDirectory))
@@ -41,6 +42,8 @@ export function createForgeNodeNativeOwnerPorts({
     store,appIdentity:userRoot,
     scopeSignature:projectId=>forgeOwnerWorkspaceScope(workspaces,projectId)
   });
+  // Explicit native Core launch approves its own local MCP app.
+  if(approveLocalMcp)ownerTrust.trustApp({expectedScopeHash:ownerTrust.appScopeHash()});
   const development=new ForgeProjectDevelopment({
     store,workspaces,ownerTrust,devAutonomy:false
   });

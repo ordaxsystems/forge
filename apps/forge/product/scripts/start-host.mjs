@@ -79,7 +79,7 @@ try {
     approveEditionRepositoryProcess:mode.approveEditionRepositoryProcess??false,
     revokeEditionRepositoryWrite:mode.revokeEditionRepositoryWrite??false,
     revokeEditionRepositoryProcess:mode.revokeEditionRepositoryProcess??false,
-    nativeOwner:mode.owner&&mode.edition===null?{userRoot:mode.userRoot,dedicatedProject:false,
+    nativeOwner:mode.owner&&mode.edition===null?{userRoot:mode.userRoot,dedicatedProject:false,approveLocalMcp:true,
       documentsDirectory:resolveForgeNodeOwnerDocumentsDirectory()}:null});
   startupStage('host_application_create_completed');
   // An explicit native Owner launch flag is the ONLY path to grant this

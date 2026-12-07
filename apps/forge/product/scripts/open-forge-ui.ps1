@@ -42,6 +42,7 @@ $hostProcess=$null
 if($hosts.Count -eq 1){
   $hostProcess=$hosts[0]
 }else{
+  Remove-Item $stdoutPath,$stderrPath -Force -ErrorAction SilentlyContinue
   $hostProcess=Start-Process -FilePath $node -ArgumentList @('scripts/start-host.mjs','--forge-owner-core','--forge-owner-core-approved') -WorkingDirectory $productRoot -WindowStyle Hidden -RedirectStandardOutput $stdoutPath -RedirectStandardError $stderrPath -PassThru
 }
 $deadline=(Get-Date).AddSeconds(120)
@@ -50,6 +51,7 @@ while((Get-Date) -lt $deadline){
   $live=Get-CimInstance Win32_Process -Filter ('ProcessId='+$hostProcess.ProcessId) -ErrorAction SilentlyContinue
   if($null -eq $live){break}
   $listeners=@(Get-NetTCPConnection -State Listen -OwningProcess $hostProcess.ProcessId -ErrorAction SilentlyContinue | Where-Object LocalAddress -eq '127.0.0.1')
+  if($listeners.Count -lt 2){Start-Sleep -Seconds 2;continue}
   foreach($listener in $listeners){
     $candidate='http://127.0.0.1:'+$listener.LocalPort
     if(Test-CoreHost $candidate){$origin=$candidate;break}
