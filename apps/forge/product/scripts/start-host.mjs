@@ -47,9 +47,11 @@ if(mode.owner){
 const releaseLock=await acquireHostProfileLock(dataRoot);
 startupStage('profile_lock_acquired');
 // Owner-local Forge MCP connection (loopback endpoint + RAM bearer of THIS
-// process). Lives next to the Owner's private SQLite profile and is removed on
-// shutdown; a stale file is useless once the process and its bearer are gone.
-const ownerLocalFile=path.join(path.dirname(dataRoot),'owner-local-mcp.json');
+// process). Core publishes its live endpoint in the canonical Owner profile root;
+// edition endpoints remain beside their isolated profile. Shutdown removes it.
+const ownerLocalFile=mode.owner&&mode.edition===null?
+  path.join(mode.credentialRoot,'owner-local-mcp.json'):
+  path.join(path.dirname(dataRoot),'owner-local-mcp.json');
 try{fs.rmSync(ownerLocalFile,{force:true});}catch{}
 let application;
 let server;
@@ -77,7 +79,7 @@ try {
     approveEditionRepositoryProcess:mode.approveEditionRepositoryProcess??false,
     revokeEditionRepositoryWrite:mode.revokeEditionRepositoryWrite??false,
     revokeEditionRepositoryProcess:mode.revokeEditionRepositoryProcess??false,
-    nativeOwner:mode.owner&&mode.edition===null?{userRoot:mode.userRoot,dedicatedProject:true,
+    nativeOwner:mode.owner&&mode.edition===null?{userRoot:mode.userRoot,dedicatedProject:false,
       documentsDirectory:resolveForgeNodeOwnerDocumentsDirectory()}:null});
   startupStage('host_application_create_completed');
   // An explicit native Owner launch flag is the ONLY path to grant this

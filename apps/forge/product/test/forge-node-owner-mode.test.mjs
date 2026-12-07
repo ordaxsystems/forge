@@ -18,11 +18,12 @@ test('plain Host keeps original isolated profile, no authorization inferred',()=
   assert.equal(profile.dataRoot,path.join(product,'.host-profile'));
   assert.equal(profile.userRoot,null);
 });
-test('explicit Windows owner mode derives the one existing Forge SQLite and OAuth profile',()=>{
+test('explicit Windows owner mode derives a separate Forge Core SQLite profile and shared OAuth identity',()=>{
   const profile=resolveForgeNodeHostMode({productRoot:product,argv:argv(...selected),
     environment:env,platform:'win32'});
   assert.equal(profile.owner,true);
-  assert.equal(profile.userRoot,path.join(local,'OrdaX','Forge'));
+  assert.equal(profile.userRoot,path.join(local,'OrdaX','Forge','profiles','forge-core'));
+  assert.equal(profile.credentialRoot,path.join(local,'OrdaX','Forge'));
   assert.equal(profile.dataRoot,path.join(profile.userRoot,'data'));
 });
 test('owner mode rejects ambiguous flags, staged builds, override dirs and non-Windows',()=>{
@@ -100,6 +101,14 @@ test('Node edition repository permissions remain distinct explicit Owner approva
   assert.equal(processRevoke.revokeEditionRepositoryProcess,true);
 });
 
+test('standalone Core profile is isolated from edition data and has no dedicated OrdaX OS project',()=>{
+  const mode=fs.readFileSync(path.join(product,'host','host-owner-mode.mjs'),'utf8');
+  const launcher=fs.readFileSync(path.join(product,'scripts','start-host.mjs'),'utf8');
+  assert.ok(mode.includes("path.join(userRoot,'profiles','forge-core')"));
+  assert.match(launcher,/dedicatedProject:false/);
+  assert.ok(launcher.includes("path.join(mode.credentialRoot,'owner-local-mcp.json')"));
+  assert.doesNotMatch(launcher,/dedicatedProject:true/);
+});
 test('Node Owner starts with existing sealed session; never embeds bearer in argv or env',()=>{
   const source=fs.readFileSync(path.join(product,'scripts/start-host.mjs'),'utf8');
   assert.match(source,/createForgeWindowsSafeStorage\(\{userRoot:mode\.credentialRoot\}\)/);

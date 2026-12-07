@@ -105,8 +105,8 @@ export function resolveForgeNodeHostMode({
   const {userRoot,staged}=resolveLabUserRoot({argv:[],localAppData});
   if(staged)throw Error('forge_node_owner_staged_profile_forbidden');
   // The existing DPAPI-sealed login is account identity, not a project grant.
-  // Each edition owns a different SQLite workspace and Forge gateway instance.
-  const editionRoot=edition===null?userRoot:
+  // The standalone Core and each edition own separate SQLite workspaces.
+  const editionRoot=edition===null?path.join(userRoot,'profiles','forge-core'):
     path.join(userRoot,'editions',edition.profile.key);
   return Object.freeze({owner:true,edition,userRoot:editionRoot,
     credentialRoot:userRoot,dataRoot:path.join(editionRoot,'data'),
