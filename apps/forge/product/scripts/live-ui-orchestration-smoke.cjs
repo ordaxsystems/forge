@@ -116,11 +116,33 @@ let cleanupFailurePhase=null;
     await evaluate(`document.getElementById('settingsDone').click()`);
     await wait("document.getElementById('appSettingsDialog')?.open===false");
     phase='mission_create';
-    await evaluate(`(()=>{
-      document.getElementById('projectSetup').open=true;
-      document.getElementById('projectName').value='Projeto E2E isolado';
-      document.getElementById('projectObjective').value='Criar missão isolada sem enviar ao provedor';
-      document.getElementById('newProjectForm').requestSubmit();
+    // Onboarding no longer creates a mission: since f877174 the native
+    // project form calls project_create and a new project starts without a
+    // coordinator or Work. The form's no-mission notice ('Projeto criado
+    // localmente sem missão inicial ou envio ao GPT.') is pinned by
+    // desktop-contract.test.mjs, which is the right place for it: this
+    // packaged scenario must end with exactly two projects, coordinators
+    // in both (the Runtime host fixture and the multiwork smoke require
+    // it), so there is no room here for a form-created project.
+    // The E2E project itself is therefore created through the remaining
+    // local draft-only contract op. mission_create atomically creates the
+    // project, its coordinator and the first Work with the mission saved
+    // as a draft, and never submits to GPT.
+    const missionCreated=await evaluate(`(async()=>{
+      const receipt=await window.ordax.orchestratorInvoke('mission_create',
+        {name:'Projeto E2E isolado',mission:'Criar missão isolada sem enviar ao provedor'});
+      return {succeeded:receipt?.status==='succeeded',projectId:receipt?.result?.projectId||null};
+    })()`);
+    if(!missionCreated?.succeeded||!missionCreated.projectId)throw Error('mission_draft_not_persisted');
+    // The IPC creation does not select the project. The native sidebar row
+    // is the real user path to select it (same as the multiwork smoke).
+    await wait(`(()=>{
+      if(document.getElementById('projectSelect').value==='${missionCreated.projectId}')return true;
+      const button=[...document.querySelectorAll('#projectNavList button')]
+        .find(b=>b.dataset.projectId==='${missionCreated.projectId}');
+      if(!button)return false;
+      button.click();
+      return false;
     })()`);
 
     phase='mission_project_selected';
@@ -141,7 +163,10 @@ let cleanupFailurePhase=null;
     })()`);
     if(!projectNavigation)throw Error('project_navigation_not_selected');
     phase='mission_persisted';
-    await wait("document.getElementById('orchestrationNotice')?.textContent?.includes('Projeto e missão criados localmente')");
+    // No notice is awaited here anymore: the retired form path was the
+    // only one that wrote 'Projeto e missão criados localmente'. The draft
+    // itself is verified below through the same IPC reads, which is what
+    // the later phases actually depend on.
     const missionDraft=await evaluate(`(async()=>{
       const projectId=document.getElementById('projectSelect').value;
       const coordinators=(await window.ordax.orchestratorInvoke('orchestrators_list',{projectId})).orchestrators;
@@ -428,7 +453,7 @@ let cleanupFailurePhase=null;
     successReport={schema:'ordax.lab.orchestration-app-e2e.v1',ok:true,
       appMode:true,runtimeVerified:true,toolCount:summary.toolCount,sharedStateVerified:true,
       projectSwitchVerified:true,
-      projectFormVerified:true,missionDraftPersisted:true,missionStartBlockedWithoutSession:true,
+      missionCreateVerified:true,missionDraftPersisted:true,missionStartBlockedWithoutSession:true,
       globalSettingsWithoutProjectVerified:true,coordinatorFormVerified:true,workVisibleInApp:true,
       projectNavigationVerified:true,coordinatorWorkspaceVerified:true,workConversationUiVerified:true,
       projectWorkspaceFailClosedVerified:true,
