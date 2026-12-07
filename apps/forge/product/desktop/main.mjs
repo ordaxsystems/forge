@@ -22,7 +22,7 @@ import {createForgeLoopbackMcp,FORGE_APP_MCP_SCOPE} from '../src/forge-loopback-
 import {observeMcpToolCall} from '../src/forge-mcp-observation.mjs';
 import {ForgeProjectDevelopment} from '../src/forge-project-development.mjs';
 import {createForgeProductSession} from '../src/forge-product-session.mjs';
-import {createForgeRemoteMcpOwner} from '../src/forge-remote-mcp-owner.mjs';
+import {createForgeRemoteMcpOwner,FORGE_NODE_NATIVE_REMOTE_MCP_OPERATIONS} from '../src/forge-remote-mcp-owner.mjs';
 import {ForgeMcpOwnerTrust} from '../src/forge-mcp-owner-trust.mjs';
 import {forgeOwnerWorkspaceScope} from '../src/forge-owner-workspace-scope.mjs';
 import {dedicatedForgeMcpOperations,readDedicatedForgeProject,retireDedicatedForgeProject} from '../src/forge-dedicated-project.mjs';
@@ -1366,6 +1366,7 @@ function announcePersistedMcpMutation(operation,args,output){
   }catch{}
 }
 const forgeRemoteOwner=createForgeRemoteMcpOwner({
+  allowedOperations:FORGE_NODE_NATIVE_REMOTE_MCP_OPERATIONS,
   store,service:orchestratorService,getContext:()=>localOrchestratorContext,
   ownerTrust:forgeMcpTrusted,session:forgeProductSession,version:app.getVersion(),
   onOwnerIdentityBound:()=>{if(!stagedProfile)refreshLocalRepositoryOwnerPort();},

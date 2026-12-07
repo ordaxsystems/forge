@@ -12,6 +12,8 @@ import {FORGE_APP_MCP_OPERATIONS} from '../src/forge-loopback-mcp.mjs';
 import {activateDedicatedForgeProject,readDedicatedForgeProject,
   dedicatedForgeMcpOperations,retireDedicatedForgeProject} from '../src/forge-dedicated-project.mjs';
 import {createForgeOrdaxRepositoryCatalog} from '../src/forge-ordax-repository-catalog.mjs';
+import {FORGE_NODE_NATIVE_REMOTE_MCP_OPERATIONS} from '../src/forge-remote-mcp-owner.mjs';
+import {FORGE_REMOTE_MCP_MAX_TOOLS} from '../src/forge-remote-gateway-client.mjs';
 
 test('dedicated project is atomic, idempotent and hides archived projects without deleting them',async t=>{
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),'forge-dedicated-project-'));
@@ -306,6 +308,13 @@ test('normal desktop Forge startup does not recreate the dedicated OrdaX OS proj
   assert.match(main,/retireDedicatedForgeProject\(store\)/);
   assert.doesNotMatch(main,/activateDedicatedForgeProject\(orchestratorService\)/);
   assert.match(main,/if\(!stagedProfile && readDedicatedForgeProject\(store\)\)/);
+});
+test('standard native Forge remote catalog stays within gateway limit without dedicated scope',()=>{
+  const max=FORGE_REMOTE_MCP_MAX_TOOLS;
+  assert.ok(FORGE_NODE_NATIVE_REMOTE_MCP_OPERATIONS.length<=max);
+  assert.ok(FORGE_NODE_NATIVE_REMOTE_MCP_OPERATIONS.includes('mission_create'));
+  const main=fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)),'../desktop/main.mjs'),'utf8');
+  assert.match(main,/allowedOperations:FORGE_NODE_NATIVE_REMOTE_MCP_OPERATIONS/);
 });
 test('dedicated project metadata fails closed instead of switching to an archived project',()=>{
   const s=new Store(':memory:');
