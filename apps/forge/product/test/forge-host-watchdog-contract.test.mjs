@@ -21,6 +21,11 @@ test('Forge main launcher starts the standalone Core and opens Studio, never an 
   assert.match(launcher,/GitHub\\_forge-ops-logs/);
   assert.match(launcher,/RedirectStandardOutput\s+\$chromeStdoutPath/);
   assert.match(launcher,/RedirectStandardError\s+\$chromeStderrPath/);
+  assert.match(launcher,/launch-studio-window\.ps1/);
+  assert.match(launcher,/Start-Process -FilePath \$powershell/);
+  assert.doesNotMatch(launcher,/Start-Process -FilePath \$chrome -ArgumentList/);
+  const studioLauncher=fs.readFileSync(path.join(productRoot,'scripts','launch-studio-window.ps1'),'utf8');
+  assert.match(studioLauncher,/Start-Process -FilePath \$ChromePath/);
   assert.doesNotMatch(launcher,/Join-Path \$repoRoot '_forge-ops-logs'/);
   assert.match(launcher,/listeners\.Count -lt 2/);
   assert.match(launcher,/--forge-edition/);

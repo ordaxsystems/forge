@@ -14,6 +14,7 @@ $chromeCandidates=@(
   (Join-Path $env:LOCALAPPDATA 'Google\Chrome\Application\chrome.exe')
 )
 $chrome=$chromeCandidates | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+$studioLauncher=Join-Path $PSScriptRoot 'launch-studio-window.ps1'
 if(-not $chrome){throw 'forge_main_chrome_unavailable'}
 function Get-CoreHostProcesses {
   @(Get-Process -Name node -ErrorAction SilentlyContinue | ForEach-Object {
@@ -73,6 +74,8 @@ if($existing.Count -gt 0){
   Write-Output ('FORGE_STUDIO_ALREADY_OPEN='+$appUrl)
 }else{
   Remove-Item $chromeStdoutPath,$chromeStderrPath -Force -ErrorAction SilentlyContinue
-  [void](Start-Process -FilePath $chrome -ArgumentList @($appArg,$profileArg,'--start-maximized','--no-first-run') -RedirectStandardOutput $chromeStdoutPath -RedirectStandardError $chromeStderrPath -PassThru)
-  Write-Output ('FORGE_STUDIO_OPENED='+$appUrl)
+  $powershell=(Get-Command powershell.exe -CommandType Application -ErrorAction Stop).Source
+  $launcherArgs=@('-NoProfile','-ExecutionPolicy','Bypass','-File',('"'+$studioLauncher+'"'),'-AppUrl',('"'+$appUrl+'"'),'-ChromePath',('"'+$chrome+'"'),'-ProfileRoot',('"'+$profileRoot+'"'))
+  [void](Start-Process -FilePath $powershell -ArgumentList $launcherArgs -WindowStyle Hidden -RedirectStandardOutput $chromeStdoutPath -RedirectStandardError $chromeStderrPath -PassThru)
+  Write-Output ('FORGE_STUDIO_OPENING='+$appUrl)
 }
