@@ -2,7 +2,7 @@
 
 - PR #94: cenário E2E empacotado alinhado ao onboarding sem missão — `mission_create` via `orchestratorInvoke` com `requestId` obrigatório e erro real do CDP na falha; passo 7 verde na CI. O passo 10 segue vermelho por causa latente do fixture do Runtime (#524): `analysisMode` renomeado e escopo dedicado aposentado.
 - PR #97: matriz MCP re-homologada contra a .49/.50 — 42 ferramentas testadas ao vivo, 28 parciais / 14 não testadas / 0 aprovadas / 0 bloqueadas, sem inflar resultado.
-
+- PR #105: distribuição habilitada (`distributionEnabled`, `releaseDate` 2026-12-07) e primeiro release draft — workflow `forge-release.yml` (tag → build portátil → E2E empacotado → draft, sem publicar) e caminho de instalação/upgrade documentado; supervisor e ingresso externo seguem desligados.
 ## 0.2.0-alpha.50 — correções de testes e do launcher (07/12/2026)
 
 - PR #93: cinco falhas pré-existentes de teste alinhadas ao comportamento intencional — onboarding sem missão (`project_create`, sem `mission_create`), perfil isolado do Core (`profiles\forge-core`), catálogo 66/93 operações (novas operações Pilot) e viewer só loopback.

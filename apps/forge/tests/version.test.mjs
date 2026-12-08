@@ -17,15 +17,18 @@ test('one canonical version matches bootstrap but not frozen Flow baseline',()=>
   assert.equal(assertBootstrapVersion(root,bootstrap).version,version.version);
   assert.equal(lock.sourceVersion,'0.4.12');
   assert.notEqual(version.version,lock.sourceVersion);
-  assert.equal(version.distributionEnabled,false);
-  assert.equal(version.releaseDate,null);
+  assert.equal(version.distributionEnabled,true);
+  assert.equal(version.releaseDate,'2026-12-07');
 });
 
 test('SemVer channel is explicit and invalid versions fail closed',()=>{
   for(const invalid of ['0.2.0','0.2.0-beta.1','v0.2.0-alpha.1','0.02.0-alpha.1','0.2.0-alpha.01']){
     assert.throws(()=>validateProductVersion({...version,version:invalid}));
   }
-  assert.throws(()=>validateProductVersion({...version,distributionEnabled:true}));
+  assert.throws(()=>validateProductVersion({...version,releaseDate:null}),/invalid_distribution_release_pair/);
+  assert.throws(()=>validateProductVersion({...version,distributionEnabled:false}),/invalid_distribution_release_pair/);
+  assert.throws(()=>validateProductVersion({...version,releaseDate:'07/12/2026'}),/invalid_distribution_release_pair/);
+  assert.throws(()=>validateProductVersion({...version,releaseDate:'2026-13-40'}),/invalid_distribution_release_pair/);
   assert.throws(()=>validateProductVersion({...version,unexpected:'x'}));
   assert.throws(()=>assertBootstrapVersion(root,{...bootstrap,version:'0.1.0'}));
 });

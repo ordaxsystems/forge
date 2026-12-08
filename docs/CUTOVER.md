@@ -20,8 +20,22 @@ Origem histórica: ordaxsystems/ordax-apps, snapshot 405c2dce3f08449169553edcb2a
 | Runtime Forge contract pin | Integrado por [ordax-runtime#512](https://github.com/ordaxsystems/ordax-runtime/pull/512), incluindo os gates explícitos de não aplicabilidade de build/install em PRs; o source aponta para ordaxsystems/forge |
 | Retirada da cópia de Forge em Apps | Em PR [ordax-apps#641](https://github.com/ordaxsystems/ordax-apps/pull/641); merge depende do CI do Forge |
 | Ownership SSOT no OS | Em PR [ordax-os#2693](https://github.com/ordaxsystems/ordax-os/pull/2693) |
-| Instaladores e demais consumidores externos | Ainda pendente; validar antes de declarar corte integral |
+| Instaladores e demais consumidores externos | Release portátil alpha 0.2.0-alpha.51 em draft (não publicada); instalador (NSIS) ainda pendente; validar antes de declarar corte integral |
 | Remoção definitiva da origem e código antigo | Depende dos consumidores reais e gates; não declarar concluída |
+
+## Primeira release distribuída (alpha 0.2.0-alpha.51)
+
+- `distributionEnabled` ligado em `apps/forge/product-version.json` e
+  `apps/forge/source-lock.json`, com `releaseDate` 2026-12-07; a política de
+  versão passa a exigir que flag e data andem juntas (lab: desligado + sem
+  data; release: ligado + data real).
+- Workflow `.github/workflows/forge-release.yml`: tag `v0.2.0-alpha.51` →
+  validação → build portátil → E2E empacotado → release **draft** (não
+  publicada). A publicação continua sendo ação explícita do dono.
+- Instalação e upgrade: `apps/forge/docs/RELEASE-INSTALL-UPGRADE.md`
+  (portátil sem assinatura, perfil em `%LOCALAPPDATA%\OrdaX\Forge`).
+- O gate "E2E físico de duas edições, instalação/reboot e distribuição"
+  segue não certificado integralmente; o instalador (NSIS) continua pendente.
 
 ## Evidências de migração
 
