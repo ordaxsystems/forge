@@ -11,7 +11,7 @@ const read=name=>fs.readFileSync(path.join(here,'..',name),'utf8');
 
 test('multichat coordination exposes claims and never an App-owned GPT dispatcher',()=>{
   const operations=new Set(ORCHESTRATOR_TOOLS.map(tool=>tool.operation));
-  for(const operation of ['work_claim','work_progress','work_memory_set','work_plan','work_list','work_get'])
+  for(const operation of ['work_claim','work_progress','work_memory_set','work_plan','work_plan_claim','work_list','work_get'])
     assert.ok(operations.has(operation),operation);
   for(const operation of ['work_send','forjador_send','proposal_send','work_parallel_launch']){
     assert.equal(operations.has(operation),false,operation);
@@ -23,6 +23,8 @@ test('service contains no child-worker launch loop or provider dispatch core',()
   const service=read('src/orchestrator-service.mjs');
   assert.doesNotMatch(service,/tickParallelDispatch|prepareParallelLaunch|dispatchCore|confirmAndSendProposal/);
   assert.doesNotMatch(service,/dispatch\(context,'work_send'|operation==='work_send'/);
+  assert.match(service,/operation==='work_plan_claim'/);
+  assert.match(service,/automaticDispatchAllowed:false/);
   assert.match(service,/\['work_claim','work_progress','work_memory_set'\]/);
 });
 

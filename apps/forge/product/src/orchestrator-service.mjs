@@ -806,6 +806,7 @@ export class OrchestratorService {
         :this.workClaims.memory(context,input);
       return this.finish(reserved.commandId,result);
     });
+    if(operation==='work_plan_claim')return this.claimPlanCandidates(context,input);
     if(operation==='work_repositories_set')return this.transaction(()=>{
       const dedicated=readDedicatedForgeProject(this.store);
       if(!dedicated||dedicated.projectId!==input.projectId)
@@ -2145,6 +2146,51 @@ export class OrchestratorService {
     return {state:task.status==='completed'?'completed':'awaiting_instruction',mayAutomaticallySend:false};
   }
 
+  // One Owner-authorized call claims the next dispatchable Task(s) from the
+  // live plan for the CALLING chat label only. The plan is recomputed inside
+  // the same transaction as the claims, so two chats racing for the same
+  // candidate cannot both take it: the atomic per-Task lease admits one
+  // holder and the other call simply finds that candidate gone from its own
+  // fresh plan. A skipped candidate is defensive only (plan and admission
+  // are read from the same transaction); it is reported, never taken by
+  // force. A claim reserves a Task; it never sends a GPT message, never
+  // starts another chat and never certifies an effect. Parallel GPT sends
+  // stay gated by explicit Owner authorization (automaticDispatchAllowed
+  // remains false); this only hands each parallel agent its own next Task.
+  claimPlanCandidates(context,input) {
+    return this.transaction(()=>{
+      const reserved=this.reserve(context,'work_plan_claim',input);
+      if(reserved.existing)return reserved.existing;
+      const maxParallel=input.maxParallel||4;
+      const count=Math.min(input.count||1,maxParallel);
+      const plan=this.projectPlan(input.projectId,maxParallel);
+      const claimed=[],skipped=[];
+      for(const taskId of plan.claimCandidates){
+        if(claimed.length>=count)break;
+        const before=this.workClaims.snapshot(input.projectId,taskId,context.workspaceSessionId);
+        const result=this.workClaims.claim(context,{action:'acquire',
+          projectId:input.projectId,taskId,chatLabel:input.chatLabel});
+        if(result.acquired)
+          claimed.push({taskId,claimToken:result.claimToken,
+            generation:result.claim.generation,claim:result.claim});
+        else skipped.push({taskId,
+          reason:result.status==='occupied'
+            ?(before?.chatLabel===input.chatLabel?'already_claimed_by_caller':'occupied')
+            :result.status==='blocked_unreconciled_effects'
+              ?'blocked_unreconciled_effects':'not_acquired',
+          claim:result.claim||null});
+      }
+      const refreshed=this.projectPlan(input.projectId,maxParallel);
+      return this.finish(reserved.commandId,{
+        schema:'ordax.forge.work-plan-claim/1',
+        projectId:input.projectId,chatLabel:input.chatLabel,
+        claimed:Object.freeze(claimed),skipped:Object.freeze(skipped),
+        plan:refreshed,automaticDispatchAllowed:false,providerMessagesSent:0,
+        externalEffectsVerified:false
+      });
+    });
+  }
+
   projectPlan(projectId,maxParallel=4) {
       // Query all scoped works: dependencies can span several orchestrators of
       // the SAME project. Never silently omit dependencies through pagination.
@@ -2192,7 +2238,15 @@ export class OrchestratorService {
       const blockedClaims=planning.workers.filter(work=>
         admissions.get(work.taskId).blockingUnresolvedReceipt).map(work=>work.taskId);
       const eligible=ready.filter(work=>!admissions.get(work.taskId).blocked).map(work=>work.taskId);
+      // The plan alone drives the UI progress view: each worker carries its
+      // live claim (holder, state, last progress) and its latest Run state,
+      // so no second work_list read is needed to show who holds what.
+      const runById=new Map(works.map(w=>[w.id,w]));
       return Object.freeze({...planning,
+        workers:Object.freeze(planning.workers.map(w=>Object.freeze({...w,
+          claim:this.workClaims.snapshot(projectId,w.taskId,sessionId),
+          latestRunStatus:runById.get(w.taskId)?.latest_run_status??null,
+          runningRuns:runById.get(w.taskId)?.running_runs??0}))),
         coordinationMode:'task_claims',
         claimCandidates:Object.freeze(eligible.slice(0,capacity)),
         claimOccupiedTaskIds:Object.freeze(occupied),

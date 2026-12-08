@@ -62,11 +62,15 @@ export function forgeTaskClaimAdmission(db,projectId,taskId){
     // untouched for audit and never replay it. Other uncertain receipts
     // (including a child with a PID) stay blocked.
     const exclusion=forgeTaskReceiptExclusion(db,taskId);
+    // Claim-coordination commands never count as unreconciled effects: their
+    // own running receipt (task-less while in flight) must not block the very
+    // claims they coordinate. work_plan_claim acquires the claims it plans,
+    // so it joins work_claim/work_progress/work_memory_set here.
     const unresolved=db.prepare(`SELECT 1 FROM lab_command_receipt_scope s
       JOIN lab_command_receipts c ON c.id=s.id
       WHERE s.project_id=? AND s.status IN ('running','uncertain')
       AND (s.task_id=? OR s.task_id IS NULL OR s.unknown_work_target=1)
-      AND s.operation NOT IN ('work_claim','work_progress','work_memory_set')
+      AND s.operation NOT IN ('work_claim','work_progress','work_memory_set','work_plan_claim')
       ${exclusion.sql} LIMIT 1`).get(projectId,taskId,...exclusion.args);
     return {schema: 'ordax.forge.task-claim-admission/1',projectId,taskId,
       source: 'canonical_sqlite_task_claim_policy',
