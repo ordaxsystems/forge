@@ -31,7 +31,7 @@
       <dl class="rail-health" id="railHealth">
         <div><dt>Host</dt><dd id="healthHost" data-tone="muted">verificando</dd></div>
         <div><dt>Gateway GPT</dt><dd id="healthGateway" data-tone="muted">verificando</dd></div>
-        <div><dt>Projetos ativos</dt><dd id="healthActive" data-tone="muted">—</dd></div>
+        <div><dt>Trabalhando agora</dt><dd id="healthActive" data-tone="muted">—</dd></div>
       </dl>
     </nav>
 
@@ -60,10 +60,12 @@
           <div class="kpi"><span>Projetos</span><strong id="kpiProjects">—</strong></div>
           <div class="kpi"><span>Trabalhando</span><strong id="kpiWorking" data-tone="accent">—</strong></div>
           <div class="kpi"><span>Esperando você</span><strong id="kpiWaiting" data-tone="warn">—</strong></div>
+          <div class="kpi"><span>Parados</span><strong id="kpiStalled" data-tone="muted">—</strong></div>
           <div class="kpi"><span>Gateway GPT</span><strong id="kpiGateway">—</strong></div>
         </div>
+        <p class="read-warning" id="overviewUnread" role="status" hidden>Sem conexão com o Forge: não dá para saber o estado dos projetos agora. <button class="button" type="button" data-reconnect>Reconectar</button></p>
         <div class="cards" id="projectCards" aria-live="polite"></div>
-        <p class="empty" id="overviewEmpty" hidden>Nenhum projeto ainda. Crie o primeiro em <a href="./ui.html#projectSetup">Novo projeto</a>.</p>
+        <p class="empty" id="overviewEmpty" hidden>Nenhum projeto ainda.<span id="overviewEmptyCreate"> Crie o primeiro em <a href="./ui.html#projectSetup">Novo projeto</a>.</span></p>
       </section>
 
       <section class="project" id="project" aria-labelledby="projectTitle" hidden>
@@ -74,6 +76,8 @@
             <span class="state-pill" id="projectState" data-tone="muted">—</span>
           </div>
           <p class="project-task" id="projectTask">Sem Task ativa.</p>
+          <ol class="pulse" id="projectPulse" aria-label="Estado agora: Forge, IA e projeto" aria-live="polite"></ol>
+          <section class="attention" id="projectAttention" aria-label="Precisa de atenção" hidden></section>
         </header>
 
         <div class="workspace">
@@ -100,6 +104,7 @@
                 <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M8 21h8"/></svg>
                 <strong id="viewEmptyTitle">Preview desligado</strong>
                 <p id="viewEmptyText">Lendo o estado do preview…</p>
+                <div class="view-empty-actions" id="viewEmptyActions"></div>
               </div>
               <div class="view-live" id="viewLive" hidden>
                 <div class="view-frame" id="viewFrame"><iframe id="viewIframe" title="Projeto em execução" sandbox="allow-scripts allow-same-origin" referrerpolicy="no-referrer"></iframe></div>
@@ -112,9 +117,10 @@
             <div class="tabs" role="tablist" aria-label="Painel do projeto">
               <button type="button" role="tab" aria-selected="true" data-side="activity">Atividade</button>
               <button type="button" role="tab" aria-selected="false" data-side="conversation">Conversa</button>
-              <button type="button" role="tab" aria-selected="false" data-side="tasks">Tasks</button>
+              <button type="button" role="tab" aria-selected="false" data-side="tasks">Tasks <span class="tab-count" id="tasksCount"></span></button>
             </div>
             <div class="side-panel" data-panel="activity">
+              <div class="feed-live" id="feedLive" data-tone="muted"><i aria-hidden="true"></i><span id="feedLiveLabel">Conectando…</span><small id="feedLiveDetail"></small></div>
               <ol class="feed" id="activityFeed" aria-live="polite"></ol>
               <p class="empty" id="activityEmpty" hidden>Nenhuma atividade registrada ainda.</p>
             </div>
@@ -159,6 +165,7 @@
   <div class="notice" id="hostBrowserOfflineNotice" role="alert" hidden>
     <strong id="hostBrowserOfflineTitle">Host desconectado</strong>
     <p id="hostBrowserOfflineMessage"></p>
+    <button class="button" type="button" data-reconnect>Reconectar</button>
   </div>
 
   <dialog id="hostBrowserConfirmation" class="confirm">

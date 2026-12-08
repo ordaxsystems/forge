@@ -4,7 +4,8 @@
 // datum shown comes from window.ordax (Host bridge or Electron preload).
 import {
   VIEWPORTS, PROJECT_STATES, parseRoute, routeFor, projectCard, overviewTotals, activityFeed,
-  activeTask, gatewayState, previewState, relativeTime, clockTime, isProjectId
+  activeTask, gatewayState, previewState, relativeTime, clockTime, isProjectId,
+  groupFeed, projectIssues, pulseSegments
 } from './studio-model.mjs';
 import {settleRead} from './studio-async.mjs';
 
@@ -50,6 +51,11 @@ const state = {
   viewport: loadPrefs().viewport || 'fluid',
   loading: false,
   lastLoadedAt: null,
+  // True only after a successful canonical read; a failed refresh keeps the
+  // last data visible but marked stale instead of showing "0 projects".
+  readOk: false,
+  hostOnline: false,
+  attempted: false,
   previewKey: null
 };
 
@@ -69,16 +75,25 @@ async function loadAll() {
   try {
     const [status, list] = await Promise.all([settle(call('status')), settle(call('projects_list'))]);
     state.status = status?.__error ? null : status;
-    state.projects = Array.isArray(list?.projects) ? list.projects.filter(project => isProjectId(project.id)) : [];
+    state.hostOnline = Boolean(state.status);
+    if (list?.__error || !Array.isArray(list?.projects)) {
+      // Keep what was last read; never turn a failed read into "no projects".
+      setStatus(state.readOk ? 'Sem conexão · mostrando a última leitura de ' + clockTime(state.lastLoadedAt)
+        : 'Sem conexão com o Forge');
+      return;
+    }
+    state.projects = list.projects.filter(project => isProjectId(project.id));
     const activities = await Promise.all(state.projects.map(project =>
       settle(call('project_activity', {projectId: project.id})).then(result => [project.id, result])));
-    state.activity = new Map(activities.filter(([, result]) => !result?.__error));
+    for (const [projectId, result] of activities) if (!result?.__error) state.activity.set(projectId, result);
     const current = state.route.projectId;
     if (current && state.projects.some(project => project.id === current)) await loadProject(current);
+    state.readOk = true;
     state.lastLoadedAt = new Date().toISOString();
     setStatus(state.projects.length + ' projeto(s) · leitura canônica do Forge');
   } finally {
     state.loading = false;
+    state.attempted = true;
     render();
   }
 }
@@ -304,6 +319,13 @@ function render() {
   $('#project').hidden = !projectExists;
   if (projectExists) $('#overviewLink').removeAttribute('aria-current');
   else $('#overviewLink').setAttribute('aria-current', 'page');
+  // A dedicated edition holds exactly one project and cannot create another:
+  // never offer a "Novo projeto" button that the architecture forbids.
+  const dedicated = state.status?.projectScope?.mode === 'dedicated';
+  for (const id of ['railNewProject', 'topbarNewProject']) { const node = $('#' + id); if (node) node.hidden = dedicated; }
+  const createHint = $('#overviewEmptyCreate');
+  if (createHint) createHint.hidden = dedicated;
+  studio.dataset.stale = String(state.readOk && !state.hostOnline);
   renderHealth();
   renderRail();
   if (!$('#overview').hidden) renderOverview();
@@ -328,7 +350,7 @@ function renderHealth() {
   gatewayNode.title = gateway.detail || '';
   const totals = overviewTotals(cards());
   const active = $('#healthActive');
-  active.textContent = totals.working + ' de ' + totals.projects;
+  active.textContent = state.readOk ? totals.working + ' de ' + totals.projects : '—';
   active.dataset.tone = totals.working ? 'accent' : 'muted';
 }
 
@@ -338,7 +360,8 @@ function renderRail() {
   const items = cards().filter(card => !filter || card.name.toLowerCase().includes(filter));
   list.replaceChildren(...items.map(card => {
     const current = state.route.view === 'project' && state.route.projectId === card.id;
-    const sub = card.state === 'working' && card.task ? card.task.title : card.stateLabel;
+    const sub = card.state === 'working' && card.task ? card.task.title
+      : card.state === 'acting' && card.pulse.ago ? 'Em atividade · ' + card.pulse.ago : card.stateLabel;
     return el('li', {}, [el('a', {
       class: 'rail-project', href: routeFor('project', card.id), 'aria-current': current ? 'page' : null,
       title: card.name + ' — ' + card.stateLabel
@@ -357,30 +380,47 @@ function renderOverview() {
   document.title = 'Painel geral · Forge';
   const all = cards();
   const totals = overviewTotals(all);
-  $('#kpiProjects').textContent = String(totals.projects);
-  $('#kpiWorking').textContent = String(totals.working);
-  $('#kpiWaiting').textContent = String(totals.waiting);
+  const known = state.readOk;
+  $('#kpiProjects').textContent = known ? String(totals.projects) : '—';
+  $('#kpiWorking').textContent = known ? String(totals.working) : '—';
+  $('#kpiWaiting').textContent = known ? String(totals.waiting) : '—';
+  const kpiStalled = $('#kpiStalled');
+  kpiStalled.textContent = known ? String(totals.stalled) : '—';
+  kpiStalled.dataset.tone = totals.stalled ? 'danger' : 'muted';
   const gateway = gatewayState(state.status);
   const kpiGateway = $('#kpiGateway');
-  kpiGateway.textContent = gateway.label;
+  kpiGateway.textContent = state.status ? gateway.label : '—';
   kpiGateway.dataset.tone = gateway.tone;
-  $('#overviewEmpty').hidden = all.length > 0 || !state.lastLoadedAt;
-  $('#projectCards').replaceChildren(...all.map(card => el('a', {
-    class: 'card', href: routeFor('project', card.id), 'data-tone': card.tone
-  }, [
+  $('#overviewUnread').hidden = state.hostOnline || !state.attempted;
+  $('#overviewEmpty').hidden = all.length > 0 || !known;
+  $('#projectCards').replaceChildren(...all.map(card => {
+    const issue = projectIssues({projectId: card.id, projectName: card.name, status: state.status,
+      activity: state.activity.get(card.id) || null, preview: state.preview.get(card.id) || null})
+      .find(item => item.tone !== 'muted');
+    const pulseLine = card.pulse.line
+      ? [card.pulse.actor || card.pulse.line.actor, card.pulse.line.verb, card.pulse.line.object || card.pulse.line.text]
+        .filter(Boolean).join(' ') : '';
+    return el('a', {class: 'card', href: routeFor('project', card.id), 'data-tone': card.tone}, [
     el('div', {class: 'card-head'}, [
       el('span', {class: 'avatar', style: '--hue:' + card.hue, 'aria-hidden': 'true', text: card.initials}),
       el('h2', {text: card.name}),
       el('span', {class: 'state-pill', 'data-tone': card.tone, text: card.stateLabel})
     ]),
+    el('div', {class: 'card-pulse', 'data-live': String(card.pulse.live)}, [
+      el('i', {'aria-hidden': 'true'}),
+      el('span', {text: pulseLine ? 'Última ação: ' + pulseLine : 'Nenhuma ação registrada ainda.'}),
+      card.pulse.ago ? el('time', {datetime: card.pulse.at, text: card.pulse.ago}) : null
+    ]),
     el('div', {class: 'card-task', text: card.task ? 'Task: ' + card.task.title : 'Nenhuma Task em andamento.'}),
+    issue ? el('div', {class: 'card-issue', 'data-tone': issue.tone, text: issue.title + ' — abrir para resolver'}) : null,
     card.pendingNotes ? el('div', {class: 'card-note', text: card.pendingNotes + ' nota(s) sua(s) aguardando resposta da IA'}) : null,
     card.objective ? el('div', {class: 'card-objective', text: card.objective}) : null,
     el('div', {class: 'card-meta'}, [
       el('span', {text: card.taskCount === 1 ? '1 Task' : card.taskCount + ' Tasks'}),
       el('span', {text: card.lastActivity ? 'última atividade ' + card.lastActivity : 'sem atividade'})
     ])
-  ])));
+  ]);
+  }));
 }
 
 function renderProject(projectId) {
@@ -400,8 +440,96 @@ function renderProject(projectId) {
     ? (task.state === 'active' ? 'Task ativa: ' : 'Última Task: ') + task.title +
       (task.lastActivityAt ? ' · ' + relativeTime(task.lastActivityAt) : '')
     : 'Sem Task ativa.';
+  renderPulse(projectId, activity);
+  renderAttention(projectId, card.name, activity);
   renderSide(projectId, activity);
   renderView(projectId);
+}
+
+// Pen (Forge) · hand (AI) · paper (project): the answer to "is it working?"
+// at a glance, each part with its own honest state.
+function renderPulse(projectId, activity) {
+  const segments = pulseSegments({hostOnline: state.attempted ? state.hostOnline : null, status: state.status, activity,
+    preview: state.preview.get(projectId) || null, projectId});
+  const parts = [['pen', 'Caneta', 'Forge'], ['hand', 'Mão', 'IA'], ['paper', 'Papel', 'Projeto']];
+  $('#projectPulse').replaceChildren(...parts.map(([key, metaphor, name]) => {
+    const segment = segments[key];
+    return el('li', {class: 'pulse-part', 'data-part': key, 'data-tone': segment.tone}, [
+      el('span', {class: 'pulse-name'}, [el('i', {'aria-hidden': 'true'}), el('span', {text: name}),
+        el('small', {text: metaphor})]),
+      el('strong', {text: segment.label}),
+      segment.detail ? el('span', {class: 'pulse-detail', title: segment.detail, text: segment.detail}) : null
+    ]);
+  }));
+}
+
+function renderAttention(projectId, projectName, activity) {
+  const all = projectIssues({projectId, projectName, status: state.status, activity,
+    preview: state.preview.get(projectId) || null});
+  // The preview problem is shown where it happens: inside the empty preview.
+  const previewIssue = all.find(issue => issue.id === 'preview') || null;
+  $('#viewEmptyActions').replaceChildren(...(previewIssue ? previewIssue.actions.map(action => issueButton(action)) : []));
+  if (previewIssue) {
+    $('#viewEmptyTitle').textContent = previewIssue.title;
+    $('#viewEmptyText').textContent = previewIssue.reason;
+  }
+  const issues = all.filter(issue => issue.id !== 'preview');
+  const section = $('#projectAttention');
+  section.hidden = issues.length === 0;
+  section.replaceChildren(...issues.map(issue => el('article', {class: 'issue', 'data-tone': issue.tone, 'data-issue': issue.id}, [
+    el('div', {class: 'issue-copy'}, [el('strong', {text: issue.title}), el('p', {text: issue.reason})]),
+    el('div', {class: 'issue-actions'}, issue.actions.map(action => issueButton(action)))
+  ])));
+}
+
+function issueButton(action) {
+  if (action.kind === 'link') return el('a', {class: 'button', href: action.href, text: action.label});
+  const button = el('button', {class: 'button', type: 'button', text: action.label});
+  if (action.kind === 'copy') button.classList.add('primary');
+  button.addEventListener('click', () => { void runIssueAction(action, button); });
+  return button;
+}
+
+async function copyText(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    const area = el('textarea', {class: 'copy-buffer', readonly: true, 'aria-hidden': 'true'});
+    area.value = text;
+    document.body.append(area);
+    area.select();
+    let copied = false;
+    try { copied = document.execCommand('copy'); } catch {}
+    area.remove();
+    return copied;
+  }
+}
+
+// Each action stays within the passive UI: copy the request for the AI, open
+// a tab, or read again. The AI (MCP) keeps every claim and write authority.
+async function runIssueAction(action, button) {
+  if (action.kind === 'copy') {
+    const label = action.label;
+    const copied = await copyText(action.text);
+    button.textContent = copied ? 'Copiado — cole para a IA' : 'Não deu para copiar';
+    button.title = action.text;
+    setTimeout(() => { button.textContent = label; }, 2600);
+    return;
+  }
+  if (action.kind === 'tab') {
+    state.side = action.tab;
+    savePrefs({side: state.side});
+    render();
+    $('.side')?.scrollIntoView({behavior: 'smooth', block: 'start'});
+    return;
+  }
+  if (action.kind === 'refresh') {
+    const projectId = state.route.projectId;
+    button.disabled = true;
+    try { if (projectId) { state.previewKey = null; await loadProject(projectId); } await loadAll(); }
+    finally { button.disabled = false; render(); }
+  }
 }
 
 function renderPilot(projectId, task) {
@@ -469,33 +597,92 @@ function renderPilot(projectId, task) {
     ' · revisão periódica: ' + periodic + budget + (task ? ' · Task: ' + task.title : '');
 }
 
-// Full raw result of one feed entry, only when it adds to the summary line.
-// The panel shows `entry.summary`; the JSON blob lives behind "Ver detalhe".
-function entryDetail(entry) {
+// Technical detail of one feed row, only when expanded: operation, full
+// target, Task and the raw result. The row itself stays one human line.
+function entryDetail(entry, line) {
   const detail = entry.detail || entry.text || '';
-  if (!detail || detail === entry.summary || detail === entry.operation || detail === entry.target) return null;
+  const members = entry.members || [entry];
+  const facts = [
+    entry.operation ? ['Operação', entry.operation] : null,
+    entry.ingress ? ['Entrada', entry.ingress] : null,
+    entry.taskTitle ? ['Task', entry.taskTitle] : null,
+    entry.outcome ? ['Resultado', entry.outcome] : null
+  ].filter(Boolean);
+  const targets = members.map(member => member.target).filter(Boolean);
+  const showRaw = detail && detail !== entry.summary && detail !== entry.operation && detail !== entry.target &&
+    detail !== entry.line?.text;
+  if (!facts.length && !targets.length && !showRaw) return null;
   return el('details', {class: 'entry-detail'}, [
-    el('summary', {text: 'Ver detalhe'}),
-    el('pre', {text: detail})
+    el('summary', {title: 'Ver detalhes técnicos'}, [line]),
+    facts.length ? el('dl', {}, facts.flatMap(([term, value]) => [el('dt', {text: term}), el('dd', {text: value})])) : null,
+    targets.length ? el('ul', {class: 'entry-targets'}, targets.map(target => el('li', {class: 'mono', text: target}))) : null,
+    showRaw ? el('pre', {text: detail}) : null
   ]);
 }
+
+function dayLabel(iso) {
+  const at = new Date(iso || '');
+  if (!Number.isFinite(at.getTime())) return '';
+  const today = new Date();
+  const start = date => new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
+  const diff = Math.round((start(today) - start(at)) / 86400000);
+  if (diff === 0) return 'Hoje';
+  if (diff === 1) return 'Ontem';
+  return String(at.getDate()).padStart(2, '0') + '/' + String(at.getMonth() + 1).padStart(2, '0');
+}
+
+// One line per action: "GPT editou App.tsx e mais 2". Written progress keeps
+// its own first line. Failures are marked, never hidden.
+function feedRow(entry) {
+  const line = entry.line || {};
+  const extra = entry.count > 1 ? (line.object ? ' e mais ' + (entry.count - 1) : ' (' + entry.count + '×)') : '';
+  const title = entry.kind === 'action'
+    ? [entry.ingress, entry.operation, entry.target].filter(Boolean).join(' · ')
+    : entry.summary || entry.text;
+  const lineNode = el('div', {class: 'entry-line', title}, [
+        line.actor ? el('span', {class: 'entry-actor', text: line.actor}) : null,
+        entry.kind !== 'action' ? el('span', {class: 'entry-kind', text: line.verb}) : null,
+        entry.kind === 'action' ? el('span', {class: 'entry-verb', text: line.verb}) : null,
+        line.object ? el('strong', {class: 'entry-object', text: line.object}) : null,
+        extra ? el('span', {class: 'entry-more', text: extra}) : null,
+        line.text ? el('span', {class: 'entry-text', text: line.text}) : null,
+        line.failed ? el('span', {class: 'entry-badge', text: 'falhou'}) : null
+      ]);
+  return el('li', {'data-kind': entry.kind, 'data-outcome': entry.outcome || null, 'data-failed': String(Boolean(line.failed))}, [
+    el('time', {datetime: entry.at || null, text: entry.time}),
+    el('div', {class: 'entry'}, [entryDetail(entry, lineNode) || lineNode])
+  ]);
+}
+
+function renderFeedLive() {
+  const box = $('#feedLive');
+  const online = state.hostOnline;
+  box.dataset.tone = online ? 'accent' : state.attempted ? 'danger' : 'muted';
+  $('#feedLiveLabel').textContent = online ? 'Ao vivo' : state.attempted ? 'Desconectado' : 'Conectando…';
+  $('#feedLiveDetail').textContent = online
+    ? 'cada ação aparece aqui assim que é gravada' + (state.lastLoadedAt ? ' · lido ' + clockTime(state.lastLoadedAt) : '')
+    : state.lastLoadedAt ? 'última leitura ' + clockTime(state.lastLoadedAt) : '';
+}
+
+const TASK_STATE_LABELS = {active: 'em andamento', expired: 'reserva expirada', idle: 'parada'};
 
 function renderSide(projectId, activity) {
   for (const button of $$('[data-side]')) button.setAttribute('aria-selected', String(button.dataset.side === state.side));
   for (const panel of $$('[data-panel]')) panel.hidden = panel.dataset.panel !== state.side;
   const feed = activityFeed(activity, 60);
   $('#activityEmpty').hidden = feed.length > 0;
-  $('#activityFeed').replaceChildren(...feed.map(entry => el('li', {'data-kind': entry.kind, 'data-outcome': entry.outcome || null}, [
-    el('time', {datetime: entry.at || null, text: entry.time}),
-    el('div', {}, [
-      el('div', {class: 'entry-head'}, [
-        el('span', {class: 'entry-kind', text: entry.kindLabel + (entry.ingress ? ' · ' + entry.ingress : '')}),
-        entry.operation ? el('span', {class: 'entry-op', text: entry.operation}) : null
-      ]),
-      el('div', {class: 'entry-summary', text: entry.summary || entry.text}),
-      entryDetail(entry)
-    ])
-  ])));
+  renderFeedLive();
+  const rows = [];
+  let day = null;
+  for (const entry of groupFeed(feed)) {
+    const label = dayLabel(entry.at);
+    if (label && label !== day) {
+      day = label;
+      rows.push(el('li', {class: 'feed-day', 'aria-hidden': 'true', text: label}));
+    }
+    rows.push(feedRow(entry));
+  }
+  $('#activityFeed').replaceChildren(...rows);
   const gateway = gatewayState(state.status);
   const convGateway = $('#convGateway');
   convGateway.textContent = gateway.label;
@@ -514,13 +701,17 @@ function renderSide(projectId, activity) {
   const tasks = Array.isArray(activity?.tasks) ? activity.tasks : [];
   const taskState = new Map(tasks.map(item => [item.taskId, item.state]));
   $('#tasksEmpty').hidden = works.length > 0;
-  $('#taskList').replaceChildren(...works.map(work => el('li', {'data-state': taskState.get(work.id) || 'idle'}, [
-    el('strong', {text: work.title || work.id}),
-    el('div', {class: 'task-meta'}, [
-      el('span', {text: taskState.get(work.id) === 'active' ? 'em andamento' : work.latest_run_status || work.status || '—'}),
-      el('span', {text: relativeTime(work.updated_at)})
-    ])
-  ])));
+  $('#tasksCount').textContent = works.length ? String(works.length) : '';
+  $('#taskList').replaceChildren(...works.map(work => {
+    const current = taskState.get(work.id) || 'idle';
+    return el('li', {'data-state': current}, [
+      el('strong', {text: work.title || work.id}),
+      el('div', {class: 'task-meta'}, [
+        el('span', {class: 'task-state', text: current !== 'idle' ? TASK_STATE_LABELS[current] : work.latest_run_status || work.status || TASK_STATE_LABELS.idle}),
+        el('span', {text: relativeTime(work.updated_at)})
+      ])
+    ]);
+  }));
 }
 
 function viewportWidth() {
@@ -544,8 +735,10 @@ function renderView(projectId) {
   const preview = state.preview.get(projectId) || previewState(null, projectId);
   const live = preview.live === true;
   $('#viewEmpty').hidden = live;
-  $('#viewEmptyTitle').textContent = preview.reason === 'forge_preview_no_live_process' ? 'Preview desligado' : 'Preview indisponível';
-  $('#viewEmptyText').textContent = live ? '' : preview.message || '';
+  if (!$('#viewEmptyActions').childElementCount) {
+    $('#viewEmptyTitle').textContent = preview.reason === 'forge_preview_no_live_process' ? 'Preview desligado' : 'Preview indisponível';
+    $('#viewEmptyText').textContent = live ? '' : preview.message || '';
+  }
   $('#viewProof').textContent = live ? 'processo verificado · porta ' + preview.port : '';
   $('#viewReload').disabled = !live;
   $('#viewLive').hidden = !live || state.viewMode !== 'live';
@@ -643,6 +836,9 @@ function bind() {
     render();
   });
   $('#openChat').addEventListener('click', () => { void settle(state.api.setChatVisible(true)); });
+  // Reconnect = reopen this same local address: the Host bridge opens a new
+  // session on load. No retry of any earlier request is made.
+  for (const button of $$('[data-reconnect]')) button.addEventListener('click', () => location.reload());
 }
 
 async function boot() {
