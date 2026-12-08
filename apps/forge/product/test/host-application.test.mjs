@@ -200,3 +200,23 @@ test('Host application waits for process-tree shutdown before closing its canoni
   assert.equal(completed,true);
   assert.deepEqual(result,{requested:2,stopped:2,unconfirmed:0});
 });
+
+test('Host status exposes the event-loop lag monitor and close stops it',async t=>{
+  const root=await fs.mkdtemp(path.join(os.tmpdir(),'ordax-host-event-loop-'));
+  const application=createHostApplication({productRoot,dataRoot:path.join(root,'profile'),environment:{}});
+  t.after(async()=>{await application.close().catch(()=>{});await fs.rm(root,{recursive:true,force:true});});
+  const invoke=(channel,args=[])=>application.invoke('test',channel,args,{session:'test-host-session'});
+  const lag=application.eventLoopLagStatus();
+  assert.equal(lag.schema,'forge.event-loop-lag/1');
+  assert.equal(lag.running,true);
+  assert.equal(lag.intervalMs,1000);
+  assert.equal(lag.thresholdMs,5000);
+  assert.equal(Number.isSafeInteger(lag.samples),true);
+  assert.equal(Number.isSafeInteger(lag.maxLagMs),true);
+  assert.equal(lag.maxLagMs>=0,true);
+  const status=await invoke('ordax:orchestrator:invoke',[{operation:'status',input:{}}]);
+  assert.equal(status.eventLoop.schema,'forge.event-loop-lag/1');
+  assert.equal(status.eventLoop.running,true);
+  await application.close();
+  assert.equal(application.eventLoopLagStatus().running,false);
+});
