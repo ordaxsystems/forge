@@ -46,9 +46,10 @@ test('host_health and work_watch are published read-only operations inside the 1
   }
   assert.ok(FORGE_NODE_REMOTE_MCP_OPERATIONS.includes('host_health'));
   assert.ok(FORGE_NODE_REMOTE_MCP_OPERATIONS.includes('work_watch'));
+  assert.ok(FORGE_NODE_REMOTE_MCP_OPERATIONS.includes('work_plan_claim'),'Node remote surface advertises work_plan_claim');
   assert.ok(FORGE_NODE_EDITION_OWNER_REMOTE_MCP_OPERATIONS.includes('host_health'));
   assert.ok(FORGE_NODE_EDITION_OWNER_REMOTE_MCP_OPERATIONS.includes('work_watch'));
-  assert.equal(FORGE_NODE_EDITION_OWNER_REMOTE_MCP_OPERATIONS.length,69);
+  assert.equal(FORGE_NODE_EDITION_OWNER_REMOTE_MCP_OPERATIONS.length,70);
   assert.ok(FORGE_NODE_EDITION_OWNER_REMOTE_MCP_OPERATIONS.length<=FORGE_REMOTE_MCP_MAX_TOOLS);
 });
 
