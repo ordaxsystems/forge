@@ -14,12 +14,12 @@ assert.match(source.commit,/^[0-9a-f]{40}$/);
 assert.equal(source.repository,'ordaxsystems/ordax-flow');
 assert.match(source.sourceVersion,/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/);
 assert.notEqual(current.version,source.sourceVersion,'lab_version_cannot_equal_frozen_gratis');
-assert.equal(source.distributionEnabled,false,'source_lab_must_remain_private');
+assert.equal(source.distributionEnabled,true,'distribution_must_be_enabled_for_release');
 assert.equal(source.modelSupervisorEnabled,false,'supervisor_off_by_default');
 assert.equal(source.externalUserIngressEnabled,false,'external_ingress_off_by_default');
 
 process.stdout.write(
   PRODUCT_NAME+' '+current.version+' ('+current.channel+')\n'+
   'Pinned Flow/Gratis '+source.sourceVersion+' @ '+source.commit+'\n'+
-  'Distribution: disabled\n'
+  'Distribution: enabled ('+current.releaseDate+')\n'
 );

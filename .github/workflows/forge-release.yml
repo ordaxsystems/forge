@@ -1,0 +1,139 @@
+name: OrdaX Forge — Release (draft)
+
+# First distributed release: 0.2.0-alpha.51.
+# A tag push builds the portable Windows artifact, re-runs the packaged
+# orchestration E2E against it, and creates a DRAFT GitHub release with
+# the artifact and its checksums. Drafts are never made public by this
+# workflow: publishing stays an explicit Owner action on the release page.
+# workflow_dispatch builds and validates the same artifact without
+# creating any release (dry run).
+
+on:
+  push:
+    tags:
+      - 'v0.2.0-alpha.*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  draft-release:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - name: Checkout release ref without storing credentials
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: Node 24
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+
+      - name: Verify tag matches the canonical product version
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $version = (Get-Content -LiteralPath 'apps/forge/product-version.json' -Raw | ConvertFrom-Json).version
+          $expected = "v$version"
+          $tag = if ($env:GITHUB_REF_TYPE -eq 'tag') { $env:GITHUB_REF_NAME } else { $expected }
+          if ($tag -ne $expected) { throw "release_tag_mismatch: tag=$tag expected=$expected" }
+          "RELEASE_TAG=$tag" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "RELEASE_VERSION=$version" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Verify canonical version and distribution flag
+        run: npm run version:check --prefix apps/forge
+
+      - name: Clean-install and validate owned product on Windows
+        shell: pwsh
+        run: |
+          npm ci --prefix apps/forge/product
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          npm run validate --prefix apps/forge/product
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Build portable Windows release artifact
+        shell: pwsh
+        run: |
+          npm run build:win --prefix apps/forge/product
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Exercise native project forms and MCP on the packaged App
+        shell: pwsh
+        run: |
+          node apps/forge/product/scripts/run-packaged-orchestration-e2e.cjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Write release checksums and build receipt
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $dist = 'apps/forge/product/dist'
+          $candidates = @(Get-ChildItem -LiteralPath $dist -File -Filter 'OrdaX-Forge-*.exe')
+          if ($candidates.Count -ne 1) { throw 'release_portable_candidate_not_unique' }
+          $file = $candidates[0]
+          if ($file.Name -ne "OrdaX-Forge-$env:RELEASE_VERSION.exe") { throw 'release_portable_name_mismatch' }
+          $packagedProofFile = Join-Path $dist 'orchestrator-packaged-proof.json'
+          if (-not (Test-Path -LiteralPath $packagedProofFile)) { throw 'release_packaged_identity_missing' }
+          $packagedProof = Get-Content -LiteralPath $packagedProofFile -Raw | ConvertFrom-Json
+          if ($packagedProof.schema -ne 'ordax.lab.packaged-runtime-proof.v1' -or
+              $packagedProof.status -ne 'verified' -or
+              $packagedProof.sourceCommit -ne $env:GITHUB_SHA -or
+              $packagedProof.contentDigest -notmatch '^[a-f0-9]{64}$' -or
+              $packagedProof.fileCount -lt 30) { throw 'release_packaged_identity_invalid' }
+          $sha = (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+          $manifest = [ordered]@{
+            schema = 'ordax.forge.release.v1'
+            version = $env:RELEASE_VERSION
+            tag = $env:RELEASE_TAG
+            channel = 'alpha'
+            build_type = 'unsigned_portable'
+            workflow_run_id = $env:GITHUB_RUN_ID
+            checkout_sha = $env:GITHUB_SHA
+            file = $file.Name
+            sha256 = $sha
+            app_id = 'br.com.ordax.forge'
+            runtime_source_commit = $packagedProof.sourceCommit
+            runtime_content_digest = $packagedProof.contentDigest
+            packaged_asar_sha256 = $packagedProof.asarSha256
+          }
+          $manifest | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $dist 'forge-release.json') -Encoding utf8
+          "$sha  $($file.Name)" | Set-Content -LiteralPath (Join-Path $dist 'SHA256SUMS.txt') -Encoding utf8
+
+      - name: Create draft GitHub release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $dist = 'apps/forge/product/dist'
+          $notes = "OrdaX Forge $env:RELEASE_VERSION (alpha) — primeira build distribuida.`n`n" +
+            "Executavel portatil Windows x64, sem assinatura. Sem instalador, sem direitos de admin.`n" +
+            "Instalacao e upgrade: apps/forge/docs/RELEASE-INSTALL-UPGRADE.md neste repositorio.`n`n" +
+            "Confira o download antes de executar:`n" +
+            "Get-FileHash OrdaX-Forge-$env:RELEASE_VERSION.exe -Algorithm SHA256`n" +
+            "e compare com SHA256SUMS.txt.`n`n" +
+            "Limites conhecidos desta alpha: sem assinatura (o SmartScreen do Windows vai avisar), " +
+            "sem atualizacao automatica (baixe a proxima release manualmente), perfil local unico, " +
+            "supervisor de modelo e ingresso externo de usuarios seguem desligados."
+          gh release create $env:RELEASE_TAG --draft --title "OrdaX Forge $env:RELEASE_VERSION (alpha)" --notes $notes `
+            "$dist/OrdaX-Forge-$env:RELEASE_VERSION.exe" `
+            "$dist/SHA256SUMS.txt" `
+            "$dist/forge-release.json" `
+            "$dist/orchestrator-packaged-proof.json"
+
+      - name: Upload release candidate (dispatch dry run)
+        if: github.ref_type != 'tag'
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: ordax-forge-release-dry-run-${{ github.sha }}
+          path: |
+            apps/forge/product/dist/OrdaX-Forge-*.exe
+            apps/forge/product/dist/SHA256SUMS.txt
+            apps/forge/product/dist/forge-release.json
+            apps/forge/product/dist/orchestrator-packaged-proof.json
+          retention-days: 3
+          if-no-files-found: error

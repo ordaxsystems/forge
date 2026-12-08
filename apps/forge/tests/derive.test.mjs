@@ -27,11 +27,11 @@ const main = [
 const worker = "this.partition = process.env.ORDAX_CHATGPT_PARTITION || 'persist:ordax-gratis-chatgpt';";
 const html = '<title>OrdaX Gratis</title><p>Gratis • memória local</p>';
 
-test('source pin and disabled promotion flags are explicit', () => {
+test('source pin and promotion flags are explicit', () => {
   assert.match(lock.commit, /^[a-f0-9]{40}$/);
   assert.equal(lock.repository, 'ordaxsystems/ordax-flow');
   assert.equal(lock.targetIdentity.appId, 'br.com.ordax.forge');
-  assert.equal(lock.distributionEnabled, false);
+  assert.equal(lock.distributionEnabled, true);
   assert.equal(lock.modelSupervisorEnabled, false);
   assert.equal(lock.externalUserIngressEnabled, false);
 });

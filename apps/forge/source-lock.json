@@ -34,7 +34,7 @@
     "persist:ordax-gratis-chatgpt",
     "ordax-gratis.sqlite"
   ],
-  "distributionEnabled": false,
+  "distributionEnabled": true,
   "modelSupervisorEnabled": false,
   "externalUserIngressEnabled": false,
   "sourceVersion": "0.4.12"
