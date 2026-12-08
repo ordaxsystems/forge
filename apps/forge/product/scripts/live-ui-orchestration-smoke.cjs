@@ -22,6 +22,7 @@ const scenarioReasons=new Set([
 let phase='startup';
 let scenarioFailurePhase=null;
 let cleanupFailurePhase=null;
+let lastEvaluationDetail=null;
 (async()=>{
   const {ORCHESTRATOR_TOOLS}=await import('../src/forge-contract.mjs');
   const {FORGE_APP_LOOPBACK_MCP_OPERATIONS}=await import('../src/forge-loopback-mcp.mjs');
@@ -31,7 +32,6 @@ let cleanupFailurePhase=null;
   let sequence=0;
   const pending=new Map();
   let successReport=null;
-  let lastEvaluationDetail=null;
   const evaluate=expression=>new Promise((resolve,reject)=>{
     const id=++sequence;
     const timer=setTimeout(()=>{pending.delete(id);reject(Error('app_evaluation_timeout'));},20000);
@@ -307,7 +307,7 @@ let cleanupFailurePhase=null;
       // separately by forge-loopback-mcp.test.mjs and its capability-filter checks.
       expectedToolCount:ORCHESTRATOR_TOOLS.length,
       ownerLoopbackToolCount:FORGE_APP_LOOPBACK_MCP_OPERATIONS.length,
-      expectedOwnerLoopbackToolCount:93,
+      expectedOwnerLoopbackToolCount:95,
       continuationAvailable:summary.continuationAvailable===true,
       commandSucceeded:summary.commandSucceeded===true,
       rendererMcpWriteBlocked:summary.rendererMcpWriteBlocked===true,
