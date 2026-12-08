@@ -24,6 +24,7 @@ import {forgeMcpWorkObservation} from './forge-mcp-observation.mjs';
 import {ForgeWorkClaims,forgeTaskClaimAdmission,forgeTaskReceiptExclusion} from './forge-work-claims.mjs';
 import {ForgeSharedDocuments} from './forge-shared-documents.mjs';
 import {ForgeProjectPages} from './forge-project-pages.mjs';
+import {ForgeProjectSchedules} from './forge-project-schedules.mjs';
 import {ForgeProjectPresentation} from './forge-project-presentation.mjs';
 import {normalizeGitHubRepositoryUrl} from './remote-repository-context.mjs';
 import {readDedicatedForgeProject,enforceDedicatedForgeProject,dedicatedForgeMcpOperations} from './forge-dedicated-project.mjs';
@@ -121,6 +122,7 @@ export class OrchestratorService {
     this.workClaims=new ForgeWorkClaims(store);
     this.sharedDocuments=new ForgeSharedDocuments(store);
     this.projectPages=new ForgeProjectPages(store);
+    this.schedules=new ForgeProjectSchedules(store);
     this.projectPresentation=new ForgeProjectPresentation(store);
     const receiptSchema=this.db.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='lab_command_receipts'").get()?.sql||'';
     // Legacy table migration renames the referenced table. Drop only its
@@ -873,6 +875,17 @@ export class OrchestratorService {
         const page=operation==='project_page_create'
           ?this.projectPages.create(input):this.projectPages.update(input);
         return this.finish(reserved.commandId,page);
+      });
+    // Project reminders live in the same SQLite as Pages. Creation and
+    // deletion carry idempotent command receipts; listing is a plain read.
+    if(operation==='schedule_list')return this.schedules.list(input);
+    if(operation==='schedule_create'||operation==='schedule_delete')
+      return this.transaction(()=>{
+        const reserved=this.reserve(context,operation,input);
+        if(reserved.existing)return reserved.existing;
+        const result=operation==='schedule_create'
+          ?this.schedules.create(input):this.schedules.delete(input);
+        return this.finish(reserved.commandId,result);
       });
     if(operation==='repository_document_open')return this.openRepositoryDocument(context,input);
     if(operation==='repository_document_save'){

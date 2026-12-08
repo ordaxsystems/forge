@@ -104,6 +104,7 @@ const NODE_SQLITE_OPERATIONS=new Set([
   'project_pages_list','project_page_read','project_page_revisions',
   'project_page_task_links','project_page_task_link_set',
   'project_page_create','project_page_update',
+  'schedule_create','schedule_list','schedule_delete',
   'project_presentation_set',
   'project_memory','project_memory_propose','project_administrator_snapshot',
   'repository_document_list','repository_document_snapshot','repository_document_events',
