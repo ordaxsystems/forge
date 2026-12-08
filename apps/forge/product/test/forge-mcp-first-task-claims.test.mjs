@@ -406,6 +406,48 @@ test('Process start that never reached spawn leaves no process row and permits T
   assert.equal(forgeTaskClaimAdmission(f.store.db,p.projectId,p.auth).blocked,false);
   assert.equal(f.store.db.prepare('PRAGMA quick_check').get().quick_check,'ok');
 });
+test('Spawn-failed proof for one Task unblocks takeover of another Task',async t=>{
+  const f=fixture(t),p=await setup(f);
+
+  // Production case (2026-12-08): the uncertain repository_process_start
+  // receipt command_fc74627a is project-scoped (no taskId in its result, so
+  // the scope view carries task_id NULL) and its spawn-failed proof row is
+  // tied to "Evolucao continua". The proof identifies the command, not the
+  // claiming Task: it must unblock every Task the receipt would block, or
+  // forge-pen -- which claims the first ready work Task -- can never acquire
+  // a claim and the preview supervisor never starts the preview.
+  f.store.db.exec(`CREATE TABLE forge_repository_process_runs (
+    id TEXT PRIMARY KEY,workspace_session_id TEXT,project_id TEXT,task_id TEXT,
+    repository TEXT,command_id TEXT UNIQUE,state TEXT,pid INTEGER,
+    exit_code INTEGER,reason TEXT,ended_at TEXT)`);
+  const session=f.store.getWorkspaceSession().id,now=new Date().toISOString();
+  const commandId='command_44444444-4444-4444-8444-444444444444';
+  f.store.db.prepare(`INSERT INTO lab_command_receipts
+    (id,workspace_session_id,actor_id,client_id,request_id,project_id,
+     operation,input_hash,status,result,created_at,updated_at)
+    VALUES(?,?,?,?,?,?,?,?,?,?,?,?)`).run(
+      commandId,session,'lab-owner','lab-ui','pen_spawn_failed_probe',
+      p.projectId,'repository_process_start','c'.repeat(64),'uncertain',
+      null,now,now);
+  f.store.db.prepare(`INSERT INTO forge_repository_process_runs
+    (id,workspace_session_id,project_id,task_id,repository,command_id,
+      state,pid,exit_code,reason,ended_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)`).run(
+      'process_44444444-4444-4444-8444-444444444444',session,p.projectId,
+      p.auth,'washingtonmsdj/acheguese',commandId,'failed',null,null,
+      'forge_process_spawn_failed',now);
+
+  assert.equal(f.store.db.prepare('SELECT status FROM lab_command_receipts WHERE id=?')
+    .get(commandId).status,'uncertain');
+  assert.equal(forgeTaskClaimAdmission(f.store.db,p.projectId,p.auth).blocked,false);
+  assert.equal(forgeTaskClaimAdmission(f.store.db,p.projectId,p.ui).blocked,false);
+  const successor=await acquire(f,'new-chat',p.projectId,p.ui,'Chat sucessor');
+  assert.equal(successor.result.status,'acquired');
+  assert.equal(successor.result.claim.generation,1);
+  assert.equal(f.store.db.prepare('SELECT status FROM lab_command_receipts WHERE id=?')
+    .get(commandId).status,'uncertain');
+  assert.equal(f.store.db.prepare('PRAGMA quick_check').get().quick_check,'ok');
+});
+
 
 test('Process receipt stays uncertain when a Task claim expires after an accepted start or stop',async t=>{
   for(const operation of ['repository_process_start','repository_process_stop']){
