@@ -411,3 +411,51 @@ test('work_plan_claim rejects invalid input before any claim',async t=>{
  assert.deepEqual((await f.call('work_plan',{projectId})).plan.claimCandidates,[a]);
  assert.equal(f.effects(),0);
 });
+test('work_plan_claim excludeTaskIds skips a probe without consuming a slot',async t=>{
+ const f=fixture(t),{projectId,work}=await f.makeProject();
+ const probe=await work('Probe'),b=await work('Beta'),c=await work('Gamma');
+ // Excluding the first candidate claims the next one instead: the probe
+ // never takes the slot, and the skip is reported, not silent.
+ const first=(await f.call('work_plan_claim',{projectId,chatLabel:'Chat A',
+   excludeTaskIds:[probe]})).result;
+ assert.deepEqual(first.claimed.map(x=>x.taskId),[b]);
+ assert.deepEqual(first.skipped,[{taskId:probe,reason:'excluded_by_caller',claim:null}]);
+ assert.deepEqual(first.excludedTaskIds,[probe]);
+ assert.deepEqual(first.plan.claimCandidates,[c]);
+ assert.deepEqual(first.plan.claimExcludedTaskIds,[probe]);
+ assert.equal(first.automaticDispatchAllowed,false);
+ // The exclusion is per-call, never sticky: without it the probe is
+ // claimable again by the next chat.
+ const second=(await f.call('work_plan_claim',{projectId,chatLabel:'Chat B'})).result;
+ assert.deepEqual(second.claimed.map(x=>x.taskId),[probe]);
+ assert.deepEqual(second.excludedTaskIds,[]);
+ const third=(await f.call('work_plan_claim',{projectId,chatLabel:'Chat C'})).result;
+ assert.deepEqual(third.claimed.map(x=>x.taskId),[c]);
+ assert.equal(f.effects(),0);
+});
+test('work_plan_claim excludeTaskIds with unknown ids is harmless',async t=>{
+ const f=fixture(t),{projectId,work}=await f.makeProject();
+ const a=await work('Alpha'),b=await work('Beta');
+ const first=(await f.call('work_plan_claim',{projectId,chatLabel:'Chat A',
+   excludeTaskIds:['task_does_not_exist']})).result;
+ assert.deepEqual(first.claimed.map(x=>x.taskId),[a]);
+ assert.deepEqual(first.skipped,[]);
+ assert.deepEqual(first.excludedTaskIds,['task_does_not_exist']);
+ assert.deepEqual(first.plan.claimCandidates,[b]);
+ assert.deepEqual(first.plan.claimExcludedTaskIds,[]);
+ assert.equal(f.effects(),0);
+});
+test('work_plan_claim rejects invalid excludeTaskIds before any claim',async t=>{
+ const f=fixture(t),{projectId,work}=await f.makeProject();
+ const a=await work('Alpha');
+ await assert.rejects(f.call('work_plan_claim',{projectId,chatLabel:'Chat A',
+   excludeTaskIds:'not-an-array'}),/orchestrator_invalid_input/);
+ await assert.rejects(f.call('work_plan_claim',{projectId,chatLabel:'Chat A',
+   excludeTaskIds:['bad id!']}),/orchestrator_invalid_input/);
+ await assert.rejects(f.call('work_plan_claim',{projectId,chatLabel:'Chat A',
+   excludeTaskIds:[a,a]}),/orchestrator_invalid_input/);
+ await assert.rejects(f.call('work_plan_claim',{projectId,chatLabel:'Chat A',
+   excludeTaskIds:Array.from({length:65},(_,i)=>'task_'+i)}),/orchestrator_invalid_input/);
+ assert.deepEqual((await f.call('work_plan',{projectId})).plan.claimCandidates,[a]);
+ assert.equal(f.effects(),0);
+});

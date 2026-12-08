@@ -2163,8 +2163,14 @@ export class OrchestratorService {
       if(reserved.existing)return reserved.existing;
       const maxParallel=input.maxParallel||4;
       const count=Math.min(input.count||1,maxParallel);
-      const plan=this.projectPlan(input.projectId,maxParallel);
-      const claimed=[],skipped=[];
+      // Optional caller exclusion (e.g. a probe Task that must never be
+      // claimed): validated/deduped by the contract, so this is a plain
+      // list. Excluded candidates are reported, never claimed, and never
+      // consume a claim slot.
+      const excluded=[...(input.excludeTaskIds||[])];
+      const plan=this.projectPlan(input.projectId,maxParallel,{excludeTaskIds:excluded});
+      const claimed=[],skipped=plan.claimExcludedTaskIds.map(taskId=>(
+        {taskId,reason:'excluded_by_caller',claim:null}));
       for(const taskId of plan.claimCandidates){
         if(claimed.length>=count)break;
         const before=this.workClaims.snapshot(input.projectId,taskId,context.workspaceSessionId);
@@ -2180,10 +2186,11 @@ export class OrchestratorService {
               ?'blocked_unreconciled_effects':'not_acquired',
           claim:result.claim||null});
       }
-      const refreshed=this.projectPlan(input.projectId,maxParallel);
+      const refreshed=this.projectPlan(input.projectId,maxParallel,{excludeTaskIds:excluded});
       return this.finish(reserved.commandId,{
         schema:'ordax.forge.work-plan-claim/1',
         projectId:input.projectId,chatLabel:input.chatLabel,
+        excludedTaskIds:Object.freeze(excluded),
         claimed:Object.freeze(claimed),skipped:Object.freeze(skipped),
         plan:refreshed,automaticDispatchAllowed:false,providerMessagesSent:0,
         externalEffectsVerified:false
@@ -2191,7 +2198,7 @@ export class OrchestratorService {
     });
   }
 
-  projectPlan(projectId,maxParallel=4) {
+  projectPlan(projectId,maxParallel=4,options={}) {
       // Query all scoped works: dependencies can span several orchestrators of
       // the SAME project. Never silently omit dependencies through pagination.
       const works=this.db.prepare(`SELECT t.id,t.status,
@@ -2237,7 +2244,13 @@ export class OrchestratorService {
         forgeTaskClaimAdmission(this.db,projectId,work.taskId)]));
       const blockedClaims=planning.workers.filter(work=>
         admissions.get(work.taskId).blockingUnresolvedReceipt).map(work=>work.taskId);
-      const eligible=ready.filter(work=>!admissions.get(work.taskId).blocked).map(work=>work.taskId);
+      // Optional caller exclusion, threaded from work_plan_claim: excluded
+      // candidates never reach claimCandidates and never consume a slot;
+      // they are listed separately so the caller can audit the skip.
+      const excluded=new Set(options?.excludeTaskIds||[]);
+      const eligibleAll=ready.filter(work=>!admissions.get(work.taskId).blocked).map(work=>work.taskId);
+      const claimExcludedTaskIds=eligibleAll.filter(taskId=>excluded.has(taskId));
+      const eligible=eligibleAll.filter(taskId=>!excluded.has(taskId));
       // The plan alone drives the UI progress view: each worker carries its
       // live claim (holder, state, last progress) and its latest Run state,
       // so no second work_list read is needed to show who holds what.
@@ -2249,6 +2262,7 @@ export class OrchestratorService {
           runningRuns:runById.get(w.taskId)?.running_runs??0}))),
         coordinationMode:'task_claims',
         claimCandidates:Object.freeze(eligible.slice(0,capacity)),
+        claimExcludedTaskIds:Object.freeze(claimExcludedTaskIds),
         claimOccupiedTaskIds:Object.freeze(occupied),
         claimBlockedTaskIds:Object.freeze(blockedClaims),
         claimAvailableSlots:capacity,
