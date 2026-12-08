@@ -1376,7 +1376,11 @@ export function mountOrchestratorUi({api,onScopeChange,onOpenWork,onShowCoordina
     visibleWorkItems=works;
     verificationRequiredWorkIds=new Set(plan?.verificationRequired||[]);
     const planWorkers=new Map((plan?.workers||[]).map(w=>[w.taskId,w]));
-    const candidates=new Set(plan?.candidates||[]);
+    // Claim-aware candidates: a Task already held by another chat is not a
+    // candidate for this one. Older Hosts without claimCandidates fall back
+    // to the Run-based candidates.
+    const candidates=new Set(plan?.claimCandidates||plan?.candidates||[]);
+    const occupiedCount=(plan?.claimOccupiedTaskIds||[]).length;
     const waiting=new Set(plan?.waiting||[]);
     const blocked=new Set(plan?.blocked||[]);
     const labels={running:['Em andamento','running'],completed:['Concluída','completed'],failed:['Revisar','attention'],error:['Revisar','attention'],interrupted:['Revisar','attention'],paused:['Pausada','paused'],ready:['Pronta','ready']};
@@ -1384,11 +1388,12 @@ export function mountOrchestratorUi({api,onScopeChange,onOpenWork,onShowCoordina
     const planStatus=$('workPlanSummary');
     if(plan?.automaticDispatchAllowed===false){
       planStatus.dataset.state=plan.blocked.length?'blocked':'ready';
-      planStatus.textContent='Planejamento do projeto · '+plan.candidates.length+' candidatas · '+
+      planStatus.textContent='Planejamento do projeto · '+candidates.size+' candidatas à reserva · '+
+        occupiedCount+' reservadas · '+
         plan.waiting.length+' aguardando · '+plan.blocked.length+' bloqueadas · '+
         plan.inFlight+' em execução no projeto · '+
         verificationRequiredWorkIds.size+' respostas aguardando comprovação de resultado. '+
-        'Coordenação MCP-first: cada chat GPT adquire sua Task com claim, registra progresso/memória e libera a lease ao concluir. O App não inicia agentes nem envia mensagens.';
+        'Coordenação MCP-first: cada chat GPT adquire sua próxima candidata com forge_work_plan_claim (uma Task por chat), registra progresso/memória e libera a lease ao concluir. O App não inicia agentes nem envia mensagens.';
     }else{
       planStatus.dataset.state='unavailable';
       planStatus.textContent=projectId?
@@ -1462,7 +1467,7 @@ export function mountOrchestratorUi({api,onScopeChange,onOpenWork,onShowCoordina
         label.textContent='Plano · '+(verificationRequiredWorkIds.has(work.id)?'Resposta GPT recebida; resultado externo não verificado':
           blocked.has(work.id)?'Dependência bloqueada · revisar':
           waiting.has(work.id)?'Aguardando pré-requisitos':
-          candidates.has(work.id)?'Candidata à próxima ação · requer autorização':
+          candidates.has(work.id)?'Candidata à reserva · adquirir com forge_work_plan_claim':
           planned.state==='uncertain'?'Entrega incerta · reconciliar':
           planned.state==='failed'?'Falha confirmada · revisar':
           planned.state==='running'?'Ação em andamento':

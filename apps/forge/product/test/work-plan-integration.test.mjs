@@ -59,7 +59,8 @@ test('real SQLite: multi-worker dependency persists across restart and is not un
   assert.deepEqual(plan.verificationRequired,[a]);
   assert.deepEqual(plan.workers.find(w=>w.taskId===a),{
     taskId:a,state:'blocked',dependsOn:[],responseObserved:true,
-    effectVerified:false,verificationRequired:true
+    effectVerified:false,verificationRequired:true,
+    claim:null,latestRunStatus:'succeeded',runningRuns:0
   });
   assert.equal(f.effects(),0);
 });
@@ -327,4 +328,86 @@ test('claim plan excludes occupied and unresolved work, admits independent work 
  assert.deepEqual(plan.claimCandidates,[a,c]);assert.equal(plan.workers.find(w=>w.taskId===a).effectVerified,false);
  assert.deepEqual(plan.waiting,[d]);assert.equal(plan.automaticDispatchAllowed,false);
  assert.equal(f.getStore().db.prepare('PRAGMA quick_check').get().quick_check,'ok');
+});
+test('work_plan_claim claims the next dispatchable candidate per chat, one Task per call',async t=>{
+ const f=fixture(t),{projectId,work}=await f.makeProject();
+ const a=await work('Alpha'),b=await work('Beta'),c=await work('Gamma');
+ // Chat A takes the first candidate; chat B takes the next; chat C the last.
+ const first=(await f.call('work_plan_claim',{projectId,chatLabel:'Chat A'})).result;
+ assert.equal(first.schema,'ordax.forge.work-plan-claim/1');
+ assert.deepEqual(first.claimed.map(x=>x.taskId),[a]);
+ assert.equal(first.claimed[0].claimToken.length,43);
+ assert.equal(first.claimed[0].generation,1);
+ assert.equal(first.claimed[0].claim.state,'occupied');
+ assert.equal(first.claimed[0].claim.chatLabel,'Chat A');
+ assert.deepEqual(first.skipped,[]);
+ assert.equal(first.automaticDispatchAllowed,false);
+ assert.equal(first.providerMessagesSent,0);
+ assert.deepEqual(first.plan.claimOccupiedTaskIds,[a]);
+ assert.deepEqual(first.plan.claimCandidates,[b,c]);
+ const second=(await f.call('work_plan_claim',{projectId,chatLabel:'Chat B'})).result;
+ assert.deepEqual(second.claimed.map(x=>x.taskId),[b]);
+ const third=(await f.call('work_plan_claim',{projectId,chatLabel:'Chat C'})).result;
+ assert.deepEqual(third.claimed.map(x=>x.taskId),[c]);
+ // No candidate left: nothing is claimed, nothing is sent, plan still fresh.
+ const none=(await f.call('work_plan_claim',{projectId,chatLabel:'Chat D'})).result;
+ assert.deepEqual(none.claimed,[]);
+ assert.deepEqual(none.skipped,[]);
+ assert.deepEqual(none.plan.claimCandidates,[]);
+ assert.deepEqual(none.plan.claimOccupiedTaskIds,[a,b,c]);
+ // No Run was started by any claim: claims reserve Tasks, they never send.
+ assert.equal(f.getStore().db.prepare('SELECT COUNT(*) AS n FROM runs').get().n,0);
+ assert.equal(f.effects(),0);
+});
+test('work_plan_claim never re-issues a token for a Task the caller already holds',async t=>{
+ const f=fixture(t),{projectId,work}=await f.makeProject();
+ const a=await work('Alpha'),b=await work('Beta');
+ const first=(await f.call('work_plan_claim',{projectId,chatLabel:'Chat A'})).result;
+ assert.deepEqual(first.claimed.map(x=>x.taskId),[a]);
+ const again=(await f.call('work_plan_claim',{projectId,chatLabel:'Chat A'})).result;
+ assert.deepEqual(again.claimed.map(x=>x.taskId),[b]);
+ assert.equal(JSON.stringify(again).includes(first.claimed[0].claimToken),false);
+ const none=(await f.call('work_plan_claim',{projectId,chatLabel:'Chat A'})).result;
+ assert.deepEqual(none.claimed,[]);
+ assert.equal(JSON.stringify(none).includes(first.claimed[0].claimToken),false);
+});
+test('work_plan_claim skips occupied Tasks, honors count, replays its receipt and feeds live progress',async t=>{
+ const f=fixture(t,{persistent:true}),{projectId,work}=await f.makeProject();
+ const a=await work('Reserved'),b=await work('Second'),c=await work('Third');
+ const held=(await f.call('work_claim',{projectId,taskId:a,action:'acquire',chatLabel:'Chat A'})).result;
+ assert.equal(held.status,'acquired');
+ // count=2 takes the next two free candidates, never the occupied one.
+ const batchCall=await f.call('work_plan_claim',{projectId,chatLabel:'Chat B',count:2,requestId:'request_claim_batch'});
+ const batch=batchCall.result;
+ assert.deepEqual(batch.claimed.map(x=>x.taskId),[b,c]);
+ assert.deepEqual(batch.skipped,[]);
+ // Same requestId replays the identical receipt instead of claiming again.
+ const replayCall=await f.call('work_plan_claim',{projectId,chatLabel:'Chat B',count:2,requestId:'request_claim_batch'});
+ assert.equal(replayCall.commandId,batchCall.commandId);
+ assert.deepEqual(replayCall.result,batch);
+ // The returned token authorizes progress on the claimed Task.
+ const progress=(await f.call('work_progress',{projectId,taskId:b,
+   claimToken:batch.claimed[0].claimToken,generation:batch.claimed[0].generation,
+   kind:'progress',summary:'started'})).result;
+ assert.equal(progress.status,'recorded');
+ // The plan itself now shows who holds each Task and its last progress.
+ const plan=(await f.call('work_plan',{projectId})).plan;
+ const workerA=plan.workers.find(w=>w.taskId===a);
+ assert.equal(workerA.claim.state,'occupied');
+ assert.equal(workerA.claim.chatLabel,'Chat A');
+ assert.equal(workerA.latestRunStatus,null);
+ assert.equal(workerA.runningRuns,0);
+ const workerB=plan.workers.find(w=>w.taskId===b);
+ assert.equal(workerB.claim.chatLabel,'Chat B');
+ assert.equal(workerB.claim.lastProgress,'started');
+ assert.equal(f.getStore().db.prepare('PRAGMA quick_check').get().quick_check,'ok');
+});
+test('work_plan_claim rejects invalid input before any claim',async t=>{
+ const f=fixture(t),{projectId,work}=await f.makeProject();
+ const a=await work('Alpha');
+ await assert.rejects(f.call('work_plan_claim',{projectId,chatLabel:''}),/orchestrator_invalid_input/);
+ await assert.rejects(f.call('work_plan_claim',{projectId,chatLabel:'Chat A',count:0}),/orchestrator_invalid_input/);
+ await assert.rejects(f.call('work_plan_claim',{projectId,chatLabel:'Chat A',maxParallel:33}),/orchestrator_invalid_input/);
+ assert.deepEqual((await f.call('work_plan',{projectId})).plan.claimCandidates,[a]);
+ assert.equal(f.effects(),0);
 });

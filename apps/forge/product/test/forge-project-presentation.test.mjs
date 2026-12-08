@@ -102,7 +102,7 @@ test('Forge MCP presents an existing Page and Task in one project-scoped SQLite 
   assert.equal(f.store.db.prepare('PRAGMA integrity_check').get().integrity_check,'ok');
 });
 
-test('passive UI cannot write MCP presentation, and remote catalog keeps the 96-tool budget',()=>{
+test('passive UI cannot write MCP presentation, and remote catalog keeps the 128-tool budget',()=>{
   const presentation=ORCHESTRATOR_TOOLS.find(tool=>tool.operation==='project_presentation_set');
   assert.deepEqual(presentation.inputSchema.not,{required:['pageId','taskId']});
   assert.throws(()=>validateOrchestratorInput('project_presentation_set',{
