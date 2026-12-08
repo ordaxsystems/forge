@@ -117,6 +117,10 @@ const definitions = [
   ['work_messages','Read a bounded page of persisted work or coordinator messages.',{projectId:id,taskId:id,before:text(1000),limit:{type:'integer',minimum:1,maximum:50}},['projectId','taskId'],true],
   ['conversation_rotate','Prepare a new GPT segment for the same work. Does not send or bypass limits.',{projectId:id,taskId:id,...claimProof},['projectId','taskId'],false],
   ['work_failover_prepare','Prepare a replacement GPT session only after the previous work attempt is terminally failed and all effects are reconciled. Rotates the same Task, preserves canonical state and emits a fencing generation; sends zero GPT messages.',{projectId:id,taskId:id,...claimProof},['projectId','taskId'],false],
+  // Write op. Remote publication requires the forge-app-write grant
+  // (forge-app-read never resumes a Run); the Task claim lease is the
+  // in-repo fence: an active lease requires the holder token.
+  ['run_resume','Resume an interrupted provider Run from the latest durable checkpoint. Rotates the same Task, preserves canonical state and emits a fencing generation; sends zero GPT messages. Only an interrupted Run can be resumed; a failed Run uses work_failover_prepare. runId is optional and defaults to the latest Run of the Task.',{projectId:id,taskId:id,runId:id,...claimProof},['projectId','taskId'],false],
   ['proposals_list','Read pending work proposals for the selected coordinator.',{projectId:id,orchestratorId:id},['projectId','orchestratorId'],true],
   ['command_get','Inspect a previously accepted command without repeating it.',{commandId:id},['commandId'],true]
 ];
