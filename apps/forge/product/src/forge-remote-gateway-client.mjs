@@ -3,10 +3,11 @@ import {SAFE_NO_EFFECT_WORKFLOW_REJECTION_CODES} from './forge-mcp-safe-rejectio
 
 // Remote catalog budget shared with the gateway (ordax-platform
 // forge_app_adapter.ts validForgeCatalog). Raised 64 -> 96 by the MCP P0
-// (forge_host_health + forge_work_watch): the edition-Owner catalog was at
-// 63 and two new read-only operations no longer fit. Raise both sides
-// together; a Host that publishes more than this fails closed at startup.
-export const FORGE_REMOTE_MCP_MAX_TOOLS=96;
+// (forge_host_health + forge_work_watch) and 96 -> 128 when the loopback
+// catalog hit exactly 96: the next operations (PRs #108/#109) no longer
+// fit. Raise both sides together; a Host that publishes more than this
+// fails closed at startup.
+export const FORGE_REMOTE_MCP_MAX_TOOLS=128;
 export const FORGE_REMOTE_GATEWAY_ORIGIN='https://mcp.ordax.com.br';
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const TOOL=/^forge_[a-z0-9_]{2,112}$/;
