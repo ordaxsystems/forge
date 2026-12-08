@@ -5,14 +5,25 @@ name: OrdaX Forge — Release (draft)
 # orchestration E2E against it, and creates a DRAFT GitHub release with
 # the artifact and its checksums. Drafts are never made public by this
 # workflow: publishing stays an explicit Owner action on the release page.
-# workflow_dispatch builds and validates the same artifact without
-# creating any release (dry run).
+# workflow_dispatch builds the same artifact from an existing tag: with
+# create_draft_release it creates the draft (used to re-run a failed tag
+# push); without it, it only uploads the candidate (dry run).
 
 on:
   push:
     tags:
       - 'v0.2.0-alpha.*'
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Tag of the release to draft (must already exist, e.g. v0.2.0-alpha.51)'
+        required: true
+        type: string
+      create_draft_release:
+        description: 'Create the draft GitHub release (false = dry run, upload artifacts only)'
+        required: false
+        default: true
+        type: boolean
 
 permissions:
   contents: write
@@ -26,11 +37,26 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+          # Short-circuit: inputs only exists on dispatch; on a tag push the
+          # tag name itself is the ref.
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.release_tag || github.ref_name }}
 
       - name: Node 24
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '24'
+
+      # Same plain temp root as forge-windows-isolation owned-windows: the
+      # repository read port denies roots under a reparse point, and the
+      # runner default TEMP can be one. Without this, the product suite
+      # fails with forge_repository_root_reparse_denied.
+      - name: Use a plain local temp root for repository boundary tests
+        shell: pwsh
+        run: |
+          $testTemp = 'C:\forge-ci-tmp'
+          New-Item -ItemType Directory -Force -Path $testTemp | Out-Null
+          "TEMP=$testTemp" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "TMP=$testTemp" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
       - name: Verify tag matches the canonical product version
         shell: pwsh
@@ -38,7 +64,8 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $version = (Get-Content -LiteralPath 'apps/forge/product-version.json' -Raw | ConvertFrom-Json).version
           $expected = "v$version"
-          $tag = if ($env:GITHUB_REF_TYPE -eq 'tag') { $env:GITHUB_REF_NAME } else { $expected }
+          $tag = $env:GITHUB_REF_NAME
+          if ($env:GITHUB_EVENT_NAME -eq 'workflow_dispatch' -and '${{ inputs.release_tag }}' -ne '') { $tag = '${{ inputs.release_tag }}' }
           if ($tag -ne $expected) { throw "release_tag_mismatch: tag=$tag expected=$expected" }
           "RELEASE_TAG=$tag" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
           "RELEASE_VERSION=$version" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
@@ -103,7 +130,7 @@ jobs:
           "$sha  $($file.Name)" | Set-Content -LiteralPath (Join-Path $dist 'SHA256SUMS.txt') -Encoding utf8
 
       - name: Create draft GitHub release
-        if: github.ref_type == 'tag'
+        if: github.ref_type == 'tag' || (github.event_name == 'workflow_dispatch' && inputs.create_draft_release == true)
         env:
           GH_TOKEN: ${{ github.token }}
         shell: pwsh
@@ -126,7 +153,7 @@ jobs:
             "$dist/orchestrator-packaged-proof.json"
 
       - name: Upload release candidate (dispatch dry run)
-        if: github.ref_type != 'tag'
+        if: github.event_name == 'workflow_dispatch' && inputs.create_draft_release != true
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: ordax-forge-release-dry-run-${{ github.sha }}

@@ -22,6 +22,10 @@ test('first distributed release is coherent: flag on, real release date', () => 
 test('release workflow builds the portable artifact and drafts, never publishes', () => {
   assert.match(workflow, /push:\s*\n\s*tags:\s*\n\s*- 'v0\.2\.0-alpha\.\*'/);
   assert.match(workflow, /workflow_dispatch:/);
+  assert.match(workflow, /release_tag:/);
+  assert.match(workflow, /create_draft_release:/);
+  assert.match(workflow, /ref: \$\{\{ github\.event_name == 'workflow_dispatch' && inputs\.release_tag \|\| github\.ref_name \}\}/);
+  assert.match(workflow, /forge-ci-tmp/);
   assert.match(workflow, /permissions:\s*\n\s*contents: write/);
   assert.match(workflow, /npm run build:win --prefix apps\/forge\/product/);
   assert.match(workflow, /run-packaged-orchestration-e2e\.cjs/);
