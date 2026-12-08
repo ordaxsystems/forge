@@ -939,8 +939,8 @@ test('new missions are local drafts and never silently start a GPT work conversa
     'packaged E2E checks the trusted renderer full local MCP schema catalog');
   assert.ok(packagedSmoke.includes('ownerLoopbackToolCount:FORGE_APP_LOOPBACK_MCP_OPERATIONS.length'),
     'packaged E2E records the separate Owner loopback catalog');
-  assert.ok(packagedSmoke.includes('expectedOwnerLoopbackToolCount:95'),
-    'packaged E2E keeps the 95-operation Owner loopback contract explicit');
+  assert.ok(packagedSmoke.includes('expectedOwnerLoopbackToolCount:96'),
+    'packaged E2E keeps the 96-operation Owner loopback contract explicit');
   assert.deepEqual(FORGE_APP_LOOPBACK_MCP_OPERATIONS,FORGE_INTERNAL_APP_MCP_OPERATIONS,
     'Owner loopback exposes the full internal catalog behind its explicit local grant');
   assert.ok(FORGE_APP_MCP_OPERATIONS.every(operation=>
