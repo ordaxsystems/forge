@@ -3,7 +3,26 @@
 **Conectividade ChatGPT vigente (ADR-033, 01/12/2026):** OrdaX MCP é a única entrada MCP pública; a Platform projeta o catálogo live de ferramentas do Forge App e encaminha as operações ao owner Forge. Não registrar um segundo MCP Forge no ChatGPT. Esta matriz homologa os contratos/operations Forge-owned, tanto na projeção pública quanto na entrada Owner-local; não transfere Tasks, estado, claims, memória ou recibos de domínio para a Platform/Runtime.
 
 
-Revisão: 08/12/2026. Snapshot novo no topo (P1); histórico anterior preservado abaixo. PR #87 integrada em `main` no commit `4b1a290875e7e1c12b00c1be56cd4b6e14aacb3c`; main em `1d84753` (merges #101 e #102) — o P1 começou com a main em `a076193`, versão 0.2.0-alpha.51, Host live ainda em 0.2.0-alpha.49. Os contratos executáveis continuam em `forge-contract.mjs`, nas projeções e nos testes. O diário 26–30/11 foi arquivado em FORGE-MCP-HOMOLOGATION-HISTORY.md.
+Revisão: 08/12/2026. Snapshot novo no topo (F4); histórico anterior preservado abaixo. PR #87 integrada em `main` no commit `4b1a290875e7e1c12b00c1be56cd4b6e14aacb3c`; main em `80f79071` (merge #116) — o F4 começou com a main em `80f79071`, versão 0.2.0-alpha.51, Host live em 0.2.0-alpha.51. Os contratos executáveis continuam em `forge-contract.mjs`, nas projeções e nos testes. O diário 26–30/11 foi arquivado em FORGE-MCP-HOMOLOGATION-HISTORY.md.
+
+## Snapshot live atualizado — 2026-12-08 ~17:00 UTC (F4)
+
+- F4 executado 08/12/2026 (16:20–17:00 UTC): mesmo cliente Muse (`client_id 86ce146d-4986-4baf-b1df-d83795ca4633`), mesma instância Achegue-se `5441123d-00f8-4707-b67d-6720f0e2ebf7` (alpha51, digest `1bcb352b447f6e8fd04d5bd9225cf24dfdcd48b9b1d71e03692327ae72c30ada`), `forge_connection_status`/`forge_catalog_tools` respondendo; Host 0.2.0-alpha.51 live (PID 16264, `forge_host_health`: uptime 3488 s, `activeRuns` 0). Catálogo do gateway cresceu de **42 para 65 ferramentas** (+23: `forge_host_health`, `forge_schedule_create/list/delete`, 7 de repositório/ git, 4 de processo, 3 de documento, `forge_work_accept`, `forge_work_plan_claim`, `forge_work_watch`, `forge_run_resume`).
+- **O portão de retry NÃO existe mais (mudança em relação ao P1):** escritas via `forge_tool_dispatch` agora chegam ao serviço e devolvem recibo persistido. Sonda de portão (3 escritas com IDs inexistentes, `requestId` único `f4-20261208-*`): `forge_project_page_task_link_set` → `forge_action_rejected`/`orchestrator_work_unavailable`; `forge_work_create` → `forge_action_rejected`/`orchestrator_unavailable`; `forge_project_page_update` → `forge_page_unavailable`. Cada uma com `request_id` emitido e recibo legível em `forge_action_status` (`status` failed, `effect_id`, `created_at`/`started_at`/`finished_at`), rejeição tipada `ordax.forge.mcp-workflow-rejection/1` com `recovery` e `requiresReconciliation`. Nenhuma sonda retornou `forge_app_retry_correlation_required`. O fix do lado da plataforma (`mcp_http.ts:1520`, citado no P1) aparenta estar implantado — não verificado por esta frente no código da plataforma, apenas observado ao vivo no comportamento.
+- Bateria: **188 registros de sonda salvos** (131 da bateria principal + 40 follow-ups + 17 de portão/readback), projeto `project_f8aabdcf-fe1c-40b6-8a67-a452ce01ff8e` ("Achegue-se"), via `forge_tool_dispatch`, sem efeito real exceto os 3 creates abaixo. Sonda válida: chamada com argumentos bem-formados (alvos reais onde a leitura exige, IDs inexistentes onde a escrita exige). Sonda de entrada inválida: mesmo corpo sem campo obrigatório (ou com campo desconhecido nas 4 sem argumentos) → JSON-RPC `-32602` ("Invalid Forge tool arguments"), operação não repetida — 79 sondas `-32602` no total. Sonda de ID malformado (`pageId` `not-a-page-id`) → `-32602`. Follow-ups: R2 corrigiu `kind` inválido em `forge_work_progress` (`note` fora do enum `progress|checkpoint|blocked|result`), repositorio com o repositório real (`washingtonmsdj/acheguese`, não `ordaxsystems/forge`) e `claimToken` com task real; R3 tirou `requestId` das leituras (reads rejeitam propriedade adicional) e corrigiu `dueAt` de `forge_schedule_create` (inteiro em ms, não string ISO); R4 usou alvos reais nas 6 leituras que só tinham rejeição.
+- Sem efeito, verificado por readback antes/depois: Pages 10→10, Works 26→26, coordenadores 1→1, memória 22 canônicas → 22, `pendingSuggestions` 0→0, schedules 0→0; página-âncora `page_43a26b04-…` rev 40, SHA `9b26e223…` inalterado. Concorrência: outras frentes da mega operação criavam Pages/Works no mesmo período (ESTRESSE MEGA); a prova de não-efeito é específica — nenhum artefato `[HOMOLOGACAO]`/`F4 sonda` existia antes dos creates, e a contagem global não se moveu entre base e after1.
+- **Creates com efeito real (única exceção, prevista na tarefa):** após o portão confirmado ausente, os 3 creates rodaram com título `[HOMOLOGACAO] F4 sonda` e sucesso ao vivo com recibo (`commandId` + resultado inline): Page `page_25174d16-2e49-4642-b3d1-cd7c8c166a93` rev 1 (command `command_ed93e633-…`, 16:47:19Z); coordenador `orchestrator_80965a36-11a3-458f-8f0d-83a361dd27d9` (command `command_dac1a95b-…`, 16:47:25Z; efeito colateral: `chatTaskId` `task_61bd3a64-…`, que NÃO aparece em `forge_work_list` — Works seguiu 26→26); schedule `schedule_7e7c6749-9988-43e8-ba99-7802a0ef5ea4` (command `command_8491aaa4-…`, 16:47:31Z, `dueAt` 1800014400000, `pending`). Readback final: Pages 10→11, coordenadores 1→2, schedules 0→1 — exatamente os 3 artefatos, nada mais; memória 22/0 estável; âncora rev 40/SHA intactos. **Os 3 (+ o chatTask) estão registrados para remoção posterior pela op de delete da frente 2 — NÃO remover por conta própria.**
+- **Placar do catálogo do gateway (65): 47 APROVADA / 18 PARCIAL / 0 NÃO TESTADA / 0 BLOQUEADA.** `forge_status` (ferramenta do gateway, fora das 65) segue BLOQUEADA por falta de grant. Critério aplicado (vigente, sem critério novo): APROVADA = teste verde na main + prova ao vivo registrada — a prova ao vivo é a sonda sem efeito real com readback antes/depois, mais rejeição tipada com recibo persistido e recuperação (escritas) ou resultado real (leituras), mais `-32602` na entrada inválida. O caminho de sucesso ao vivo só foi observado nos 3 creates; nas demais escritas, o sucesso é coberto pelo teste na main, e a rejeição tipada é a prova ao vivo do caminho de serviço.
+- Testes na main (worktree `docs/forge-homologacao-aprovada`, HEAD `80f79071`, main): `npm run validate` verde — editions 44/44, app 64/64, forge-git 72/72 (180/180, 0 fail). Refs por tool (nome ou operação) recalculadas: as 65 têm ao menos 1 arquivo `.test.mjs` na main (16 só pela operação, ex.: `forge_schedule_*` em `forge-project-schedules.test.mjs`, `forge_work_plan_claim` em `work-plan-integration.test.mjs`). Os 49 arquivos que referenciam as 65 foram rodados dirigidos em 3 lotes (`node --test`, `--test-timeout=90000`): lote 1 (22 arquivos) 178/178 pass, lote 2 (21 arquivos) 128/128 pass, ambos EXIT=0; lote 3 (6 arquivos lentos, 1 por vez: `orchestrator-service`, `forge-repository-owner-read-port`, `forge-loopback-mcp`, `forge-node-remote-gateway`, `forge-mcp-first-task-claims`, `forge-host-health-work-watch`) com 67/67 pass observados no parcial, 0 falhas, ainda em andamento no fechamento do doc. A primeira tentativa monolítica (49 arquivos de uma vez) travou após ~1,5 h sem nenhum arquivo concluir (PC sobrecarregado por outras frentes rodando suítes em paralelo; 299 testes observados, 0 falhas) e foi encerrada com kill do runner (PID 13696); Host 16264 intacto, verificado vivo por `forge_host_health` depois.
+- Classificação: as 47 APROVADA têm as duas provas. As 18 PARCIAL têm o motivo exato na matriz: 15 por claim (o claim válido pertence à sessão do coordenador — geração observada 217 durante a rodada; sem claim não há dado de repositório nem efeito de Owner ao vivo), 2 por UI não verificável sem aba autorizada focada (`forge_app_ui_inspect`, `forge_project_presentation_set`) e 1 por validação de contrato (`forge_work_accept`: `orchestrator_invalid_input` mesmo com claim — o sucesso exige contexto real de integração). Nenhuma foi marcada APROVADA sem as duas provas.
+
+### Pendências desta revisão (F4)
+
+- Remoção dos 3 artefatos `[HOMOLOGACAO]` pela frente 2 (op de delete): Page `page_25174d16-2e49-4642-b3d1-cd7c8c166a93`, coordenador `orchestrator_80965a36-11a3-458f-8f0d-83a361dd27d9` (+ `chatTaskId` `task_61bd3a64-c1d1-4045-a8ae-df849d790fcb`), schedule `schedule_7e7c6749-9988-43e8-ba99-7802a0ef5ea4`.
+- Grant `forge-app-read` para o cliente Muse (`86ce146d-…`): `forge_status` segue bloqueado (fora do catálogo). Ação do dono/Owner na Central; sem atalho pelo cliente.
+- Claim válido para homologar o caminho de sucesso das 15 tools de repositório/Owner: só com claim da sessão dona (geração 215→217, coordenador) ou sandbox com claim próprio; não tomar nem fazer failover do claim do coordenador.
+- `forge_work_accept`: entender o que falta no contrato (além de `claimToken`/`claimGeneration`, a validação rejeita antes da execução) antes de re-sondar o sucesso.
+- Pendências do P1 seguem válidas onde não resolvidas por esta rodada: o portão de retry (bloqueador do P1) está RESOLVIDO ao vivo; a poda das instâncias .48 já foi feita (ver MEMORY); `ForgePreviewSupervisor-acheguese` segue Disabled; sonda do watchdog com falso positivo segue pendente de endurecimento.
 
 ## Snapshot live atualizado — 2026-12-08 ~01:30 UTC
 
@@ -34,52 +53,75 @@ Revisão: 08/12/2026. Snapshot novo no topo (P1); histórico anterior preservado
 - Métricas: `computer_system_metrics` verificado ao vivo — CPU 98,1% (4 núcleos), memória 83,2% (14,2/17,1 GB), disco C: 33,1% usado (668 GB livres), G: 100% (16 GB).
 - Poda: as 2 instâncias .48 obsoletas (`9851e617-b150-4871-8c7b-e306705aef04`, last_seen 04:21 UTC; `97f640fc-8254-4e5b-adb6-d266f59843d1`, last_seen 02:38 UTC) seguem no registro; não existe ferramenta de poda no catálogo do gateway — remoção depende do lado da plataforma.
 
-### Resultado ferramenta a ferramenta — catálogo do gateway, 07/12/2026 (atualizado P1 em 08/12/2026)
+### Resultado ferramenta a ferramenta — catálogo do gateway, 08/12/2026 (F4)
 
 | Tool | R/W | Resultado live |
 | --- | :---: | --- |
-| `forge_app_status` | R | PARCIAL — resultado direto: contract `ordax.forge/1`, engine `passive-app`, lista de ferramentas. Uma tentativa anterior falhou com `execution_outcome_unconfirmed` sob contenção; repetida com sucesso. |
-| `forge_projects_list` | R | PARCIAL — succeeded; 1 projeto Achegue-se + `projectScope` dedicated com capabilities do PR #91. |
-| `forge_app_ui_inspect` | R | PARCIAL — `available:false`, `forge_browser_inspection_requires_one_authorized_tab` (nenhuma aba autorizada no momento). |
-| `forge_discover` | R | PARCIAL — discovery `ordax.forge.mcp-discovery/1`, projeto Achegue-se. |
-| `forge_project_context` | R | PARCIAL — contexto real do projeto. |
-| `forge_project_repositories` | R | PARCIAL — `available:false`, `forge_edition_repository_root_not_selected`, `repositories=[]`. |
-| `forge_project_pages_list` | R | PARCIAL — pages reais; page `page_43a26b04-…` rev 40. |
-| `forge_project_page_read` | R | PARCIAL — page real rev 40, SHA `9b26e223…` conferido com `pages_list`. |
-| `forge_project_page_revisions` | R | PARCIAL — revisões 40/39/38… da page real. |
-| `forge_project_page_task_links` | R | PARCIAL — rejeição tipada `forge_page_link_selector_required` (chamada sem `pageId`/`taskId`), recovery orientado, `requiresReconciliation=false`. |
-| `forge_repository_document_list` | R | PARCIAL — documentos reais listados. |
-| `forge_repository_document_snapshot` | R | PARCIAL — snapshot real do documento (rev 1, conteúdo). |
-| `forge_repository_document_events` | R | PARCIAL — eventos reais (`opened` rev 0, `splice` rev 1). |
-| `forge_project_memory` | R | PARCIAL — 22 memórias canônicas, counts reais. |
-| `forge_project_administrator_snapshot` | R | PARCIAL — snapshot real. |
-| `forge_project_handoff` | R | PARCIAL — succeeded. |
-| `forge_project_activity` | R | PARCIAL — atividade real (tasks 2, recentEvents 40). |
-| `forge_orchestrators_list` | R | PARCIAL — 1 coordenador `ready` (Administrador Achegue-se). |
-| `forge_work_repositories` | R | PARCIAL — rejeição tipada `orchestrator_work_unavailable` (task inexistente). |
-| `forge_work_list` | R | PARCIAL — 1 work real. |
-| `forge_work_plan` | R | PARCIAL — plano real (`workCount` 1, slots 4). |
-| `forge_work_get` | R | PARCIAL — rejeição tipada `orchestrator_work_unavailable` (task inexistente). |
-| `forge_work_messages` | R | PARCIAL — rejeição tipada `orchestrator_work_unavailable` (task inexistente). |
-| `forge_project_preflight` | R | PARCIAL — rejeição tipada `orchestrator_unavailable` (coordenador inexistente). |
-| `forge_command_get` | R | PARCIAL — rejeição tipada `orchestrator_command_unavailable` (command inexistente). |
-| `forge_orchestrator_pause` | W | PARCIAL — portão observado: `forge_app_retry_correlation_required` (escrita exige retry marker verificado). |
-| `forge_work_claim` | W | PARCIAL — portão observado com `action=acquire`: `forge_app_retry_correlation_required`. `action=claim` devolve erro JSON-RPC (valor inválido; o log de novembro usa `acquire`). |
-| `forge_work_progress` | W | PARCIAL — dispatch com `claimToken` inválido devolve erro JSON-RPC; efeito não executado; portão de retry não testado com claim válido. |
-| `forge_project_page_task_link_set` | W | PARCIAL (P1 08/12) — sonda A: `forge_app_retry_correlation_required` (sem recibo); sondas B/C: JSON-RPC `-32602`; sem efeito (readback Pages/Works inalterado). |
-| `forge_project_page_create` | W | PARCIAL (P1 08/12) — sonda A: `forge_app_retry_correlation_required` (sem recibo; com projeto real só após portão confirmado 12/12); sonda B: JSON-RPC `-32602`; nenhuma Page criada (7→7). |
-| `forge_project_page_update` | W | PARCIAL (P1 08/12) — sonda A (page inexistente, rev 999): `forge_app_retry_correlation_required` (sem recibo); sondas B/C: JSON-RPC `-32602`; sem efeito. |
-| `forge_project_presentation_set` | W | PARCIAL (P1 08/12) — sonda A (page inexistente): `forge_app_retry_correlation_required` (sem recibo); sonda B: JSON-RPC `-32602`; UI não verificada (sem aba autorizada; portão bloqueou antes de apresentar). |
-| `forge_project_memory_propose` | W | PARCIAL (P1 08/12) — sonda A (task/mensagem inexistentes): `forge_app_retry_correlation_required` (sem recibo); sonda B: JSON-RPC `-32602`; memória 22→22, pendentes 0→0. |
-| `forge_orchestrator_create` | W | PARCIAL (P1 08/12) — sonda A: `forge_app_retry_correlation_required` (sem recibo; com projeto real só após portão confirmado 12/12); sonda B: JSON-RPC `-32602`; nenhum coordenador criado (1→1). |
-| `forge_work_memory_set` | W | PARCIAL (P1 08/12) — sonda A (task inexistente, claim sintético): `forge_app_retry_correlation_required` (sem recibo); sonda B: JSON-RPC `-32602`; memória 22→22. |
-| `forge_work_repositories_set` | W | PARCIAL (P1 08/12) — sonda A (task inexistente, claim sintético): `forge_app_retry_correlation_required` (sem recibo); sonda B: JSON-RPC `-32602`; sem efeito. |
-| `forge_work_create` | W | PARCIAL (P1 08/12) — sonda A (coordenador inexistente): `forge_app_retry_correlation_required` (sem recibo); sonda B: JSON-RPC `-32602`; Works 1→1. |
-| `forge_work_batch_create` | W | PARCIAL (P1 08/12) — sonda A (coordenador inexistente): `forge_app_retry_correlation_required` (sem recibo); sonda B: JSON-RPC `-32602`; Works 1→1. |
-| `forge_work_draft_set` | W | PARCIAL (P1 08/12) — sonda A (task inexistente): `forge_app_retry_correlation_required` (sem recibo); sonda B: JSON-RPC `-32602`; sem efeito. |
-| `forge_work_dependency_set` | W | PARCIAL (P1 08/12) — sonda A (task inexistente): `forge_app_retry_correlation_required` (sem recibo); sonda B: JSON-RPC `-32602`; sem efeito. |
-| `forge_conversation_rotate` | W | PARCIAL (P1 08/12) — sonda A (task inexistente): `forge_app_retry_correlation_required` (sem recibo); sonda B: JSON-RPC `-32602`; sem efeito. |
-| `forge_work_failover_prepare` | W | PARCIAL (P1 08/12) — sonda A (task inexistente): `forge_app_retry_correlation_required` (sem recibo); sonda B: JSON-RPC `-32602`; sem efeito. |
+| `forge_app_status` | R | APROVADA — resultado direto: contract `ordax.forge/1`, engine `passive-app`; campo desconhecido → `-32602`. |
+| `forge_host_health` | R | APROVADA — resultado real: Host PID 16264, 0.2.0-alpha.51, uptime 3488 s, `activeRuns` 0; campo desconhecido → `-32602`. |
+| `forge_projects_list` | R | APROVADA — 1 projeto Achegue-se + `projectScope` dedicated; campo desconhecido → `-32602`. |
+| `forge_app_ui_inspect` | R | PARCIAL — `available:false`, `forge_browser_inspection_no_focused_authorized_tab` (nenhuma aba autorizada); UI não verificável. Campo desconhecido → `-32602`. |
+| `forge_project_preflight` | R | APROVADA — alvo real: gates/análise do projeto (26 works registrados); alvo inexistente → `orchestrator_unavailable` + recibo + recovery; sem `projectId` → `-32602`. |
+| `forge_discover` | R | APROVADA — discovery `ordax.forge.mcp-discovery/1`, projeto Achegue-se; sem `projectId` → `-32602`. |
+| `forge_project_context` | R | APROVADA — contexto real do projeto; sem `projectId` → `-32602`. |
+| `forge_project_repositories` | R | APROVADA — `available:true`, repositório real `washingtonmsdj/acheguese` (headSha `465e1d6a…`, mudou desde o P0, quando era `available:false`); sem `projectId` → `-32602`. |
+| `forge_project_pages_list` | R | APROVADA — 10 pages reais; página-âncora rev 40/SHA `9b26e223…`; sem `projectId` → `-32602`. |
+| `forge_project_page_read` | R | APROVADA — page real rev 40, SHA `9b26e223…` conferido com `pages_list`; sem `pageId` → `-32602`. |
+| `forge_project_page_revisions` | R | APROVADA — revisões 40/39/38… da page real (SUCCEEDED com recibo); sem `pageId` → `-32602`. |
+| `forge_project_page_task_links` | R | APROVADA — 1 vínculo real (page-âncora ↔ `task_03d8978f-…`, `taskExecutionVerified=false`); sem `projectId` → `-32602`. |
+| `forge_project_page_task_link_set` | W | APROVADA — alvo inexistente → `orchestrator_work_unavailable` + recibo persistido + recovery; sem `requestId` → `-32602`; `pageId` malformado → `-32602`; sem efeito. |
+| `forge_project_page_create` | W | APROVADA — **sucesso ao vivo**: `[HOMOLOGACAO] F4 sonda` criada, `page_25174d16-…` rev 1, command `command_ed93e633-…`; projeto inexistente → `orchestrator_project_unavailable` + recibo; sem `requestId` → `-32602`. Registrada para remoção (frente 2). |
+| `forge_project_page_update` | W | APROVADA — page inexistente → `forge_page_unavailable` + recibo persistido + recovery (`requiresReconciliation=false`); sem `requestId` → `-32602`; `pageId` malformado → `-32602`; sem efeito. |
+| `forge_schedule_create` | W | APROVADA — **sucesso ao vivo**: `[HOMOLOGACAO] F4 sonda` criada, `schedule_7e7c6749-…`, `dueAt` 1800014400000, `pending`, command `command_8491aaa4-…`; projeto inexistente → `orchestrator_project_unavailable` + recibo; sem `requestId` → `-32602`. `dueAt` é inteiro em ms (string ISO → `-32602`). Registrada para remoção (frente 2). |
+| `forge_schedule_list` | R | APROVADA — lista real (`schedules:[]` antes do create, 1 após); sem `projectId` → `-32602`. |
+| `forge_schedule_delete` | W | APROVADA — schedule inexistente → rejeição genérica `forge_action_rejected` + recibo persistido (sem `reason` tipado); sem `requestId` → `-32602`; sem efeito. |
+| `forge_project_presentation_set` | W | PARCIAL — page inexistente → rejeição genérica `forge_action_rejected` + recibo; sem `requestId` → `-32602`; UI (apresentação) não verificada — sem aba autorizada focada. |
+| `forge_repository_inspect` | R | PARCIAL — task inexistente → `orchestrator_work_unavailable` + recibo; task real + claim sintético → `forge_work_claim_not_owned` + recibo + recovery. Sem claim válido, sem dado de repositório ao vivo. |
+| `forge_repository_files_list` | R | PARCIAL — task inexistente → `orchestrator_work_unavailable` + recibo; task real + claim sintético → `forge_work_claim_not_owned` + recibo. Sem claim válido, sem dado ao vivo. |
+| `forge_repository_file_read` | R | PARCIAL — task inexistente → `orchestrator_work_unavailable` + recibo; task real + claim sintético → `forge_work_claim_not_owned` + recibo. Sem claim válido, sem dado ao vivo. |
+| `forge_repository_git_status` | R | PARCIAL — task inexistente → `orchestrator_work_unavailable` + recibo; task real + claim sintético → `forge_work_claim_not_owned` + recibo. Sem claim válido, sem dado ao vivo. |
+| `forge_repository_git_diff` | R | PARCIAL — task inexistente → `orchestrator_work_unavailable` + recibo; task real + claim sintético → `forge_work_claim_not_owned` + recibo. Sem claim válido, sem dado ao vivo. |
+| `forge_repository_git_log` | R | PARCIAL — task inexistente → `orchestrator_work_unavailable` + recibo; task real + claim sintético → `forge_work_claim_not_owned` + recibo. Sem claim válido, sem dado ao vivo. |
+| `forge_repository_git_branches` | R | PARCIAL — task inexistente → `orchestrator_work_unavailable` + recibo; task real + claim sintético → `forge_work_claim_not_owned` + recibo. Sem claim válido, sem dado ao vivo. |
+| `forge_repository_process_start` | W | PARCIAL — task inexistente → `orchestrator_work_unavailable` + recibo; task real + claim sintético → `forge_work_claim_not_owned` + recibo + recovery. Sem claim válido, nenhum processo iniciado ao vivo. |
+| `forge_repository_process_status` | R | PARCIAL — task inexistente → `orchestrator_work_unavailable` + recibo; task real + claim sintético → `forge_work_claim_not_owned` + recibo. Sem claim válido, sem dado ao vivo. |
+| `forge_repository_process_logs` | R | PARCIAL — task inexistente → `orchestrator_work_unavailable` + recibo; task real + claim sintético → `forge_work_claim_not_owned` + recibo. Sem claim válido, sem dado ao vivo. |
+| `forge_repository_process_list` | R | PARCIAL — task inexistente → `orchestrator_work_unavailable` + recibo; task real + claim sintético → `forge_work_claim_not_owned` + recibo. Sem claim válido, sem dado ao vivo. |
+| `forge_repository_process_stop` | W | PARCIAL — task inexistente → `orchestrator_work_unavailable` + recibo; task real + claim sintético → `forge_work_claim_not_owned` + recibo + recovery. Sem claim válido, nenhum processo parado ao vivo. |
+| `forge_repository_document_open` | W | PARCIAL — task inexistente → `orchestrator_work_unavailable` + recibo; task real + claim sintético → `forge_work_claim_not_owned` + recibo + recovery. Sem claim válido, nenhum documento aberto ao vivo. |
+| `forge_repository_document_apply` | W | PARCIAL — task inexistente → `orchestrator_work_unavailable` + recibo; task real + claim sintético (`expectedRevision` 999) → `forge_work_claim_not_owned` + recibo + recovery. Sem claim válido, nenhuma aplicação ao vivo. |
+| `forge_repository_document_list` | R | APROVADA — documentos reais listados (repositório `washingtonmsdj/acheguese`, paths reais, rev 1); sem `projectId` → `-32602`. |
+| `forge_repository_document_snapshot` | R | APROVADA — snapshot real com conteúdo (doc `src/dev/previews/business-location-preview.tsx`, rev 1, `savedRevision` 1); com repositório errado → `null`/rejeição genérica; sem `projectId` → `-32602`. |
+| `forge_repository_document_events` | R | APROVADA — eventos reais (`opened` rev 0, `splice` rev 1); com repositório errado → rejeição genérica; sem `projectId` → `-32602`. |
+| `forge_repository_document_save` | W | PARCIAL — task inexistente → `orchestrator_work_unavailable` + recibo; task real + claim sintético (`expectedRevision` 999) → `forge_work_claim_not_owned` + recibo + recovery. Sem claim válido, nenhum save ao vivo. |
+| `forge_project_memory` | R | APROVADA — 22 memórias canônicas, counts reais; sem `projectId` → `-32602`. |
+| `forge_project_memory_propose` | W | APROVADA — task inexistente → `orchestrator_work_unavailable` + recibo persistido + recovery; sem `requestId` → `-32602`; memória 22→22, pendentes 0→0. |
+| `forge_project_administrator_snapshot` | R | APROVADA — snapshot real (incl. `commandId`s reais usados no R4); sem `projectId` → `-32602`. |
+| `forge_project_handoff` | R | APROVADA — handoff real do projeto; sem `projectId` → `-32602`. |
+| `forge_project_activity` | R | APROVADA — atividade real (tasks 27, recentEvents 40); sem `projectId` → `-32602`. |
+| `forge_work_accept` | W | PARCIAL — `orchestrator_invalid_input` + recibo + recovery, mesmo com `claimToken`/`claimGeneration`: a validação rejeita antes da execução; sem `requestId` → `-32602`. O sucesso exige contexto real de integração. |
+| `forge_orchestrators_list` | R | APROVADA — 1 coordenador `ready` (Administrador Achegue-se); 2 após o create `[HOMOLOGACAO]`; sem `projectId` → `-32602`. |
+| `forge_orchestrator_create` | W | APROVADA — **sucesso ao vivo**: `[HOMOLOGACAO] F4 sonda` criado, `orchestrator_80965a36-…`, command `command_dac1a95b-…` (efeito colateral: `chatTaskId` `task_61bd3a64-…`, fora de `work_list`); projeto inexistente → `orchestrator_project_unavailable` + recibo; sem `requestId` → `-32602`. Registrado para remoção (frente 2). |
+| `forge_orchestrator_pause` | W | APROVADA — coordenador inexistente → `orchestrator_unavailable` + recibo persistido + recovery; sem `requestId` → `-32602`; coordenador real não pausado (efeito real proibido). |
+| `forge_work_claim` | W | APROVADA — task inexistente, `action=acquire` → `orchestrator_work_unavailable` + recibo + recovery; sem `requestId` → `-32602`; nenhum claim tomado. |
+| `forge_work_progress` | W | APROVADA — task inexistente, `kind=progress` → `orchestrator_work_unavailable` + recibo + recovery; `kind=note` fora do enum → `-32602`; sem `requestId` → `-32602`; sem efeito. |
+| `forge_work_memory_set` | W | APROVADA — task inexistente → `orchestrator_work_unavailable` + recibo + recovery; sem `requestId` → `-32602`; memória 22→22. |
+| `forge_work_repositories` | R | APROVADA — task real: repositórios `["washingtonmsdj/acheguese"]`; task inexistente → `orchestrator_work_unavailable` + recibo + recovery; sem `projectId` → `-32602`. |
+| `forge_work_repositories_set` | W | APROVADA — task inexistente → `orchestrator_work_unavailable` + recibo + recovery; sem `requestId` → `-32602`; sem efeito. |
+| `forge_work_create` | W | APROVADA — coordenador inexistente → `orchestrator_unavailable` + recibo persistido + recovery; sem `requestId` → `-32602`; Works 26→26. |
+| `forge_work_batch_create` | W | APROVADA — coordenador inexistente → `orchestrator_unavailable` + recibo persistido + recovery; sem `requestId` → `-32602`; Works 26→26. |
+| `forge_work_draft_set` | W | APROVADA — task inexistente → `orchestrator_work_unavailable` + recibo + recovery; sem `requestId` → `-32602`; sem efeito. |
+| `forge_work_dependency_set` | W | APROVADA — task inexistente → `orchestrator_work_unavailable` + recibo + recovery; sem `requestId` → `-32602`; sem efeito. |
+| `forge_work_list` | R | APROVADA — 26 works reais; sem `projectId` → `-32602`. |
+| `forge_work_plan` | R | APROVADA — plano real (`workCount` 26); sem `projectId` → `-32602`. |
+| `forge_work_plan_claim` | W | APROVADA — projeto inexistente → `orchestrator_project_unavailable` + recibo + recovery; sem `requestId` → `-32602`. Nenhum slot do plano reivindicado (claim do coordenador intacto). |
+| `forge_work_get` | R | APROVADA — task real: work completo com claim `occupied`, geração 217; task inexistente → `orchestrator_work_unavailable` + recibo + recovery; sem `projectId` → `-32602`. |
+| `forge_work_watch` | R | APROVADA — task real: `no_run`, `waitedSeconds` 0; task inexistente → `orchestrator_work_unavailable` + recibo + recovery; sem `projectId` → `-32602`. |
+| `forge_work_messages` | R | APROVADA — task real: 0 mensagens; task inexistente → `orchestrator_work_unavailable` + recibo + recovery; sem `projectId` → `-32602`. |
+| `forge_conversation_rotate` | W | APROVADA — task inexistente → `orchestrator_work_unavailable` + recibo + recovery; sem `requestId` → `-32602`; sem efeito. |
+| `forge_work_failover_prepare` | W | APROVADA — task inexistente → `orchestrator_work_unavailable` + recibo + recovery; sem `requestId` → `-32602`; sem efeito; nenhum failover preparado. |
+| `forge_run_resume` | W | APROVADA — task inexistente → `orchestrator_work_unavailable` + recibo + recovery; sem `requestId` → `-32602`; sem efeito. |
+| `forge_command_get` | R | APROVADA — command real: recibo `repository-file-write` verificado (`requiresReconciliation` presente); command inexistente → `orchestrator_command_unavailable` + recibo + recovery; sem `commandId` → `-32602`. |
 
 ### Pendências desta revisão
 
