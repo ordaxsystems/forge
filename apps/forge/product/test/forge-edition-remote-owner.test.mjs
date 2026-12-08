@@ -32,9 +32,9 @@ test('remote Owner fails closed when a caller attempts to publish more than the 
     store:{db:{}},service:{invoke(){}},getContext(){},
     ownerTrust:{isAppTrusted(){},bindRemoteOwnerIdentity(){}},
     session:{status(){},accessToken(){}},
-    // INTERNAL has 95 operations, below the 96 budget, so a slice cannot exceed it;
-    // pad the real list past the budget to exercise the fail-closed rejection.
-    allowedOperations:[...FORGE_INTERNAL_APP_MCP_OPERATIONS,'status','status']
+    // INTERNAL has 96 operations, exactly at the 96 budget, so a slice cannot exceed it;
+    // pad the real list by one past the budget to exercise the fail-closed rejection.
+    allowedOperations:[...FORGE_INTERNAL_APP_MCP_OPERATIONS,'status']
   };
   assert.equal(ports.allowedOperations.length,FORGE_REMOTE_MCP_MAX_TOOLS+1);
   assert.throws(()=>createForgeRemoteMcpOwner(ports),/forge_remote_mcp_owner_ports_required/);

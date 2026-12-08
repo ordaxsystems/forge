@@ -922,7 +922,7 @@ export class OrchestratorService {
       const reserved=this.reserve(context,operation,input);
       if(reserved.existing)return reserved.existing;
       if(['work_draft_set','work_dependency_set','conversation_rotate',
-          'work_failover_prepare','project_memory_propose'].includes(operation))
+          'work_failover_prepare','run_resume','project_memory_propose'].includes(operation))
         this.workClaims.assertTaskMutation(context,input);
       const result=operation==='project_memory_propose'
         ?(this.task(input.projectId,input.taskId),this.store.memoryCandidates.proposeFromAssistant(input.taskId,input))
@@ -2659,6 +2659,61 @@ export class OrchestratorService {
       return {taskId:input.taskId,sourceRunId:latest.id,failoverGeneration:generation,
         checkpointVersion:checkpoint.version,rotationPrepared:true,
         sourceReconciledResponse:reconciledResponse,
+        previousConversationId:active?.id||null,providerMessagesSent:0,
+        effectsReplayed:false};
+    }
+    if(operation==='run_resume') {
+      this.task(input.projectId,input.taskId,'work');
+      // runId is the interrupted Run to resume (work_id is taskId); it
+      // defaults to the latest Run of the Task. A failed Run is not
+      // resumable: work_failover_prepare owns that path.
+      const source=input.runId
+        ?this.db.prepare(`SELECT id,status,error,completed_at,worker_id FROM runs WHERE id=? AND task_id=?`).get(input.runId,input.taskId)
+        :this.db.prepare(`SELECT id,status,error,completed_at,worker_id FROM runs WHERE task_id=? ORDER BY rowid DESC LIMIT 1`).get(input.taskId);
+      if(!source)throw Error('orchestrator_resume_source_missing');
+      if(source.status==='running')throw Error('orchestrator_run_active');
+      if(this.db.prepare(`SELECT 1 FROM runs WHERE task_id=? AND status='running' LIMIT 1`).get(input.taskId))
+        throw Error('orchestrator_run_active');
+      if(source.status==='succeeded')throw Error('orchestrator_resume_source_completed');
+      if(source.status==='failed')throw Error('orchestrator_resume_source_failed_use_failover');
+      if(source.status!=='interrupted')throw Error('orchestrator_resume_source_not_resumable');
+      // One resume per Run: a resumed attempt that interrupts again creates
+      // a new Run row, which is itself resumable. Replaying the same resume
+      // would rotate the conversation twice from the same checkpoint.
+      const alreadyResumed=this.db.prepare(`SELECT 1 FROM events WHERE task_id=? AND kind='provider.run.resumed' AND json_extract(payload,'$.source_run_id')=? LIMIT 1`).get(input.taskId,source.id);
+      if(alreadyResumed)throw Error('orchestrator_resume_already_resumed');
+      const sourceCheckpoint=this.store.latestCheckpoint(input.taskId);
+      if(!sourceCheckpoint)throw Error('orchestrator_resume_checkpoint_missing');
+      // No blanket uncertain-transport refusal here: the source Run IS the
+      // interrupted transport being resumed, and resume sends zero GPT
+      // messages. This mirrors the manual continuation (beginProviderRun),
+      // which only refuses a currently running Run. The rotation contains
+      // any late response in the archived conversation, the resume records
+      // external_effect_replayed:false, and unresolved command receipts
+      // below still block.
+      if(this.hasUnresolvedWorkReceipt(input.projectId,input.taskId,{includeRunning:true}))
+        throw Error('orchestrator_reconciliation_required');
+      const active=this.db.prepare(`SELECT id,sequence,chat_url FROM task_conversations WHERE task_id=? AND status='active' ORDER BY sequence DESC LIMIT 1`).get(input.taskId)||null;
+      const generation=Number(this.db.prepare(`SELECT COUNT(*) n FROM events WHERE task_id=? AND kind='provider.run.resumed'`).get(input.taskId)?.n||0)+1;
+      this.store.rotateConversation(input.taskId,'orchestrator_run_resume');
+      const checkpoint=this.store.checkpoint(input.taskId,
+        `Run ${source.id} retomado a partir do checkpoint v${sourceCheckpoint.version}; geração ${generation}.`,{
+          resume_generation:generation,source_run_id:source.id,
+          source_worker_id:source.worker_id||null,source_error:source.error||null,
+          source_checkpoint_id:sourceCheckpoint.id,source_checkpoint_version:sourceCheckpoint.version,
+          previous_conversation_id:active?.id||null,previous_conversation_sequence:active?.sequence||null,
+          external_effect_replayed:false
+        });
+      this.store.event(input.taskId,'provider.run.resumed',{
+        generation,source_run_id:source.id,source_status:source.status,
+        source_checkpoint_id:sourceCheckpoint.id,source_checkpoint_version:sourceCheckpoint.version,
+        checkpoint_version:checkpoint.version,previous_conversation_id:active?.id||null,
+        provider_messages_sent:0
+      });
+      return {taskId:input.taskId,runId:source.id,resumeGeneration:generation,
+        resumedFromCheckpointVersion:sourceCheckpoint.version,
+        resumedFromCheckpointId:sourceCheckpoint.id,
+        checkpointVersion:checkpoint.version,rotationPrepared:true,
         previousConversationId:active?.id||null,providerMessagesSent:0,
         effectsReplayed:false};
     }

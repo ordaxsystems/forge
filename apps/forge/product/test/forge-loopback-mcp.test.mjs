@@ -52,12 +52,13 @@ const initialize={jsonrpc:'2.0',id:1,method:'initialize',params:{
 const notify={jsonrpc:'2.0',method:'notifications/initialized'};
 const call=(id,name,args)=>({jsonrpc:'2.0',id,method:'tools/call',
   params:{name:name.startsWith('forge_')?name:'forge_'+name,arguments:args}});
-test('public Forge catalog stays at 68 while local Owner loopback keeps its 95-operation surface',()=>{
-  assert.equal(FORGE_APP_MCP_OPERATIONS.length,68);
-  assert.equal(FORGE_INTERNAL_APP_MCP_OPERATIONS.length,95);
-  assert.equal(FORGE_APP_LOOPBACK_MCP_OPERATIONS.length,95);
+test('public Forge catalog stays at 69 while local Owner loopback keeps its 96-operation surface',()=>{
+  assert.equal(FORGE_APP_MCP_OPERATIONS.length,69);
+  assert.equal(FORGE_INTERNAL_APP_MCP_OPERATIONS.length,96);
+  assert.equal(FORGE_APP_LOOPBACK_MCP_OPERATIONS.length,96);
   assert.ok(FORGE_APP_MCP_OPERATIONS.includes('host_health'));
   assert.ok(FORGE_APP_MCP_OPERATIONS.includes('work_watch'));
+  assert.ok(FORGE_APP_MCP_OPERATIONS.includes('run_resume'));
   assert.ok(FORGE_APP_MCP_OPERATIONS.includes('pilot_runtime_status'));
   assert.ok(FORGE_APP_MCP_OPERATIONS.includes('pilot_consent_set'));
   assert.deepEqual(FORGE_APP_LOOPBACK_MCP_OPERATIONS,FORGE_INTERNAL_APP_MCP_OPERATIONS);

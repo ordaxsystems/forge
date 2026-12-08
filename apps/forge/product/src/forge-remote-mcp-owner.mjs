@@ -96,6 +96,9 @@ export function createForgeRemoteMcpOwner({
  * Browser DOM, workspace, filesystem, terminal and Git verification belong
  * to ports unavailable in a plain Node Host and are NOT advertised remotely.
  */
+// run_resume is a write operation: it requires the forge-app-write grant.
+// forge-app-read must never resume a Run. Grant enforcement lives at the
+// Central/platform gateway; the Task claim lease is the in-repo fence.
 const NODE_SQLITE_OPERATIONS=new Set([
   'status','host_health','projects_list','forge_discover','project_context','project_repositories','ordax_devices','ordax_native_session_open','ordax_repository_probe','ordax_execution_preflight',
   'project_pages_list','project_page_read','project_page_revisions',
@@ -110,7 +113,7 @@ const NODE_SQLITE_OPERATIONS=new Set([
   'continuity_status','work_claim','work_progress','work_memory_set',
   'work_create','work_batch_create','work_draft_set','work_dependency_set',
   'work_list','work_plan','work_get','work_watch','work_messages','work_repositories','work_repositories_set','conversation_rotate',
-  'work_failover_prepare','command_get'
+  'work_failover_prepare','run_resume','command_get'
 ]);
 const NODE_NATIVE_OPERATIONS=new Set([
   'repository_inspect','repository_files_list','repository_file_read',
