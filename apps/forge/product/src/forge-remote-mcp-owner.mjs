@@ -157,7 +157,7 @@ export const FORGE_NODE_EDITION_OWNER_REMOTE_MCP_OPERATIONS=Object.freeze(
 // independently granted per-repository ports. Do not re-add legacy single-root
 // project_files/project_command/worktree operations: dedicated OrdaX OS has
 // one project with multiple repository owners, each served by repository_*.
-// This also keeps the catalog within the gateway's 96-tool protocol limit
+// This also keeps the catalog within the gateway's 128-tool protocol limit
 // (FORGE_REMOTE_MCP_MAX_TOOLS, shared with ordax-platform).
 export const FORGE_NODE_NATIVE_REMOTE_MCP_OPERATIONS=Object.freeze(
   FORGE_APP_MCP_OPERATIONS.filter(op=>NODE_SQLITE_OPERATIONS.has(op)||

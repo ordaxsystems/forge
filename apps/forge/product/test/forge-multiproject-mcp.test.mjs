@@ -249,7 +249,7 @@ test('one app MCP token discovers projects and writes only verified owner folder
   // The all-capabilities desktop catalog is NOT what the dedicated Node
   // Owner advertises. Enforce that the live edition-Owner projection fits
   // the shared client budget (FORGE_REMOTE_MCP_MAX_TOOLS, raised 64 -> 96
-  // by the MCP P0 so forge_host_health and forge_work_watch fit; the gateway
+  // by the MCP P0 and 96 -> 128 by the cap raise; the gateway
   // cap in ordax-platform must match), with no duplicate tools or capability
   // outside its grant-derived catalog.
   assert.ok(FORGE_NODE_EDITION_OWNER_REMOTE_MCP_OPERATIONS.length<=FORGE_REMOTE_MCP_MAX_TOOLS,

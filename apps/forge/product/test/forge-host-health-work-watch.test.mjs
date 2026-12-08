@@ -36,9 +36,9 @@ function insertRun(store,taskId,runId,status) {
     VALUES(?,?,?,?,?)`).run(runId,taskId,status,now,status==='running'?null:now);
 }
 
-test('host_health and work_watch are published read-only operations inside the 96-tool budget',()=>{
-  assert.equal(FORGE_REMOTE_MCP_MAX_TOOLS,96);
-  assert.equal(ORCHESTRATOR_TOOLS.length,106);
+test('host_health and work_watch are published read-only operations inside the 128-tool budget',()=>{
+  assert.equal(FORGE_REMOTE_MCP_MAX_TOOLS,128);
+  assert.equal(ORCHESTRATOR_TOOLS.length,107);
   for(const name of ['forge_host_health','forge_work_watch']) {
     const tool=ORCHESTRATOR_TOOLS.find(item=>item.name===name);
     assert.ok(tool,name+' is in the contract');
