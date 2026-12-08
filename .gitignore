@@ -12,3 +12,6 @@
 .env.*
 !.env.example
 *.local
+
+# PowerShell redirection footgun: "> $null" outside PowerShell creates a literal file.
+$null
