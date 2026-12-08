@@ -11,6 +11,7 @@ import {startForgeScheduleSweeper} from '../src/forge-project-schedules.mjs';
 import {FORGE_APP_MCP_OPERATIONS} from '../src/forge-loopback-mcp.mjs';
 import {FORGE_NODE_REMOTE_MCP_OPERATIONS} from '../src/forge-remote-mcp-owner.mjs';
 import {createHostApplication} from '../host/host-application.mjs';
+import {assertPassiveUiOperation} from '../src/forge-passive-ui-policy.mjs';
 
 const productRoot=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 
@@ -207,4 +208,14 @@ test('Node Host exposes the schedule sweeper and fires due reminders on start',a
   assert.equal(listed.schedules[0].status,'notified');
   assert.equal(listed.schedules[0].title,'Lembrete do Host');
   assert.deepEqual(application.stopScheduleSweeper(),{stopped:true,running:false});
+});
+
+test('schedule create and delete are passive UI storage operations, like other user-edited records',()=>{
+  for(const operation of ['schedule_create','schedule_delete'])
+    assert.doesNotThrow(()=>assertPassiveUiOperation(operation),operation);
+  assert.doesNotThrow(()=>assertPassiveUiOperation('schedule_list'),
+    'schedule_list is read-only');
+  for(const operation of ['schedule_create','schedule_delete'])
+    assert.throws(()=>assertPassiveUiOperation(operation,{dedicatedProject:true}),
+      /forge_dedicated_app_mcp_only/,operation);
 });

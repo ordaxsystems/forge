@@ -7,7 +7,8 @@ export const PASSIVE_UI_STORAGE_OPERATIONS=Object.freeze([
   'project_create','project_quick_create','mission_create','project_rename',
   'project_repository_set',
   'work_create','work_batch_create','work_draft_set','work_dependency_set',
-  'project_page_create','project_page_update'
+  'project_page_create','project_page_update',
+  'schedule_create','schedule_delete'
 ]);
 const STORAGE=new Set(PASSIVE_UI_STORAGE_OPERATIONS);
 // Dedicated editions may edit ONLY Forge-owned Pages as human-authored
