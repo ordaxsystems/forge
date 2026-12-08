@@ -2,7 +2,71 @@
 
 **Conectividade ChatGPT vigente (ADR-033, 01/12/2026):** OrdaX MCP é a única entrada MCP pública; a Platform projeta o catálogo live de ferramentas do Forge App e encaminha as operações ao owner Forge. Não registrar um segundo MCP Forge no ChatGPT. Esta matriz homologa os contratos/operations Forge-owned, tanto na projeção pública quanto na entrada Owner-local; não transfere Tasks, estado, claims, memória ou recibos de domínio para a Platform/Runtime.
 
-Revisão: 28/11/2026. PR #87 está integrada em `main` no commit `4b1a290875e7e1c12b00c1be56cd4b6e14aacb3c`. Os contratos executáveis continuam em `forge-contract.mjs`, nas projeções e nos testes.
+Revisão: 07/12/2026. Snapshot novo no topo; histórico anterior preservado abaixo. PR #87 integrada em `main` no commit `4b1a290875e7e1c12b00c1be56cd4b6e14aacb3c`; main em `0294732` (merge #96, bump .50) — o P0 começou com a main em `2b41d80` (merge #95), versão 0.2.0-alpha.49. Os contratos executáveis continuam em `forge-contract.mjs`, nas projeções e nos testes.
+
+## Snapshot live atualizado — 2026-12-07 ~23:00 UTC
+
+- P0 executado 07/12/2026: vínculo do cliente Muse (`client_id 86ce146d-4986-4baf-b1df-d83795ca4633`) à instância Achegue-se `5441123d-00f8-4707-b67d-6720f0e2ebf7` (alpha49, digest `95fe82b9a5a5530ac86b881584cc2549b57eba1344612ac2497b1459ca3a6379`) via `forge_instance_select` (`changed=true`, `previous=null`). `forge_connection_status` e `forge_catalog_tools` passaram a responder; `forge_status` segue `product_runtime_capability_unavailable` — falta o grant dedicado `forge-app-read` (nenhum perfil `forge.*` nos grants do target; ver pendências).
+- Catálogo live do gateway nesta instância: **42 ferramentas** (25 read-only, 17 com efeito). Contraste com o catálogo de 43 ferramentas da revisão de 28/11 e com o contrato canônico (100 operações; projeção pública 66 / loopback 93 na rodada do PR #93). O gateway publica um subconjunto; os demais contratos seguem com o status anterior desta matriz.
+- Homologação ao vivo desta rodada (via `forge_tool_dispatch`, projeto `project_f8aabdcf-fe1c-40b6-8a67-a452ce01ff8e`, "Achegue-se"): 18 read-only com resultado real, 1 observada indisponível por pré-condição, 6 rejeições seguras tipadas, 3 portões de escrita observados, 14 escritas não testadas (efeito não executado). **Placar do catálogo do gateway (42): 28 PARCIAL / 14 NÃO TESTADA / 0 APROVADA / 0 BLOQUEADA.** `forge_status` (ferramenta do gateway, fora das 42) segue BLOQUEADA por falta de grant.
+- Watchdog: tarefa `ForgeEditionWatchdog-acheguese` re-registrada e habilitada (Ready, gatilhos logon + a cada 5 min). Na validação, o primeiro ciclo matou o Host saudável PID 12700 após 3 sondas `forge_edition_host_not_running` (falso positivo sob CPU ~98%) e a primeira tentativa de restart falhou com `forge_product_secure_storage_unavailable` (`start-host.mjs:35`); o Host voltou em seguida (PID 7668, HTTP 200, presença live). Ver pendências.
+- Métricas: `computer_system_metrics` verificado ao vivo — CPU 98,1% (4 núcleos), memória 83,2% (14,2/17,1 GB), disco C: 33,1% usado (668 GB livres), G: 100% (16 GB).
+- Poda: as 2 instâncias .48 obsoletas (`9851e617-b150-4871-8c7b-e306705aef04`, last_seen 04:21 UTC; `97f640fc-8254-4e5b-adb6-d266f59843d1`, last_seen 02:38 UTC) seguem no registro; não existe ferramenta de poda no catálogo do gateway — remoção depende do lado da plataforma.
+
+### Resultado ferramenta a ferramenta — catálogo do gateway, 07/12/2026
+
+| Tool | R/W | Resultado live |
+| --- | :---: | --- |
+| `forge_app_status` | R | PARCIAL — resultado direto: contract `ordax.forge/1`, engine `passive-app`, lista de ferramentas. Uma tentativa anterior falhou com `execution_outcome_unconfirmed` sob contenção; repetida com sucesso. |
+| `forge_projects_list` | R | PARCIAL — succeeded; 1 projeto Achegue-se + `projectScope` dedicated com capabilities do PR #91. |
+| `forge_app_ui_inspect` | R | PARCIAL — `available:false`, `forge_browser_inspection_requires_one_authorized_tab` (nenhuma aba autorizada no momento). |
+| `forge_discover` | R | PARCIAL — discovery `ordax.forge.mcp-discovery/1`, projeto Achegue-se. |
+| `forge_project_context` | R | PARCIAL — contexto real do projeto. |
+| `forge_project_repositories` | R | PARCIAL — `available:false`, `forge_edition_repository_root_not_selected`, `repositories=[]`. |
+| `forge_project_pages_list` | R | PARCIAL — pages reais; page `page_43a26b04-…` rev 40. |
+| `forge_project_page_read` | R | PARCIAL — page real rev 40, SHA `9b26e223…` conferido com `pages_list`. |
+| `forge_project_page_revisions` | R | PARCIAL — revisões 40/39/38… da page real. |
+| `forge_project_page_task_links` | R | PARCIAL — rejeição tipada `forge_page_link_selector_required` (chamada sem `pageId`/`taskId`), recovery orientado, `requiresReconciliation=false`. |
+| `forge_repository_document_list` | R | PARCIAL — documentos reais listados. |
+| `forge_repository_document_snapshot` | R | PARCIAL — snapshot real do documento (rev 1, conteúdo). |
+| `forge_repository_document_events` | R | PARCIAL — eventos reais (`opened` rev 0, `splice` rev 1). |
+| `forge_project_memory` | R | PARCIAL — 22 memórias canônicas, counts reais. |
+| `forge_project_administrator_snapshot` | R | PARCIAL — snapshot real. |
+| `forge_project_handoff` | R | PARCIAL — succeeded. |
+| `forge_project_activity` | R | PARCIAL — atividade real (tasks 2, recentEvents 40). |
+| `forge_orchestrators_list` | R | PARCIAL — 1 coordenador `ready` (Administrador Achegue-se). |
+| `forge_work_repositories` | R | PARCIAL — rejeição tipada `orchestrator_work_unavailable` (task inexistente). |
+| `forge_work_list` | R | PARCIAL — 1 work real. |
+| `forge_work_plan` | R | PARCIAL — plano real (`workCount` 1, slots 4). |
+| `forge_work_get` | R | PARCIAL — rejeição tipada `orchestrator_work_unavailable` (task inexistente). |
+| `forge_work_messages` | R | PARCIAL — rejeição tipada `orchestrator_work_unavailable` (task inexistente). |
+| `forge_project_preflight` | R | PARCIAL — rejeição tipada `orchestrator_unavailable` (coordenador inexistente). |
+| `forge_command_get` | R | PARCIAL — rejeição tipada `orchestrator_command_unavailable` (command inexistente). |
+| `forge_orchestrator_pause` | W | PARCIAL — portão observado: `forge_app_retry_correlation_required` (escrita exige retry marker verificado). |
+| `forge_work_claim` | W | PARCIAL — portão observado com `action=acquire`: `forge_app_retry_correlation_required`. `action=claim` devolve erro JSON-RPC (valor inválido; o log de novembro usa `acquire`). |
+| `forge_work_progress` | W | PARCIAL — dispatch com `claimToken` inválido devolve erro JSON-RPC; efeito não executado; portão de retry não testado com claim válido. |
+| `forge_project_page_task_link_set` | W | NÃO TESTADA — escrita; efeito não executado (portão de retry não superado por este cliente). |
+| `forge_project_page_create` | W | NÃO TESTADA — escrita; efeito não executado. |
+| `forge_project_page_update` | W | NÃO TESTADA — escrita; efeito não executado. |
+| `forge_project_presentation_set` | W | NÃO TESTADA — escrita; efeito não executado. |
+| `forge_project_memory_propose` | W | NÃO TESTADA — escrita; efeito não executado. |
+| `forge_orchestrator_create` | W | NÃO TESTADA — escrita; efeito não executado. |
+| `forge_work_memory_set` | W | NÃO TESTADA — escrita; efeito não executado. |
+| `forge_work_repositories_set` | W | NÃO TESTADA — escrita; efeito não executado. |
+| `forge_work_create` | W | NÃO TESTADA — escrita; efeito não executado. |
+| `forge_work_batch_create` | W | NÃO TESTADA — escrita; efeito não executado. |
+| `forge_work_draft_set` | W | NÃO TESTADA — escrita; efeito não executado. |
+| `forge_work_dependency_set` | W | NÃO TESTADA — escrita; efeito não executado. |
+| `forge_conversation_rotate` | W | NÃO TESTADA — escrita; efeito não executado. |
+| `forge_work_failover_prepare` | W | NÃO TESTADA — escrita; efeito não executado. |
+
+### Pendências desta revisão
+
+- Grant `forge-app-read` para o cliente Muse (`86ce146d-4986-4baf-b1df-d83795ca4633`): sem ele, `forge_status` segue `product_runtime_capability_unavailable`. Ação do dono/Owner na Central; sem atalho pelo cliente. Escritas Forge (`forge_tool_dispatch` W) também dependem do fluxo de retry marker / grant correspondente — hoje o gateway responde `forge_app_retry_correlation_required`.
+- Sonda do watchdog com falso positivo sob carga: 3 sondas `forge_edition_host_not_running` mataram o Host saudável PID 12700 (CPU ~98% na hora); cada sonda levou ~70 s (enumeração WMI + HTTP com timeout de 2 s). A sonda precisa de endurecimento (timeout maior, probe barato primeiro) antes de confiar no kill automático sob carga. O restart imediato falhou com `forge_product_secure_storage_unavailable` e só a tentativa seguinte trouxe o Host de volta (PID 7668).
+- Poda das instâncias obsoletas `9851e617-…` e `97f640fc-…`: sem ferramenta no catálogo; fazer no lado da plataforma (Supabase) ou criar a ferramenta.
+- `ForgePreviewSupervisor-acheguese` segue Disabled (fora do escopo deste P0; só o watchdog foi habilitado).
+- Nenhuma ferramenta foi marcada APROVADA nesta rodada: a bateria completa do critério (resultado persistido, recibo, UI, entrada inválida e recuperação) não foi executada por ferramenta.
 
 ## Snapshot live atualizado — 2026-11-28 04:11 UTC
 
