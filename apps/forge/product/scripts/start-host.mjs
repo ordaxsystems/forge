@@ -103,6 +103,7 @@ try {
   const {url,origin,port,usedFallback}=await server.listen(preferredPort);
   startupStage('host_http_listen_completed');
   application.setCanvasParentOrigin(origin);
+  application.startScheduleSweeper();
   process.stdout.write(`ORDAX_HOST_BROWSER_URL=${url}\n`);
   process.stdout.write(`ORDAX_HOST_BROWSER_PORT=${port}\n`);
   if(usedFallback)process.stderr.write(`ORDAX_HOST_BROWSER_PORT_FALLBACK=${preferredPort}->${port}\n`);

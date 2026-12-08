@@ -8,6 +8,7 @@ import {ORCHESTRATOR_TOOLS} from '../src/forge-contract.mjs';
 import {assertPassiveUiOperation,assertPassiveUiMcpMessage} from '../src/forge-passive-ui-policy.mjs';
 import {createHostBrowserServer} from './host-browser-server.mjs';
 import {ForgeMcpOwnerTrust} from '../src/forge-mcp-owner-trust.mjs';
+import {startForgeScheduleSweeper} from '../src/forge-project-schedules.mjs';
 import {createForgeRemoteMcpOwner,FORGE_NODE_REMOTE_MCP_OPERATIONS,FORGE_NODE_NATIVE_REMOTE_MCP_OPERATIONS,
   FORGE_NODE_EDITION_OWNER_REMOTE_MCP_OPERATIONS} from '../src/forge-remote-mcp-owner.mjs';
 import {createForgeNodeNativeOwnerPorts} from '../src/forge-node-native-owner-ports.mjs';
@@ -100,6 +101,7 @@ export function createHostApplication({productRoot,dataRoot,environment=process.
     sqlite_open_retries:store.openRetryCount,execution_surface:'node_host'});
 
   let hostServer=null;
+  let scheduleSweeper=null;
   let canvasParentOrigin=null;
   const sessionMetadata=store.getWorkspaceSession()?.metadata||{};
   const hostId=typeof sessionMetadata.ext_agent_host_id==='string'&&/^urn:uuid:[0-9a-f-]{36}$/i.test(sessionMetadata.ext_agent_host_id)
@@ -503,6 +505,21 @@ export function createHostApplication({productRoot,dataRoot,environment=process.
       service.repositoryProcessPort?.setCanvasParentOrigin?.(origin);
       return {configured:Boolean(service.repositoryProcessPort),origin};
     },
+    // Project reminders: the Host sweeps due schedules and publishes a
+    // change so the renderer re-reads. Started only by the trusted Owner
+    // launcher; tests and plain compositions stay timer-free.
+    startScheduleSweeper(options={}){
+      if(scheduleSweeper)return {started:false,running:true};
+      scheduleSweeper=startForgeScheduleSweeper({schedules:service.schedules,
+        onNotify:()=>notify(),...options});
+      return {started:true,running:true};
+    },
+    stopScheduleSweeper(){
+      if(!scheduleSweeper)return {stopped:false,running:false};
+      const stopped=scheduleSweeper.stop();
+      scheduleSweeper=null;
+      return {stopped,running:false};
+    },
     remoteGateway:remote?.gateway??null,
     async startRemoteGateway(){
       if(!remote)throw Error('forge_node_secure_session_port_unavailable');
@@ -521,6 +538,7 @@ export function createHostApplication({productRoot,dataRoot,environment=process.
     eventLoopLagStatus(){return eventLoopMonitor.status();},
     async close(){
       if(remote?.gateway.status().running)throw Error('forge_node_gateway_shutdown_required');
+      scheduleSweeper?.stop();scheduleSweeper=null;
       let processShutdown=null;
       try{
         processShutdown=await service.repositoryProcessPort?.close?.()??null;
