@@ -1,6 +1,6 @@
 # Forge — operação contínua (24 h)
 
-Revisão 2026-12-02. Complementa [ARCHITECTURE.md](ARCHITECTURE.md); não altera autoridade, grants nem recibos.
+Revisão 2026-12-07. Complementa [ARCHITECTURE.md](ARCHITECTURE.md); não altera autoridade, grants nem recibos.
 
 O Forge é passivo por desenho: ele registra, autoriza e verifica, mas não inicia trabalho
 sozinho. Operação contínua, portanto, não é um daemon dentro do App — é um conjunto pequeno
@@ -42,15 +42,31 @@ como a tarefa `ForgeEditionWatchdog-<edição>` (logon + a cada 5 min). O watchd
   segundo plano, o launcher a fecha graciosamente e abre a mesma edição na origem atual, sem roubar
   o foco. Se ela está em primeiro plano, a troca é adiada para o próximo ciclo; se o usuário fechou
   a janela, `ExistingWindowOnly` preserva essa escolha e não abre outra.
+- **Ordem da sonda (endurecida em 07/12/2026):** antes de qualquer enumeração pesada, o watchdog
+  lê o lock do perfil (`host-process.lock`) e identifica o Host pelo PID registrado; a primeira
+  sonda é sempre um GET / direto na porta desse PID, com timeout de 20 s
+  (`CheapProbeTimeoutSeconds`). Só se a sonda barata falhar é que o launcher canônico é acionado
+  (sondas HTTP com timeout de 15 s, antes 2 s). Um listener TCP ou um processo Node, sozinho,
+  continua não provando serviço HTTP — mas uma sonda lenta, sozinha, também não prova morte.
 - **Falha persistente:** Host sem resposta HTTP (mesmo com listener) ou sem listener permanece na
-  tolerância de `GraceSeconds` (180 s por padrão). Depois disso, o watchdog termina a árvore do PID
-  exato da edição (`taskkill /T /F`), verifica a saída dos PIDs e suas datas de criação, e só então
-  chama o launcher canônico. Se algum processo da árvore permanecer, registra
+  tolerância de `GraceSeconds` (1800 s por padrão). Depois disso, o watchdog espera
+  `KillConfirmDelaySeconds` (60 s) e sonda o MESMO PID uma segunda vez (PID + data de criação
+  revalidados). Só se as duas rodadas falharem — sonda barata, launcher e segunda sonda — o
+  watchdog termina a árvore do PID exato da edição (`taskkill /T /F`), verifica a saída dos PIDs
+  e suas datas de criação, e só então chama o launcher canônico. Se o PID sumiu ou foi substituído
+  durante a confirmação, nada é morto (`host_probe_kill_aborted_pid_gone`); se o Host respondeu
+  na segunda rodada, o ciclo termina sem ação (`host_probe_transient_recovered_after_delay`). Se
+  algum processo da árvore permanecer, registra
   `tree_stop_unconfirmed` e não inicia uma segunda instância. O PID e a data de criação de cada
   processo são preservados em um único journal por edição no diretório de logs; os ciclos seguintes
   precisam limpar/confirmar esse journal antes de iniciar outro Host. `-WhatIfOnly` apenas informa
   o estado do journal. O sucesso só é registrado com o marcador de prontidão HTTP do projeto, nunca
   pela existência de uma porta.
+- **Incidente de 07/12/2026:** sob CPU ~98%, o launcher (enumeração WMI de todos os processos
+  Node + HTTP com timeout de 2 s) falhou 3 vezes contra um Host saudável e o watchdog matou o
+  PID 12700 por falso positivo (`host_probe_unresponsive_after_grace`). A tarefa agendada foi
+  desligada (`Disable-ScheduledTask`) até a revisão deste endurecimento. O watchdog NÃO deve ser
+  reabilitado sem autorização do dono após revisão do PR.
 - **Simulação:** `-WhatIfOnly` usa `-ReadinessOnly` para testar a identidade HTTP sem iniciar o Host,
   fechar/abrir janela ou encerrar processos.
 - **Desligamento controlado:** antes de fechar o SQLite e liberar o lock do perfil, o Host aguarda

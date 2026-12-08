@@ -47,6 +47,10 @@ if ($nodeCommands.Count -eq 0 -or [string]::IsNullOrWhiteSpace([string]$nodeComm
 $nodeExecutable = [string]$nodeCommands[0].Source
 $expectedEditionArg = '--forge-edition=' + $Edition
 $expectedProjectName = [string]$editionManifest.project.name
+# Timeout das sondas HTTP de prontidao. Era 2 s: sob CPU saturada o Host
+# saudavel ja levou mais de 2 s para responder e o watchdog o declarou morto
+# em 07/12/2026 (PID 12700). 15 s da margem sem estourar o ciclo do watchdog.
+$forgeEditionHostProbeTimeoutSeconds = 15
 function Get-ForgeEditionHostProcesses {
   @(Get-Process -Name 'node' -ErrorAction SilentlyContinue |
     ForEach-Object {
@@ -72,9 +76,9 @@ function Test-ForgeEditionHostOrigin {
   $session = New-Object Microsoft.PowerShell.Commands.WebRequestSession
   $headers = @{ Origin = $BaseUrl; 'Content-Type' = 'application/json' }
   try {
-    $boot = Invoke-WebRequest -Uri ($BaseUrl + '/api/session') -Method Post -Headers $headers -Body '{}' -WebSession $session -UseBasicParsing -TimeoutSec 2
+    $boot = Invoke-WebRequest -Uri ($BaseUrl + '/api/session') -Method Post -Headers $headers -Body '{}' -WebSession $session -UseBasicParsing -TimeoutSec $forgeEditionHostProbeTimeoutSeconds
     if ($boot.StatusCode -ne 200) { return $false }
-    $projects = Invoke-RestMethod -Uri ($BaseUrl + '/api/invoke') -Method Post -Headers $headers -Body '{"method":"orchestratorInvoke","args":["projects_list",{}]}' -WebSession $session -TimeoutSec 2
+    $projects = Invoke-RestMethod -Uri ($BaseUrl + '/api/invoke') -Method Post -Headers $headers -Body '{"method":"orchestratorInvoke","args":["projects_list",{}]}' -WebSession $session -TimeoutSec $forgeEditionHostProbeTimeoutSeconds
     if (@($projects.projects).Count -ne 1 -or
         $projects.projects[0].name -cne $expectedProjectName) { return $false }
     return $true
@@ -92,7 +96,7 @@ function Find-ForgeEditionHost {
       $base = 'http://127.0.0.1:' + $listener.LocalPort
       $script:forgeEditionHostPortByPid[$node.ProcessId] = $listener.LocalPort
       try {
-        $probe = Invoke-WebRequest -Uri ($base + '/') -UseBasicParsing -TimeoutSec 2
+        $probe = Invoke-WebRequest -Uri ($base + '/') -UseBasicParsing -TimeoutSec $forgeEditionHostProbeTimeoutSeconds
         if ($probe.StatusCode -ne 200) { continue }
       } catch { continue }
       if (Test-ForgeEditionHostOrigin -BaseUrl $base) { $matched += $base }
@@ -125,7 +129,7 @@ function Find-ForgeEditionHostByProcessId {
     # listening. The two session POSTs run only after that, so a booting
     # Host costs one fast probe per poll instead of two timed-out calls.
     try {
-      $probe = Invoke-WebRequest -Uri ($base + '/') -UseBasicParsing -TimeoutSec 2
+      $probe = Invoke-WebRequest -Uri ($base + '/') -UseBasicParsing -TimeoutSec $forgeEditionHostProbeTimeoutSeconds
       if ($probe.StatusCode -ne 200) { continue }
     } catch { continue }
     if (Test-ForgeEditionHostOrigin -BaseUrl $base) { return $base }
