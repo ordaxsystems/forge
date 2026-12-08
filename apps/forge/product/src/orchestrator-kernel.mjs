@@ -18,13 +18,14 @@ export function createOrchestratorKernel({
   repositoryReadPort=null,
   repositoryWritePort=null,
   verifyLocalArtifact=null,
+  hostInfo=null,
   version='development'
 }={}) {
   if(!store?.getWorkspaceSession||typeof authorize!=='function')
     throw Error('orchestrator_kernel_ports_required');
   const context=Object.freeze({actorId,clientId,workspaceSessionId:store.getWorkspaceSession().id});
   const service=new OrchestratorService({
-    store,authorize,workspacePort,fileBroker,development,repositoryPort,repositoryReadPort,repositoryWritePort,verifyLocalArtifact
+    store,authorize,workspacePort,fileBroker,development,repositoryPort,repositoryReadPort,repositoryWritePort,verifyLocalArtifact,hostInfo
   });
   const mcp=createOrchestratorMcp({service,getContext:()=>context,version});
   return Object.freeze({context,service,mcp});

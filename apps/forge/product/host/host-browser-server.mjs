@@ -425,6 +425,12 @@ export function createHostBrowserServer({productRoot,assetsRoot,invoke,readAsset
       if(!origin)throw new Error('host_browser_not_listening');
       return `${origin}/auth/callback`;
     },
+    // Current HTTP listener facts for forge_host_health. Null before
+    // listen(); the Host never reports a port it is not listening on.
+    listeningInfo() {
+      if(!origin)return null;
+      return {origin,url:origin+'/',port:Number(origin.split(':').pop())};
+    },
     publish(name,payload) {
       if(!EVENT_NAMES.has(name))return;
       const frame=`event: ${name}\ndata: ${JSON.stringify(sanitizeResult(payload))}\n\n`;

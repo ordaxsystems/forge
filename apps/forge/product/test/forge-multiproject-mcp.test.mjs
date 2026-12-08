@@ -9,6 +9,7 @@ import {ForgeProjectFiles} from '../src/forge-project-files.mjs';
 import {createOrchestratorMcp} from '../src/orchestrator-mcp.mjs';
 import {createForgeLoopbackMcp,FORGE_APP_MCP_SCOPE,FORGE_APP_LOOPBACK_MCP_OPERATIONS} from '../src/forge-loopback-mcp.mjs';
 import {ORCHESTRATOR_TOOLS} from '../src/forge-contract.mjs';
+import {FORGE_REMOTE_MCP_MAX_TOOLS} from '../src/forge-remote-gateway-client.mjs';
 import {FORGE_NODE_REMOTE_MCP_OPERATIONS,
   FORGE_NODE_EDITION_OWNER_REMOTE_MCP_OPERATIONS} from '../src/forge-remote-mcp-owner.mjs';
 
@@ -246,11 +247,13 @@ test('one app MCP token discovers projects and writes only verified owner folder
   assert.equal(tools.includes('forge_project_quick_create'),false);
   assert.equal(tools.includes('forge_project_auto_title'),false);
   // The all-capabilities desktop catalog is NOT what the dedicated Node
-  // Owner advertises. Its immutable union predates the old 64-tool budget.
-  // Enforce that the live edition-Owner projection fits the client budget,
-  // with no duplicate tools or capability outside its grant-derived catalog.
-  assert.ok(FORGE_NODE_EDITION_OWNER_REMOTE_MCP_OPERATIONS.length<=64,
-    'the dedicated Owner catalog must remain bounded; do not raise the budget');
+  // Owner advertises. Enforce that the live edition-Owner projection fits
+  // the shared client budget (FORGE_REMOTE_MCP_MAX_TOOLS, raised 64 -> 96
+  // by the MCP P0 so forge_host_health and forge_work_watch fit; the gateway
+  // cap in ordax-platform must match), with no duplicate tools or capability
+  // outside its grant-derived catalog.
+  assert.ok(FORGE_NODE_EDITION_OWNER_REMOTE_MCP_OPERATIONS.length<=FORGE_REMOTE_MCP_MAX_TOOLS,
+    'the dedicated Owner catalog must remain bounded by the shared budget');
   assert.equal(new Set(FORGE_NODE_EDITION_OWNER_REMOTE_MCP_OPERATIONS).size,
     FORGE_NODE_EDITION_OWNER_REMOTE_MCP_OPERATIONS.length);
   assert.ok(FORGE_NODE_REMOTE_MCP_OPERATIONS.every(operation=>

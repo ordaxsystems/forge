@@ -38,7 +38,7 @@ function missionProjectName(mission) {
 // App-owned domain only. Reuses Store/Task/Run/messages; no second SQLite,
 // provider worker, device executor, identity, grants or global Memory service.
 export class OrchestratorService {
-  constructor({store,authorize,workspacePort=null,fileBroker=null,development=null,repositoryPort=null,repositoryReadPort=null,repositoryWritePort=null,repositoryProcessPort=null,verifyLocalArtifact=null}={}) {
+  constructor({store,authorize,workspacePort=null,fileBroker=null,development=null,repositoryPort=null,repositoryReadPort=null,repositoryWritePort=null,repositoryProcessPort=null,verifyLocalArtifact=null,hostInfo=null}={}) {
     if(!store?.db || typeof authorize!=='function')throw Error('orchestrator_ports_required');
     this.store=store; this.db=store.db; this.authorize=authorize;
     // Optional native Forge MCP projection of the separately owned Forge Git checkpoint.
@@ -57,6 +57,12 @@ export class OrchestratorService {
     // Optional App-owned, read-only local proof port. No filesystem authority
     // is inferred from a persisted model answer, asset path or remote URL.
     this.verifyLocalArtifact=typeof verifyLocalArtifact==='function'?verifyLocalArtifact:null;
+    // Optional Host facts provider for forge_host_health (version, edition
+    // label, HTTP listener and event-loop lag come from the Node Host that
+    // owns them; pid and uptime are process truth). Absent in the Electron
+    // shell and in isolated tests: hostHealth then falls back to process
+    // facts and the dedicated project scope, with host-only fields as null.
+    this.hostInfo=typeof hostInfo==='function'?hostInfo:null;
     this.db.exec(`
       CREATE TABLE IF NOT EXISTS lab_projects (
         id TEXT PRIMARY KEY, workspace_session_id TEXT NOT NULL REFERENCES workspace_sessions(id),
@@ -1863,6 +1869,9 @@ export class OrchestratorService {
         uncertainByProject
       };
     }
+    if(operation==='host_health'){
+      return this.hostHealth();
+    }
     if(operation==='projects_list'){
       const dedicated=readDedicatedForgeProject(this.store);
       return {projects:this.db.prepare(
@@ -1985,6 +1994,9 @@ export class OrchestratorService {
         pendingApprovals:this.store.pendingApprovals(task.id).map(a=>({id:a.id,status:a.status,actionId:a.action_id})),
         monitor:this.monitor(task,runs,input.projectId)};
     }
+    if(operation==='work_watch'){
+      return this.workWatch(context,input);
+    }
     if(operation==='work_messages') {
       this.task(input.projectId,input.taskId);
       const page=this.store.messagesPage(input.taskId,{before:input.before||null,limit:input.limit||50});
@@ -2028,6 +2040,72 @@ export class OrchestratorService {
       });
       return Boolean(delivered);
     });
+  }
+
+  // Host process facts for forge_host_health. Only exposes what the Host
+  // already holds: pid, uptime, edition, version, HTTP listener and the
+  // event-loop lag snapshot when the watchdog monitor is wired. The optional
+  // hostInfo port is supplied by the Node Host; without it (Electron shell,
+  // isolated tests) the service falls back to process facts and the dedicated
+  // project scope, with host-only fields as null instead of invented values.
+  hostHealth() {
+    const uptimeSeconds=Math.max(0,Math.floor(process.uptime()));
+    const provided=typeof this.hostInfo==='function'?(this.hostInfo()??{}):{};
+    const scope=readDedicatedForgeProject(this.store);
+    const edition=provided.edition??(scope?{id:scope.editionId??null,label:null}:null);
+    return {
+      schema:'forge.host_health/1',
+      pid:process.pid,
+      uptimeSeconds,
+      startedAt:new Date(Date.now()-uptimeSeconds*1000).toISOString(),
+      edition,
+      version:typeof provided.version==='string'?provided.version:null,
+      http:provided.http??null,
+      // Event-loop lag comes from the watchdog monitor
+      // (forge-event-loop-monitor). Until that front lands, the Host reports
+      // null instead of a fabricated lag.
+      eventLoop:provided.eventLoop??null,
+      activeRuns:Number(this.db.prepare(`SELECT COUNT(*) n FROM runs WHERE status='running'`).get().n)
+    };
+  }
+
+  // Long-poll one scoped work until its latest Run (or the requested run)
+  // reaches a terminal state. Polls the canonical runs table once per
+  // second; never sends GPT, never dispatches. Terminal states are
+  // succeeded, failed and interrupted (interrupted never resumes in place;
+  // recovery starts a new Run). A work with no Run yet answers no_run
+  // immediately so the caller can distinguish "nothing started" from
+  // "still running".
+  async workWatch(context,input) {
+    const task=this.task(input.projectId,input.taskId);
+    const timeoutSeconds=Number.isSafeInteger(input.timeoutSeconds)?input.timeoutSeconds:30;
+    const deadline=Date.now()+timeoutSeconds*1000;
+    const startedAt=Date.now();
+    const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+    const readRun=()=>{
+      if(typeof input.runId==='string'&&input.runId.length>0)
+        return this.db.prepare(`SELECT id,status,started_at,completed_at,error
+          FROM runs WHERE task_id=? AND id=?`).get(task.id,input.runId)??null;
+      return this.db.prepare(`SELECT id,status,started_at,completed_at,error
+        FROM runs WHERE task_id=? ORDER BY rowid DESC LIMIT 1`).get(task.id)??null;
+    };
+    const runShape=run=>({id:run.id,status:run.status,started_at:run.started_at,
+      completed_at:run.completed_at,error:run.error??null});
+    const answer=(status,run)=>({schema:'forge.work_watch/1',projectId:input.projectId,
+      taskId:task.id,runId:run?run.id:null,status,state:status,
+      waitedSeconds:Math.round((Date.now()-startedAt)/1000),
+      run:run?runShape(run):null,
+      monitor:this.monitor(task,run?[run]:[],input.projectId)});
+    if(typeof input.runId==='string'&&input.runId.length>0&&readRun()===null)
+      return answer('run_not_found',null);
+    for(;;) {
+      const run=readRun();
+      if(run===null)return answer('no_run',null);
+      if(run.status==='succeeded'||run.status==='failed'||run.status==='interrupted')
+        return answer(run.status,run);
+      if(Date.now()>=deadline)return answer('timeout',run);
+      await sleep(Math.min(1000,Math.max(0,deadline-Date.now())));
+    }
   }
 
   monitor(task,runs,projectId) {

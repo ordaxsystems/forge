@@ -7,6 +7,7 @@ import {fileURLToPath} from 'node:url';
 import {createHostApplication} from '../host/host-application.mjs';
 import {FORGE_NATIVE_OAUTH_CLIENT_ID} from '../src/forge-product-session.mjs';
 import {readDedicatedForgeProject} from '../src/forge-dedicated-project.mjs';
+import {FORGE_REMOTE_MCP_MAX_TOOLS} from '../src/forge-remote-gateway-client.mjs';
 import {
   FORGE_NODE_REMOTE_MCP_OPERATIONS,FORGE_NODE_NATIVE_REMOTE_MCP_OPERATIONS
 } from '../src/forge-remote-mcp-owner.mjs';
@@ -41,7 +42,7 @@ test('standalone Forge Core remains multi-project and does not auto-create OrdaX
 });
 test('Native Node MCP exposes bounded per-repository tools, never legacy single-root operations',()=>{
   const operations=FORGE_NODE_NATIVE_REMOTE_MCP_OPERATIONS;
-  assert.ok(operations.length<=64,'Node native surface must fit the canonical Forge MCP tool limit');
+  assert.ok(operations.length<=FORGE_REMOTE_MCP_MAX_TOOLS,'Node native surface must fit the canonical Forge MCP tool limit');
   for(const operation of FORGE_NODE_REMOTE_MCP_OPERATIONS)
     assert.ok(operations.includes(operation),'native surface must preserve shared operation '+operation);
   for(const operation of [

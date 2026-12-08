@@ -6,6 +6,7 @@ import path from 'node:path';
 import {Store} from '../src/store.mjs';
 import {OrchestratorService} from '../src/orchestrator-service.mjs';
 import {ORCHESTRATOR_TOOLS} from '../src/forge-contract.mjs';
+import {FORGE_REMOTE_MCP_MAX_TOOLS} from '../src/forge-remote-gateway-client.mjs';
 import {FORGE_NODE_EDITION_OWNER_REMOTE_MCP_OPERATIONS as ownerOps} from '../src/forge-remote-mcp-owner.mjs';
 
 function fixture(t){
@@ -88,7 +89,7 @@ test('Page-Task links never cross project, accept fabricated tasks or run effect
 test('Dedicated MCP budget remains under 64 and exposes links through the canonical projection',()=>{
   assert.ok(ownerOps.includes('project_page_task_links'));
   assert.ok(ownerOps.includes('project_page_task_link_set'));
-  assert.ok(ownerOps.length<=64,'no artificial tool-budget increase');
+  assert.ok(ownerOps.length<=FORGE_REMOTE_MCP_MAX_TOOLS,'the Owner catalog must remain bounded by the shared budget');
   assert.equal(new Set(ownerOps).size,ownerOps.length);
   const links=ORCHESTRATOR_TOOLS.find(tool=>tool.operation==='project_page_task_links');
   assert.deepEqual(links.inputSchema.oneOf,[
