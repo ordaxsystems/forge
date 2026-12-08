@@ -10,6 +10,15 @@ const safeEqual=(stored,token)=>typeof stored==='string'&&/^[a-f0-9]{64}$/.test(
 
 // The exact Owner proof for a pre-spawn failure is shared by admission and
 // scheduling observation. It never modifies or closes the original receipt.
+// The proof identifies the command (command_id + project_id + the session
+// that recorded it), never the claiming Task: the receipt itself is
+// project-scoped (task_id NULL in the scope view) and blocks every Task in
+// the project, while the row records the Task the start was attempted for.
+// Scoping the proof to the claiming Task let one Task's proof fail to
+// unblock another Task -- in production, the spawn-failed row for
+// command_fc74627a is tied to "Evolucao continua" and kept blocking
+// forge-pen's claim of the first ready work Task, so the preview
+// supervisor could never acquire a claim and the preview never started.
 // A process-start receipt with NO process row at all is the same proof in
 // the other direction: the port INSERTs the row synchronously before
 // spawn() (forge-repository-owner-process-port.mjs start()), so no row for
@@ -18,6 +27,8 @@ const safeEqual=(stored,token)=>typeof stored==='string'&&/^[a-f0-9]{64}$/.test(
 // No child, no effects. Any row at all (starting, running, exited, failed)
 // keeps the receipt blocking unless that row proves a spawn failure.
 export function forgeTaskReceiptExclusion(db,taskId){
+  // taskId is retained for call-site compatibility; the proof below is
+  // command-scoped, not task-scoped.
     const hasProcessEvidence=Boolean(db.prepare(
       "SELECT 1 FROM sqlite_master WHERE type='table' AND name='forge_repository_process_runs'"
     ).get());
@@ -26,7 +37,7 @@ export function forgeTaskReceiptExclusion(db,taskId){
         EXISTS(
           SELECT 1 FROM forge_repository_process_runs p
           WHERE p.command_id=s.id AND p.workspace_session_id=c.workspace_session_id
-            AND p.project_id=s.project_id AND p.task_id=?
+            AND p.project_id=s.project_id
             AND p.state='failed' AND p.reason='forge_process_spawn_failed'
             AND p.pid IS NULL AND p.exit_code IS NULL AND p.ended_at IS NOT NULL
         )
@@ -35,7 +46,7 @@ export function forgeTaskReceiptExclusion(db,taskId){
           WHERE p.command_id=s.id AND p.project_id=s.project_id
         )
       ))`:'';
-  return {sql:provenNoSpawn,args:hasProcessEvidence?[taskId]:[]};
+  return {sql:provenNoSpawn,args:[]};
 }
 
 export function forgeTaskClaimAdmission(db,projectId,taskId){
