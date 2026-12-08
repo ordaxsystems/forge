@@ -113,7 +113,7 @@ const NODE_SQLITE_OPERATIONS=new Set([
   'orchestrators_list','orchestrator_create','orchestrator_pause',
   'continuity_status','work_claim','work_progress','work_memory_set',
   'work_create','work_batch_create','work_draft_set','work_dependency_set',
-  'work_list','work_plan','work_plan_claim','work_get','work_watch','work_messages','work_repositories','work_repositories_set','conversation_rotate',
+  'work_list','work_plan','work_plan_claim','work_close','work_get','work_watch','work_messages','work_repositories','work_repositories_set','conversation_rotate',
   'work_failover_prepare','run_resume','command_get'
 ]);
 const NODE_NATIVE_OPERATIONS=new Set([

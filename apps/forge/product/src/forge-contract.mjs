@@ -107,6 +107,7 @@ const definitions = [
   ['pilot_consent_set','Record or revoke explicit consent for future Pilot execution. Consent alone never starts a scheduler or sends GPT.',{projectId:id,orchestratorId:id,enabled:{type:'boolean'}},['projectId','orchestratorId','enabled'],false],
   ['autonomous_dialogue_status','Read the latest bounded one-mission dialogue; no external effects.',{projectId:id,orchestratorId:id},['projectId','orchestratorId'],true],
   ['work_claim','Atomically acquire, renew or release the sole Task lease in canonical SQLite. A chat label is caller-supplied and not verified ChatGPT identity; other chats can see ownership, but only a holder with the secret token can update progress. Never sends GPT.',{projectId:id,taskId:id,action:{type:'string',pattern:'^(acquire|renew|release)$',minLength:5,maxLength:8},chatLabel:text(100),claimToken:{type:'string',minLength:43,maxLength:43,pattern:'^[A-Za-z0-9_-]{43}$'},generation:{type:'integer',minimum:1,maximum:Number.MAX_SAFE_INTEGER}},['projectId','taskId','action'],false],
+  ['work_close','Soft-close one Task: move it to the terminal closed state with a mandatory reason, keeping the record, receipts, events and history. Never hard-deletes. The holder of an active lease may close with claimToken/claimGeneration (the lease is released atomically); without a lease proof the close is refused while another chat holds an active lease or a Run is running. An already-closed Task returns already_closed instead of an error. No GPT send.',{projectId:id,taskId:id,...claimProof,reason:text(200)},['projectId','taskId','reason'],false],
   ['work_progress','Persist progress/heartbeat for an exclusively claimed Task. Does not assert filesystem changes, GPT completion, or verified effects.',{projectId:id,taskId:id,claimToken:{type:'string',minLength:43,maxLength:43,pattern:'^[A-Za-z0-9_-]{43}$'},generation:{type:'integer',minimum:1,maximum:Number.MAX_SAFE_INTEGER},kind:{type:'string',pattern:'^(progress|checkpoint|blocked|result)$',minLength:6,maxLength:10},summary:text(2000),replyToSeq:{type:'integer',minimum:1,maximum:Number.MAX_SAFE_INTEGER}},['projectId','taskId','claimToken','generation','kind','summary'],false],
   ['work_memory_set','Write an unverified GPT note to the existing project memory table under the claimed Task. Maintain durable project context: create or update a stable key whenever meaningful decisions, requirements, facts or blockers change, before handoff or release. Read existing project_memory first; avoid duplicates and unchanged notes. It is visible to other chats via project_memory and handoff. Never certifies external effects.',{projectId:id,taskId:id,claimToken:{type:'string',minLength:43,maxLength:43,pattern:'^[A-Za-z0-9_-]{43}$'},generation:{type:'integer',minimum:1,maximum:Number.MAX_SAFE_INTEGER},category:{type:'string',pattern:'^(entity|structure|fact|decision|constraint|goal|open_loop|reference)$',minLength:4,maxLength:12},key:text(160),content:text(8000)},['projectId','taskId','claimToken','generation','category','key','content'],false],
   ['work_repositories','Read the OrdaX OS repositories explicitly associated with one Task. This is assignment metadata, not authorization to run Git or read files.',{projectId:id,taskId:id},['projectId','taskId'],true],
@@ -139,7 +140,7 @@ export const ORCHESTRATOR_TOOLS = Object.freeze(definitions.map(([operation,desc
       {required:['pageId'],not:{required:['taskId']}},
       {required:['taskId'],not:{required:['pageId']}}
     ]}:operation==='project_presentation_set'?{not:{required:['pageId','taskId']}}:{})},
-  annotations:{readOnlyHint:readOnly,destructiveHint:['repository_process_start','repository_process_stop','work_accept','project_delete','project_command_run','project_worktree_verify','project_worktree_integrate','app_ui_click'].includes(operation),
+  annotations:{readOnlyHint:readOnly,destructiveHint:['repository_process_start','repository_process_stop','work_accept','work_close','project_delete','project_command_run','project_worktree_verify','project_worktree_integrate','app_ui_click'].includes(operation),
     idempotentHint:!['project_command_run','project_worktree_verify'].includes(operation),
     openWorldHint:['work_accept','repository_process_start','project_command_run','project_worktree_verify','app_ui_click','app_ui_fill'].includes(operation)}
 })));
@@ -244,6 +245,13 @@ function validateInputAgainstTool(tool,operation,input) {
       if(!normalized.claimToken||!normalized.claimGeneration||legacy.some(k=>Object.hasOwn(normalized,k)))
         throw Error('orchestrator_invalid_input');
     }else if(!legacy.slice(0,3).every(k=>Object.hasOwn(normalized,k)))
+      throw Error('orchestrator_invalid_input');
+  }
+  if(operation==='work_close'){
+    // claimToken and claimGeneration travel together: a lease proof is
+    // either complete (the caller holds the lease) or absent (no lease
+    // proof; an active lease held by another chat then blocks the close).
+    if(Boolean(normalized.claimToken)!==Boolean(normalized.claimGeneration))
       throw Error('orchestrator_invalid_input');
   }
   if(Object.hasOwn(normalized,'repositoryUrl'))

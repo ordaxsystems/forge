@@ -307,7 +307,7 @@ let lastEvaluationDetail=null;
       // separately by forge-loopback-mcp.test.mjs and its capability-filter checks.
       expectedToolCount:ORCHESTRATOR_TOOLS.length,
       ownerLoopbackToolCount:FORGE_APP_LOOPBACK_MCP_OPERATIONS.length,
-      expectedOwnerLoopbackToolCount:100,
+      expectedOwnerLoopbackToolCount:101,
       continuationAvailable:summary.continuationAvailable===true,
       commandSucceeded:summary.commandSucceeded===true,
       rendererMcpWriteBlocked:summary.rendererMcpWriteBlocked===true,

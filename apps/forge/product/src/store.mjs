@@ -196,6 +196,9 @@ export class Store {
     this.ensureColumn('tasks', 'draft', "TEXT NOT NULL DEFAULT ''");
     this.ensureColumn('tasks', 'draft_revision', 'INTEGER NOT NULL DEFAULT 0');
     this.ensureColumn('tasks', 'draft_updated_at', 'TEXT');
+    this.ensureColumn('tasks', 'closed_at', 'TEXT');
+    this.ensureColumn('tasks', 'closed_reason', 'TEXT');
+    this.ensureColumn('tasks', 'closed_by', 'TEXT');
     this.ensureColumn('runs', 'worker_id', 'TEXT');
     this.ensureColumn('runs', 'heartbeat_at', 'TEXT');
     this.ensureColumn('runs', 'observer_mode', 'TEXT');

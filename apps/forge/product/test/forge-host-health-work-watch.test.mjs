@@ -38,7 +38,7 @@ function insertRun(store,taskId,runId,status) {
 
 test('host_health and work_watch are published read-only operations inside the 128-tool budget',()=>{
   assert.equal(FORGE_REMOTE_MCP_MAX_TOOLS,128);
-  assert.equal(ORCHESTRATOR_TOOLS.length,107);
+  assert.equal(ORCHESTRATOR_TOOLS.length,108);
   for(const name of ['forge_host_health','forge_work_watch']) {
     const tool=ORCHESTRATOR_TOOLS.find(item=>item.name===name);
     assert.ok(tool,name+' is in the contract');
@@ -49,7 +49,7 @@ test('host_health and work_watch are published read-only operations inside the 1
   assert.ok(FORGE_NODE_REMOTE_MCP_OPERATIONS.includes('work_plan_claim'),'Node remote surface advertises work_plan_claim');
   assert.ok(FORGE_NODE_EDITION_OWNER_REMOTE_MCP_OPERATIONS.includes('host_health'));
   assert.ok(FORGE_NODE_EDITION_OWNER_REMOTE_MCP_OPERATIONS.includes('work_watch'));
-  assert.equal(FORGE_NODE_EDITION_OWNER_REMOTE_MCP_OPERATIONS.length,70);
+  assert.equal(FORGE_NODE_EDITION_OWNER_REMOTE_MCP_OPERATIONS.length,71);
   assert.ok(FORGE_NODE_EDITION_OWNER_REMOTE_MCP_OPERATIONS.length<=FORGE_REMOTE_MCP_MAX_TOOLS);
 });
 
