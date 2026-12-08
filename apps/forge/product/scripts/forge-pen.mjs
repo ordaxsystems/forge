@@ -33,6 +33,11 @@ const editionRoot=path.join(localAppData,'OrdaX','Forge','editions',manifest.pro
 const connectionFile=path.join(editionRoot,'owner-local-mcp.json');
 const claimFile=path.join(editionRoot,'owner-local-claim.json');
 const repository=manifest.primaryRepository;
+// Who is holding the pen. Agents use the default; the Forge's own scheduled
+// helpers (e.g. the preview supervisor) identify themselves so their calls are
+// recorded as Forge maintenance, not as work on the project.
+const penClient=/^[A-Za-z0-9._-]{1,60}$/.test(process.env.FORGE_PEN_CLIENT??'')
+  ?process.env.FORGE_PEN_CLIENT:'forge-pen';
 
 function connection(){
   let value;
@@ -57,7 +62,7 @@ async function rpc(method,params){
 }
 async function open(){
   await rpc('initialize',{protocolVersion:'2025-11-25',capabilities:{},
-    clientInfo:{name:'forge-pen',version:'1'}});
+    clientInfo:{name:penClient,version:'1'}});
   const conn=connection();
   await fetch(conn.endpoint,{method:'POST',headers:{'Content-Type':'application/json',
     'Authorization':'Bearer '+conn.token,'Mcp-Session-Id':session},

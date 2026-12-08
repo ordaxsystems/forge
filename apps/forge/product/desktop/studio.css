@@ -179,7 +179,8 @@ svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width:
 .feed-live { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; padding: 0 6px; font-size: 12px; font-weight: 700; }
 .feed-live i { width: 8px; height: 8px; border-radius: 50%; background: currentColor; flex: none; }
 .feed-live[data-tone="accent"] i { animation: forge-pulse 2s ease-out infinite; }
-.feed-live small { font-weight: 500; color: var(--faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.feed-live > span { white-space: nowrap; flex: none; }
+.feed-live small { flex: 1; font-weight: 500; color: var(--faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .tab-count { display: inline-block; min-width: 18px; padding: 0 5px; margin-left: 3px; border-radius: 999px; background: var(--raised); color: var(--muted); font-size: 10px; line-height: 16px; text-align: center; }
 .tab-count:empty { display: none; }
 .conversation-card, .pilot-card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
@@ -355,3 +356,10 @@ svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width:
 @media (prefers-reduced-motion: reduce) {
   .feed-live[data-tone="accent"] i, .pulse-part[data-tone="accent"] .pulse-name i, .card-pulse[data-live="true"] i { animation: none; }
 }
+
+/* Atividade do Forge: separada de qualquer projeto */
+.forge-activity { margin-top: 8px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); padding: 16px 18px 12px; }
+.forge-activity header h2 { margin: 0; font: 700 16px/1.2 var(--font-display); color: var(--text); }
+.forge-activity header p { margin: 4px 0 8px; color: var(--muted); font-size: 12px; }
+.forge-activity .feed { max-height: 360px; overflow: auto; }
+.forge-activity .entry-actor { background: var(--raised); color: var(--text-2); }

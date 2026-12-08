@@ -31,6 +31,9 @@ function Write-PreviewLog {
 }
 
 $nodeCommand = Get-Command node.exe -CommandType Application -ErrorAction Stop
+# Identifica estas chamadas como manutencao do Forge: aparecem na atividade do
+# Forge, nao na do projeto. Nao muda claim, permissao nem efeito.
+$env:FORGE_PEN_CLIENT = 'forge-preview-supervisor'
 $penArgs = @(
   $pen, '--edition', $Edition, 'preview', 'ensure', '--port', [string]$Port, '--',
   'node', 'node_modules\vite\bin\vite.js', '--port', [string]$Port, '--strictPort'

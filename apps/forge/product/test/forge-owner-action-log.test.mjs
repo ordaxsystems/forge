@@ -93,3 +93,70 @@ test('the Host wires the Owner-local ingress and the UI renders Forge actions',(
   assert.match(ui,/forge_owner_local_mcp/);
   assert.match(ui,/renderOwnerAction/);
 });
+
+test('each project keeps its own activity: Forge work is recorded apart, history included',async t=>{
+  const {store,invoke}=fixture(t);
+  const p=(await invoke('project_quick_create',{creationNonce:'scope_project_a'})).result;
+  const w=(await invoke('work_create',{projectId:p.projectId,orchestratorId:p.orchestratorId,
+    title:'Trabalho do projeto'})).result;
+  const q=(await invoke('project_quick_create',{creationNonce:'scope_project_b'})).result;
+  const v=(await invoke('work_create',{projectId:q.projectId,orchestratorId:q.orchestratorId,
+    title:'Outro projeto'})).result;
+  // Project work through an agent.
+  const edit=recordOwnerAction(store,{operation:'repository_document_apply',client:'claude-code',
+    args:{projectId:p.projectId,taskId:w.taskId,path:'src/a.ts',start:1,end:1,expectedRevision:1,text:'x'}});
+  assert.equal(edit.scope,'project');
+  assert.equal(edit.client,'claude-code');
+  // The Forge's own operations (no projectId in the catalog input).
+  const listed=recordOwnerAction(store,{operation:'projects_list',args:{projectId:p.projectId,taskId:w.taskId}});
+  assert.equal(listed.scope,'forge');
+  assert.equal(recordOwnerAction(store,{operation:'host_health',args:{projectId:p.projectId,taskId:w.taskId}}).scope,'forge');
+  // Scheduled maintenance touching the project's Task is still Forge work.
+  const kept=recordOwnerAction(store,{operation:'work_claim',client:'forge-preview-supervisor',
+    args:{projectId:p.projectId,taskId:w.taskId,action:'acquire'}});
+  assert.equal(kept.scope,'forge');
+  // An event written before scopes existed: classified by its operation, not rewritten.
+  store.event(w.taskId,FORGE_OWNER_ACTION_EVENT,{projectId:p.projectId,taskId:w.taskId,
+    source:'forge_owner_local_mcp',ingress:'remote_gateway',operation:'projects_list',
+    target:'',outcome:'ok',detail:'{}',commandId:null});
+  store.event(w.taskId,FORGE_OWNER_ACTION_EVENT,{projectId:p.projectId,taskId:w.taskId,
+    source:'forge_owner_local_mcp',ingress:'owner_loopback',operation:'work_list',
+    target:'',outcome:'ok',detail:'{}',commandId:null});
+  // Another project's work never shows up here.
+  recordOwnerAction(store,{operation:'repository_file_read',args:{projectId:q.projectId,taskId:v.taskId,path:'b.ts'}});
+  const before=store.db.prepare('SELECT COUNT(*) AS n FROM events WHERE kind=?').get(FORGE_OWNER_ACTION_EVENT).n;
+  const feed=await invoke('project_activity',{projectId:p.projectId,maxUpdates:150});
+  const project=feed.workUpdates.entries.filter(x=>x.kind==='action');
+  assert.deepEqual(project.map(x=>x.operation).sort(),['repository_document_apply','work_list']);
+  assert.ok(project.every(x=>x.scope==='project'));
+  const forge=feed.forgeActivity.entries;
+  assert.deepEqual(forge.map(x=>x.operation).sort(),['host_health','projects_list','projects_list','work_claim']);
+  assert.ok(forge.every(x=>x.scope==='forge'));
+  assert.equal(forge.find(x=>x.operation==='work_claim').client,'forge-preview-supervisor');
+  const other=await invoke('project_activity',{projectId:q.projectId,maxUpdates:150});
+  assert.deepEqual(other.workUpdates.entries.filter(x=>x.kind==='action').map(x=>x.operation),['repository_file_read']);
+  assert.deepEqual(other.forgeActivity.entries,[]);
+  assert.equal(store.db.prepare('SELECT COUNT(*) AS n FROM events WHERE kind=?').get(FORGE_OWNER_ACTION_EVENT).n,
+    before,'reading never deletes or rewrites history');
+});
+
+test('scope follows the catalog: every operation without projectId is Forge work',async()=>{
+  const {FORGE_INSTANCE_OPERATIONS,ownerActionScope,ownerActionScopeSql}=await import('../src/forge-activity-scope.mjs');
+  for(const operation of ['status','host_health','projects_list','app_ui_inspect','project_quick_create','command_get'])
+    assert.ok(FORGE_INSTANCE_OPERATIONS.includes(operation),operation);
+  for(const operation of ['work_claim','work_list','repository_document_apply','project_activity','work_progress'])
+    assert.equal(ownerActionScope({operation}),'project',operation);
+  assert.equal(ownerActionScope({operation:'forge_projects_list'}),'forge');
+  assert.equal(ownerActionScope({operation:'something_unknown'}),'project','unknown keeps project attribution');
+  assert.equal(ownerActionScope({operation:'work_list',client:'forge-pen'}),'project','agents using forge-pen are not maintenance');
+  assert.doesNotMatch(ownerActionScopeSql(),/;|--/);
+});
+
+test('the preview supervisor identifies itself as Forge maintenance without touching claims',()=>{
+  const pen=readFileSync(new URL('../scripts/forge-pen.mjs',import.meta.url),'utf8');
+  const supervisor=readFileSync(new URL('../scripts/forge-preview-supervisor.ps1',import.meta.url),'utf8');
+  assert.match(pen,/clientInfo:\{name:penClient/);
+  assert.match(pen,/FORGE_PEN_CLIENT/);
+  assert.match(supervisor,/\$env:FORGE_PEN_CLIENT = 'forge-preview-supervisor'/);
+  assert.doesNotMatch(supervisor,/chatLabel|claimFile/,'maintenance never relabels or splits the shared claim');
+});

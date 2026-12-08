@@ -10,6 +10,9 @@ export const PROJECT_STATES = Object.freeze({
   // A recorded Forge action inside PULSE_WINDOW_MS: the AI is acting through
   // the pen right now, even when no Task reservation is currently held.
   acting: {label: 'Em atividade', tone: 'accent'},
+  // A Task reservation is held but no project work was recorded recently
+  // (e.g. only the Forge's own maintenance keeps it renewed).
+  reserved: {label: 'Reservado · sem ação recente', tone: 'muted'},
   waiting: {label: 'Esperando você', tone: 'warn'},
   stalled: {label: 'Parado · reserva expirada', tone: 'danger'},
   idle: {label: 'Parado', tone: 'muted'},
@@ -18,6 +21,8 @@ export const PROJECT_STATES = Object.freeze({
 
 // How recent the last recorded action must be to read as "acting now".
 export const PULSE_WINDOW_MS = 10 * 60 * 1000;
+// A reservation counts as "working" only with project work this recent.
+export const RESERVED_IDLE_MS = 30 * 60 * 1000;
 
 export const VIEWPORTS = Object.freeze([
   {id: 'fluid', label: 'Fluido', width: null},
@@ -92,7 +97,13 @@ export function projectState(activity, projectId = null, now = Date.now()) {
   const updates = Array.isArray(activity.workUpdates?.entries) ? activity.workUpdates.entries : [];
   const latestBlocked = updates.find(entry => entry.kind !== 'action' && entry.kind !== 'request');
   if (latestBlocked?.kind === 'blocked') return 'waiting';
-  if (Number(counts.active || 0) > 0) return pendingNotes > 0 ? 'waiting' : 'working';
+  if (Number(counts.active || 0) > 0) {
+    if (pendingNotes > 0) return 'waiting';
+    // The project feed holds only project work (the Forge's own activity is
+    // projected apart), so its last entry says whether anyone is working.
+    const last = Date.parse(updates.find(entry => Number.isFinite(Date.parse(entry?.createdAt || '')))?.createdAt || '');
+    return Number.isFinite(last) && now - last > RESERVED_IDLE_MS ? 'reserved' : 'working';
+  }
   if (pendingNotes > 0) return 'waiting';
   // Recorded actions are canonical events: recent ones mean the AI is using
   // the Forge now, so an old expired reservation must not read as "stopped".
@@ -472,6 +483,8 @@ export function pulseSegments({hostOnline = false, status = null, activity = nul
   else if (state === 'working') hand = {tone: 'accent', label: 'Trabalhando', detail: lastLine
     ? lastLine + ' · ' + pulse.ago : 'Task reservada pela IA.'};
   else if (state === 'acting') hand = {tone: 'accent', label: 'Agindo agora', detail: lastLine + ' · ' + pulse.ago};
+  else if (state === 'reserved') hand = {tone: 'muted', label: 'Reservada, sem ação', detail: pulse.at
+    ? 'última ação no projeto ' + pulse.ago : 'Nenhuma ação no projeto ainda.'};
   else if (state === 'waiting') hand = {tone: 'warn', label: 'Esperando você', detail: lastLine ? 'última: ' + pulse.ago : ''};
   else hand = {tone: state === 'stalled' ? 'danger' : 'muted', label: 'Parada', detail: pulse.at
     ? 'última ação ' + pulse.ago : 'Nenhuma ação registrada.'};
@@ -479,4 +492,27 @@ export function pulseSegments({hostOnline = false, status = null, activity = nul
     ? {tone: 'accent', label: 'Ao vivo', detail: 'preview verificado · porta ' + preview.port}
     : {tone: 'muted', label: 'Preview desligado', detail: preview?.message || 'Lendo o preview…'};
   return {pen, hand, paper};
+}
+
+// ---------- the Forge's own activity (kept apart from every project) ----------
+const MAINTENANCE_LABELS = {'forge-preview-supervisor': 'Supervisor de preview', 'forge-host-watchdog': 'Watchdog do Host'};
+
+// Merge the Forge-scope entries each project projection returns into one
+// feed for the Forge itself, newest first, without duplicates.
+export function forgeActivityFeed(activities, limit = 30) {
+  const seen = new Set();
+  const rows = [];
+  for (const activity of activities || []) {
+    for (const entry of Array.isArray(activity?.forgeActivity?.entries) ? activity.forgeActivity.entries : []) {
+      if (!entry || entry.kind !== 'action' || seen.has(entry.seq)) continue;
+      seen.add(entry.seq);
+      rows.push(entry);
+    }
+  }
+  rows.sort((a, b) => (b.seq || 0) - (a.seq || 0));
+  return activityFeed({workUpdates: {entries: rows.slice(0, limit)}}, limit).map(item => {
+    const raw = rows.find(entry => entry.seq === item.seq) || {};
+    const maintenance = MAINTENANCE_LABELS[raw.client] || null;
+    return {...item, maintenance, line: maintenance ? {...item.line, actor: 'Forge'} : item.line};
+  });
 }

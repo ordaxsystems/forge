@@ -1,0 +1,31 @@
+{
+  "$schema": "forge.edition/1",
+  "id": "forge",
+  "label": "Forge do Forge",
+  "primaryRepository": "ordaxsystems/forge",
+  "profile": {
+    "key": "forge-forge",
+    "databaseFile": "forge-forge.sqlite"
+  },
+  "mcp": {
+    "implementation": "forge-mcp",
+    "mode": "shared-code-isolated-state"
+  },
+  "integration": {
+    "adapter": "forge",
+    "status": "cutover-pending"
+  },
+  "capabilities": {
+    "workbench": true,
+    "remoteMcp": true,
+    "localUserNotes": true,
+    "remoteFileWrite": false,
+    "appUiInspect": true
+  },
+  "project": {
+    "name": "Forge",
+    "coordinator": "Administrador Forge",
+    "description": "Evolução do próprio Forge por Tasks, claims, memória e evidências, separada da atividade de qualquer projeto atendido pelo Forge.",
+    "mission": "Coordenar o desenvolvimento do Forge no repositório ordaxsystems/forge, com efeitos somente pelo Forge MCP autorizado e recibos verificáveis."
+  }
+}

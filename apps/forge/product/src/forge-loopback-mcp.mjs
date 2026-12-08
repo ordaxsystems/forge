@@ -220,7 +220,11 @@ export function createForgeLoopbackMcp({createMcp,authorizeProject,
             return json(res,409,{error:'forge_mcp_session_limit'});
         }
         newSessionId=randomUUID();
-        session=createMcp({projectId:grant.projectId===FORGE_APP_MCP_SCOPE?null:grant.projectId,
+        // clientInfo.name only labels who is calling (e.g. the Forge's own
+        // preview supervisor); it never selects tools or grants authority.
+        const clientName=typeof message.params?.clientInfo?.name==='string'
+          ?message.params.clientInfo.name.slice(0,60):null;
+        session=createMcp({projectId:grant.projectId===FORGE_APP_MCP_SCOPE?null:grant.projectId,clientName,
           allowedOperations:grant.projectId===FORGE_APP_MCP_SCOPE
             ?FORGE_APP_LOOPBACK_MCP_OPERATIONS
             :FORGE_LOCAL_MCP_OPERATIONS.filter(op=>op!=='projects_list')});

@@ -5,7 +5,7 @@
 import {
   VIEWPORTS, PROJECT_STATES, parseRoute, routeFor, projectCard, overviewTotals, activityFeed,
   activeTask, gatewayState, previewState, relativeTime, clockTime, isProjectId,
-  groupFeed, projectIssues, pulseSegments
+  groupFeed, projectIssues, pulseSegments, forgeActivityFeed
 } from './studio-model.mjs';
 import {settleRead} from './studio-async.mjs';
 
@@ -392,6 +392,7 @@ function renderOverview() {
   kpiGateway.textContent = state.status ? gateway.label : '—';
   kpiGateway.dataset.tone = gateway.tone;
   $('#overviewUnread').hidden = state.hostOnline || !state.attempted;
+  renderForgeActivity();
   $('#overviewEmpty').hidden = all.length > 0 || !known;
   $('#projectCards').replaceChildren(...all.map(card => {
     const issue = projectIssues({projectId: card.id, projectName: card.name, status: state.status,
@@ -645,6 +646,7 @@ function feedRow(entry) {
         entry.kind === 'action' ? el('span', {class: 'entry-verb', text: line.verb}) : null,
         line.object ? el('strong', {class: 'entry-object', text: line.object}) : null,
         extra ? el('span', {class: 'entry-more', text: extra}) : null,
+        entry.maintenance ? el('span', {class: 'entry-more', text: '· ' + entry.maintenance}) : null,
         line.text ? el('span', {class: 'entry-text', text: line.text}) : null,
         line.failed ? el('span', {class: 'entry-badge', text: 'falhou'}) : null
       ]);
@@ -652,6 +654,13 @@ function feedRow(entry) {
     el('time', {datetime: entry.at || null, text: entry.time}),
     el('div', {class: 'entry'}, [entryDetail(entry, lineNode) || lineNode])
   ]);
+}
+
+// The Forge's own work: listed on the overview, never inside a project.
+function renderForgeActivity() {
+  const feed = forgeActivityFeed([...state.activity.values()], 20);
+  $('#forgeActivity').hidden = feed.length === 0;
+  $('#forgeFeed').replaceChildren(...groupFeed(feed).map(entry => feedRow(entry)));
 }
 
 function renderFeedLive() {
