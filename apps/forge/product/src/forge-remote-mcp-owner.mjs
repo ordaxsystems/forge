@@ -97,7 +97,7 @@ export function createForgeRemoteMcpOwner({
  * to ports unavailable in a plain Node Host and are NOT advertised remotely.
  */
 const NODE_SQLITE_OPERATIONS=new Set([
-  'status','projects_list','forge_discover','project_context','project_repositories','ordax_devices','ordax_native_session_open','ordax_repository_probe','ordax_execution_preflight',
+  'status','host_health','projects_list','forge_discover','project_context','project_repositories','ordax_devices','ordax_native_session_open','ordax_repository_probe','ordax_execution_preflight',
   'project_pages_list','project_page_read','project_page_revisions',
   'project_page_task_links','project_page_task_link_set',
   'project_page_create','project_page_update',
@@ -109,7 +109,7 @@ const NODE_SQLITE_OPERATIONS=new Set([
   'orchestrators_list','orchestrator_create','orchestrator_pause',
   'continuity_status','work_claim','work_progress','work_memory_set',
   'work_create','work_batch_create','work_draft_set','work_dependency_set',
-  'work_list','work_plan','work_get','work_messages','work_repositories','work_repositories_set','conversation_rotate',
+  'work_list','work_plan','work_get','work_watch','work_messages','work_repositories','work_repositories_set','conversation_rotate',
   'work_failover_prepare','command_get'
 ]);
 const NODE_NATIVE_OPERATIONS=new Set([
@@ -153,7 +153,8 @@ export const FORGE_NODE_EDITION_OWNER_REMOTE_MCP_OPERATIONS=Object.freeze(
 // independently granted per-repository ports. Do not re-add legacy single-root
 // project_files/project_command/worktree operations: dedicated OrdaX OS has
 // one project with multiple repository owners, each served by repository_*.
-// This also keeps the catalog within the gateway's 64-tool protocol limit.
+// This also keeps the catalog within the gateway's 96-tool protocol limit
+// (FORGE_REMOTE_MCP_MAX_TOOLS, shared with ordax-platform).
 export const FORGE_NODE_NATIVE_REMOTE_MCP_OPERATIONS=Object.freeze(
   FORGE_APP_MCP_OPERATIONS.filter(op=>NODE_SQLITE_OPERATIONS.has(op)||
     NODE_NATIVE_OPERATIONS.has(op)));

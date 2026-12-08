@@ -10,6 +10,7 @@ import {ForgeMcpOwnerTrust} from '../src/forge-mcp-owner-trust.mjs';
 import {resolveEdition} from '../src/forge-edition-config.mjs';
 import {readDedicatedForgeProject} from '../src/forge-dedicated-project.mjs';
 import {FORGE_NATIVE_OAUTH_CLIENT_ID} from '../src/forge-product-session.mjs';
+import {FORGE_REMOTE_MCP_MAX_TOOLS} from '../src/forge-remote-gateway-client.mjs';
 import {createForgeRemoteMcpOwner} from '../src/forge-remote-mcp-owner.mjs';
 import {FORGE_INTERNAL_APP_MCP_OPERATIONS} from '../src/forge-loopback-mcp.mjs';
 
@@ -26,14 +27,16 @@ const session={
 };
 const argv=(...flags)=>['node','start-host.mjs',...flags];
 
-test('remote Owner fails closed when a caller attempts to publish more than 64 tools',()=>{
+test('remote Owner fails closed when a caller attempts to publish more than the remote catalog budget',()=>{
   const ports={
     store:{db:{}},service:{invoke(){}},getContext(){},
     ownerTrust:{isAppTrusted(){},bindRemoteOwnerIdentity(){}},
     session:{status(){},accessToken(){}},
-    allowedOperations:FORGE_INTERNAL_APP_MCP_OPERATIONS.slice(0,65)
+    // INTERNAL has 95 operations, below the 96 budget, so a slice cannot exceed it;
+    // pad the real list past the budget to exercise the fail-closed rejection.
+    allowedOperations:[...FORGE_INTERNAL_APP_MCP_OPERATIONS,'status','status']
   };
-  assert.equal(ports.allowedOperations.length,65);
+  assert.equal(ports.allowedOperations.length,FORGE_REMOTE_MCP_MAX_TOOLS+1);
   assert.throws(()=>createForgeRemoteMcpOwner(ports),/forge_remote_mcp_owner_ports_required/);
 });
 

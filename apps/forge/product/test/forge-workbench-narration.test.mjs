@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs';
 import {Store} from '../src/store.mjs';
 import {OrchestratorService} from '../src/orchestrator-service.mjs';
 import {ORCHESTRATOR_TOOLS} from '../src/forge-contract.mjs';
+import {FORGE_REMOTE_MCP_MAX_TOOLS} from '../src/forge-remote-gateway-client.mjs';
 import {FORGE_NODE_EDITION_OWNER_REMOTE_MCP_OPERATIONS} from '../src/forge-remote-mcp-owner.mjs';
 import {bindForgeWorkbenchTabKeyboard,resolveForgeWorkbenchTaskContext} from '../desktop/forge-workbench-panels.mjs';
 
@@ -134,7 +135,7 @@ test('GPT work reports are paginated from canonical events without a new store o
     "SELECT count(*) AS n FROM sqlite_master WHERE type='table' AND name='forge_work_updates'").get();
   assert.equal(table.n,0,'no duplicate work update table');
   assert.equal(store.db.prepare('PRAGMA quick_check').get().quick_check,'ok');
-  assert.ok(FORGE_NODE_EDITION_OWNER_REMOTE_MCP_OPERATIONS.length<=64);
+  assert.ok(FORGE_NODE_EDITION_OWNER_REMOTE_MCP_OPERATIONS.length<=FORGE_REMOTE_MCP_MAX_TOOLS);
   assert.equal(FORGE_NODE_EDITION_OWNER_REMOTE_MCP_OPERATIONS.includes('project_activity'),true);
 });
 

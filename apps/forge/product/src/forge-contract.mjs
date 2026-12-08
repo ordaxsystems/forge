@@ -11,6 +11,7 @@ const requestId = {...text(120),pattern:'^[A-Za-z0-9_-]+$'};
 const claimProof={claimToken:{...text(43),pattern:'^[A-Za-z0-9_-]{43}$'},claimGeneration:{type:'integer',minimum:1,maximum:Number.MAX_SAFE_INTEGER}};
 const definitions = [
   ['status','Inspect local engine state and limitations.',{},[],true],
+  ['host_health','Read the running Host process health: pid, uptime, edition, version, HTTP listener and event-loop lag when the monitor is present. Read-only; exposes only facts the Host already holds, never paths or secrets.',{},[],true],
   ['projects_list','List accessible Forge projects.',{},[],true],
   ['app_view_status','Inspect the real Forge window and preview state, including whether it is minimized. No screenshot, project creation or focus change.',{},[],true],
   ['app_view_capture','Capture only the Forge application renderer pixels, never the Windows desktop. Does not raise or focus the window; native overlay Views are excluded.',{},[],true],
@@ -112,6 +113,7 @@ const definitions = [
   ['work_list','List work conversations, excluding the coordinator chat.',{projectId:id,orchestratorId:id},['projectId'],true],
   ['work_plan','Inspect bounded dependency readiness of all works in one project, without approving or dispatching any message.',{projectId:id,maxParallel:{type:'integer',minimum:1,maximum:32}},['projectId'],true],
   ['work_get','Inspect a scoped work and its provider segments without browser navigation.',{projectId:id,taskId:id},['projectId','taskId'],true],
+  ['work_watch','Wait for one scoped work to reach a terminal Run state, polling the canonical runs table. Returns succeeded, failed, interrupted or timeout with the latest run and monitor state. The Host long-polls internally; the caller waits for the terminal state instead of polling.',{projectId:id,taskId:id,runId:id,timeoutSeconds:{type:'integer',minimum:1,maximum:300}},['projectId','taskId'],true],
   ['work_messages','Read a bounded page of persisted work or coordinator messages.',{projectId:id,taskId:id,before:text(1000),limit:{type:'integer',minimum:1,maximum:50}},['projectId','taskId'],true],
   ['conversation_rotate','Prepare a new GPT segment for the same work. Does not send or bypass limits.',{projectId:id,taskId:id,...claimProof},['projectId','taskId'],false],
   ['work_failover_prepare','Prepare a replacement GPT session only after the previous work attempt is terminally failed and all effects are reconciled. Rotates the same Task, preserves canonical state and emits a fencing generation; sends zero GPT messages.',{projectId:id,taskId:id,...claimProof},['projectId','taskId'],false],

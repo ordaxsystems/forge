@@ -125,7 +125,17 @@ export function createHostApplication({productRoot,dataRoot,environment=process.
     store,
     authorize:({context})=>context===kernel?.context,
     ...(native?{fileBroker:native.files,development:native.development}:{}),
-    version:'node-host'
+    version:'node-host',
+    // Host facts for forge_host_health, read lazily: remoteVersion and
+    // hostServer are only known after the kernel is created, and the
+    // event-loop lag monitor is wired by the watchdog front (null until
+    // it lands, instead of a fabricated lag).
+    hostInfo:()=>({
+      version:remoteVersion,
+      edition:selectedEdition===null?null:{id:selectedEdition.id,label:selectedEdition.label},
+      http:hostServer?.listeningInfo?.()??null,
+      eventLoop:null
+    })
   });
   startupStage('kernel_create_completed');
   const {context,service,mcp}=kernel;
