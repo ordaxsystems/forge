@@ -6,7 +6,7 @@ import fs from 'node:fs/promises';
 import {spawn} from 'node:child_process';
 import {once} from 'node:events';
 import {fileURLToPath} from 'node:url';
-import {acquireHostProfileLock} from '../src/forge-core-profile-lock.mjs';
+import {acquireHostProfileLock,isForgeHostProcess,readForgeHostProcessIdentity} from '../src/forge-core-profile-lock.mjs';
 import {acquireHostProfileLock as hostLock} from '../host/host-profile-lock.mjs';
 
 async function temporaryProfile(t) {
@@ -33,6 +33,33 @@ async function awaitReady(child) {
     if(data.includes('OWNER_READY'))return;
   }
   throw Error('forge_core_child_failed_before_ready');
+}
+function spawnSleeper(t) {
+  const child=spawn(process.execPath,['-e','setTimeout(()=>{},60000);'],{
+    stdio:['pipe','pipe','pipe'],windowsHide:true
+  });
+  t.after(()=>{if(!child.killed)child.kill()});
+  return child;
+}
+async function spawnHostLikeChild(t) {
+  const dir=await fs.mkdtemp(path.join(os.tmpdir(),'ordax-forge-host-like-'));
+  t.after(async()=>{await fs.rm(dir,{recursive:true,force:true})});
+  const scriptDir=path.join(dir,'scripts');
+  await fs.mkdir(scriptDir,{recursive:true});
+  const script=path.join(scriptDir,'start-host.mjs');
+  await fs.writeFile(script,'process.stdout.write("HOST_LIKE_READY\\n"); process.stdin.resume();\n','utf8');
+  const child=spawn(process.execPath,[script],{stdio:['pipe','pipe','pipe'],windowsHide:true});
+  t.after(()=>{if(!child.killed)child.kill()});
+  let data='';
+  for await(const chunk of child.stdout){
+    data+=chunk.toString('utf8');
+    if(data.includes('HOST_LIKE_READY'))return {child,script};
+  }
+  throw Error('forge_core_host_like_child_failed_before_ready');
+}
+function processAlive(pid) {
+  try { process.kill(pid,0); return true; }
+  catch { return false; }
 }
 
 test('the Node Host and packaged Electron import the same canonical owner gate',()=>{
@@ -96,4 +123,78 @@ test('different profiles remain independently usable without a global singleton'
   const releaseB=await acquireHostProfileLock(b);
   await releaseB();
   await releaseA();
+});
+
+test('lock records the owner process start and command line',async t=>{
+  const root=await temporaryProfile(t);
+  const release=await acquireHostProfileLock(root);
+  const lock=JSON.parse(await fs.readFile(path.join(root,'host-process.lock'),'utf8'));
+  assert.equal(lock.pid,process.pid);
+  assert.equal(typeof lock.token,'string');
+  assert.equal(typeof lock.processStartedAt,'string');
+  assert.ok(Math.abs(Date.parse(lock.processStartedAt)-Date.now())<60000,'process start is recent');
+  assert.equal(typeof lock.commandLine,'string');
+  assert.ok(lock.commandLine.length>0);
+  await release();
+});
+
+test('isForgeHostProcess recognises only Forge Host command lines',()=>{
+  const nodeExe='C:\\Program Files\\nodejs\\node.exe';
+  assert.equal(isForgeHostProcess('node.exe scripts/start-host.mjs --forge-owner-core --forge-edition=acheguese',nodeExe),true);
+  assert.equal(isForgeHostProcess('"C:\\Program Files\\nodejs\\node.exe" C:\\work\\forge\\apps\\forge\\product\\scripts\\start-host.mjs --forge-edition=acheguese',nodeExe),true);
+  assert.equal(isForgeHostProcess('"C:\\Program Files\\OrdaX Forge\\OrdaX Forge.exe"','C:\\Program Files\\OrdaX Forge\\OrdaX Forge.exe'),true);
+  assert.equal(isForgeHostProcess('"C:\\work\\forge\\product\\node_modules\\electron\\dist\\electron.exe" .','C:\\work\\forge\\product\\node_modules\\electron\\dist\\electron.exe'),true);
+  assert.equal(isForgeHostProcess('"C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe" --type=utility','C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe'),false);
+  assert.equal(isForgeHostProcess('node -e "setTimeout(()=>{},30000)"',nodeExe),false);
+  assert.equal(isForgeHostProcess('"C:\\other\\app\\node_modules\\electron\\dist\\electron.exe" .','C:\\other\\app\\node_modules\\electron\\dist\\electron.exe'),false);
+  assert.equal(isForgeHostProcess('',''),false);
+  assert.equal(isForgeHostProcess(null,null),false);
+});
+
+test('readForgeHostProcessIdentity describes a real non-Host process',async t=>{
+  const child=spawnSleeper(t);
+  const identity=await readForgeHostProcessIdentity(child.pid);
+  assert.equal(typeof identity.commandLine,'string');
+  assert.match(identity.commandLine,/-e/);
+  assert.match(identity.executablePath,/node\.exe$/i);
+  assert.ok(Math.abs(Date.parse(identity.creationStamp)-Date.now())<60000,'creation stamp is recent');
+  child.kill();
+  await once(child,'exit');
+});
+
+test('legacy lock of a recycled PID is reclaimed when the process is not a Forge Host',async t=>{
+  const root=await temporaryProfile(t);
+  const sleeper=spawnSleeper(t);
+  const file=path.join(root,'host-process.lock');
+  await fs.writeFile(file,JSON.stringify({pid:sleeper.pid,token:'legacy-test-token',startedAt:new Date(Date.now()-3600000).toISOString()}),'utf8');
+  const release=await acquireHostProfileLock(root);
+  assert.equal(processAlive(sleeper.pid),true,'reclaim must not kill the other process');
+  await release();
+  sleeper.kill();
+  await once(sleeper,'exit');
+});
+
+test('lock with a stale creation stamp is reclaimed even when the process looks like a Host',async t=>{
+  const root=await temporaryProfile(t);
+  const {child}=await spawnHostLikeChild(t);
+  const file=path.join(root,'host-process.lock');
+  await fs.writeFile(file,JSON.stringify({pid:child.pid,token:'stale-stamp-token',startedAt:new Date(Date.now()-3600000).toISOString(),processStartedAt:new Date(Date.now()-3600000).toISOString()}),'utf8');
+  const release=await acquireHostProfileLock(root);
+  assert.equal(processAlive(child.pid),true,'reclaim must not kill the other process');
+  await release();
+  child.kill();
+  await once(child,'exit');
+});
+
+test('live Host-like process still blocks a second acquire, with or without a stamp',async t=>{
+  const root=await temporaryProfile(t);
+  const {child}=await spawnHostLikeChild(t);
+  const identity=await readForgeHostProcessIdentity(child.pid);
+  const file=path.join(root,'host-process.lock');
+  await fs.writeFile(file,JSON.stringify({pid:child.pid,token:'live-stamp-token',startedAt:new Date().toISOString(),processStartedAt:identity.creationStamp}),'utf8');
+  await assert.rejects(acquireHostProfileLock(root),/host_profile_already_running/);
+  await fs.writeFile(file,JSON.stringify({pid:child.pid,token:'live-legacy-token',startedAt:new Date().toISOString()}),'utf8');
+  await assert.rejects(acquireHostProfileLock(root),/host_profile_already_running/);
+  child.kill();
+  await once(child,'exit');
 });
