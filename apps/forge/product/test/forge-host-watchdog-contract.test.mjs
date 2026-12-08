@@ -80,9 +80,24 @@ test('stale dedicated window is reconciled without stealing focus or reopening a
 });
 
 test('persistent failure is bounded by grace and recovery terminates only the verified edition process tree',()=>{
-  assert.match(watchdog,/\[int\]\$GraceSeconds = 900/);
-  assert.match(watchdog,/\[ValidateRange\(2, 5\)\]\s*\[int\]\$HealthProbeAttempts = 3/);
-  assert.match(watchdog,/\[ValidateRange\(1, 15\)\]\s*\[int\]\$HealthProbeRetryDelaySeconds = 4/);
+  assert.match(watchdog,/\[int\]\$GraceSeconds = 1800/);
+  assert.match(watchdog,/\[ValidateRange\(2, 7\)\]\s*\[int\]\$HealthProbeAttempts = 4/);
+  assert.match(watchdog,/\[ValidateRange\(1, 30\)\]\s*\[int\]\$HealthProbeRetryDelaySeconds = 10/);
+  assert.match(watchdog,/\[ValidateRange\(5, 60\)\]\s*\[int\]\$CheapProbeTimeoutSeconds = 20/);
+  assert.match(watchdog,/\[ValidateRange\(10, 300\)\]\s*\[int\]\$KillConfirmDelaySeconds = 60/);
+  assert.match(watchdog,/function Test-EditionHostHttpCheap/);
+  assert.match(watchdog,/function Get-EditionHostLock/);
+  assert.match(watchdog,/function Get-EditionHostProcessesViaLock/);
+  assert.match(watchdog,/host_found_via_lock/);
+  assert.match(watchdog,/cheap_probe_ready/);
+  assert.match(watchdog,/host_probe_kill_confirmed/);
+  assert.match(watchdog,/host_probe_kill_aborted_pid_gone/);
+  assert.match(watchdog,/host_probe_transient_recovered_after_delay/);
+  assert.match(watchdog,/would_restart_confirmed/);
+  assert.match(watchdog,/would_keep_alive_after_delay/);
+  assert.match(watchdog,/HTTP verificado \(sonda barata\)/);
+  assert.match(watchdog,/Test-EditionHostHttpCheap -Ports \$ports[\s\S]*?\$hostReady = \[bool\]\(Confirm-EditionHostHealth/);
+  assert.match(watchdog,/Start-Sleep -Seconds \$KillConfirmDelaySeconds[\s\S]*?host_probe_kill_confirmed/);
   assert.match(watchdog,/function Confirm-EditionHostHealth/);
   assert.match(watchdog,/for \(\$attempt = 1; \$attempt -le \$HealthProbeAttempts; \$attempt\+\+\)/);
   assert.match(watchdog,/Start-Sleep -Seconds \$HealthProbeRetryDelaySeconds/);
@@ -114,6 +129,15 @@ test('persistent failure is bounded by grace and recovery terminates only the ve
   assert.match(watchdog,/\$verified = \(\$detail -match 'FORGE_EDITION_HOST_VERIFIED/);
   assert.match(watchdog,/\$hostVerified = \(\$detail -match 'FORGE_EDITION_HOST_VERIFIED/);
   assert.doesNotMatch(watchdog,/Stop-Process -Name|Stop-Process -Id \$PID/);
+});
+
+test('watchdog probe is cheap-first: lock PID, direct HTTP GET, launcher only on failure',()=>{
+  assert.match(watchdog,/function Get-EditionHostLock/);
+  assert.match(watchdog,/host-process\.lock/);
+  assert.match(watchdog,/\$running = @\(Get-EditionHostProcessesViaLock\)/);
+  assert.match(watchdog,/if \(\$running\.Count -eq 0\) \{ \$running = @\(Get-EditionHostProcesses\) \}/);
+  assert.match(watchdog,/Test-EditionHostHttpCheap -Ports \$ports/);
+  assert.match(watchdog,/Invoke-WebRequest -Uri \$url -UseBasicParsing -TimeoutSec \$CheapProbeTimeoutSeconds/);
 });
 
 test('failed Node Host startup preserves stdout and stderr in the canonical operations log directory',()=>{
@@ -180,6 +204,9 @@ test('edition launcher waits for bounded cold Store initialization instead of fa
 test('edition launcher probes a known Host PID cheaply and dumps stderr on early exit',()=>{
   assert.ok(launcher.includes('function Test-ForgeEditionHostOrigin'));
   assert.ok(launcher.includes('function Find-ForgeEditionHostByProcessId'));
+  assert.ok(launcher.includes('$forgeEditionHostProbeTimeoutSeconds = 15'));
+  assert.ok(launcher.includes('TimeoutSec $forgeEditionHostProbeTimeoutSeconds'));
+  assert.ok(!launcher.includes('TimeoutSec 2'));
   assert.ok(launcher.includes('Get-NetTCPConnection -State Listen -OwningProcess $ProcessId'));
   assert.ok(launcher.includes("Invoke-WebRequest -Uri ($base + '/')"));
   assert.ok(launcher.includes('forgeEditionHostPortByPid'));
