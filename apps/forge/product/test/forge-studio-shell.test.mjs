@@ -8,7 +8,7 @@ import {settleRead} from '../desktop/studio-async.mjs';
 import {ORCHESTRATOR_TOOLS} from '../src/forge-contract.mjs';
 import {assertPassiveUiOperation} from '../src/forge-passive-ui-policy.mjs';
 import {
-  parseRoute, routeFor, projectState, activeTask, activityFeed, projectCard, overviewTotals,
+  parseRoute, routeFor, projectState, activeTask, activityFeed, activitySummary, projectCard, overviewTotals,
   gatewayState, previewState, initials, relativeTime, VIEWPORTS
 } from '../desktop/studio-model.mjs';
 
@@ -78,6 +78,24 @@ test('activity feed keeps MCP actions and progress bounded and labelled', () => 
   assert.equal(feed[0].text.length, 600);
   assert.equal(feed[1].kindLabel, 'progresso');
   assert.equal(feed[1].operation, null);
+  assert.equal(feed[0].summary, 'GPT · repository_document_apply · ok — src/App.tsx');
+  assert.equal(feed[0].detail, 'x'.repeat(2000));
+  assert.equal(feed[1].summary, 'Header ajustado');
+  assert.equal(feed[1].detail, 'Header ajustado');
+});
+
+test('activity summary never dumps a raw JSON result blob', () => {
+  assert.equal(activitySummary({kind: 'action', operation: 'forge_projects_list', target: '', outcome: 'ok',
+    ingress: 'remote_gateway', content: '{"projects":[{"id":"project_1"}]}'}), 'GPT · forge_projects_list · ok');
+  assert.equal(activitySummary({kind: 'action', operation: 'repository_document_save',
+    target: 'apps/forge/product/desktop/studio.mjs', outcome: 'failed', ingress: 'owner_loopback'}),
+    'MCP local · repository_document_save · falhou — apps/forge/product/desktop/studio.mjs');
+  assert.equal(activitySummary({kind: 'progress', content: '{"ok":true,"n":42}'}), 'progresso');
+  assert.equal(activitySummary({kind: 'action', operation: 'project_memory', target: '', outcome: 'ok',
+    ingress: 'remote_gateway', content: 'OPERACAO CONTINUA DO FORGE - versao 7, 04/12/2026 20:30Z. Substitui a versao 6.'}),
+    'GPT · project_memory · ok — OPERACAO CONTINUA DO FORGE - versao 7, 04/12/2026 20:30Z. Substitui a versao 6.');
+  assert.equal(activitySummary({kind: 'blocked', content: 'Falta decidir o nome\nsegunda linha'}), 'Falta decidir o nome');
+  assert.equal(activitySummary(null), '');
 });
 
 test('cards, totals and gateway read only what exists', () => {

@@ -469,6 +469,17 @@ function renderPilot(projectId, task) {
     ' · revisão periódica: ' + periodic + budget + (task ? ' · Task: ' + task.title : '');
 }
 
+// Full raw result of one feed entry, only when it adds to the summary line.
+// The panel shows `entry.summary`; the JSON blob lives behind "Ver detalhe".
+function entryDetail(entry) {
+  const detail = entry.detail || entry.text || '';
+  if (!detail || detail === entry.summary || detail === entry.operation || detail === entry.target) return null;
+  return el('details', {class: 'entry-detail'}, [
+    el('summary', {text: 'Ver detalhe'}),
+    el('pre', {text: detail})
+  ]);
+}
+
 function renderSide(projectId, activity) {
   for (const button of $$('[data-side]')) button.setAttribute('aria-selected', String(button.dataset.side === state.side));
   for (const panel of $$('[data-panel]')) panel.hidden = panel.dataset.panel !== state.side;
@@ -481,7 +492,8 @@ function renderSide(projectId, activity) {
         el('span', {class: 'entry-kind', text: entry.kindLabel + (entry.ingress ? ' · ' + entry.ingress : '')}),
         entry.operation ? el('span', {class: 'entry-op', text: entry.operation}) : null
       ]),
-      el('div', {class: 'entry-text', text: entry.target ? entry.target + (entry.text && entry.text !== entry.operation ? '\n' + entry.text : '') : entry.text})
+      el('div', {class: 'entry-summary', text: entry.summary || entry.text}),
+      entryDetail(entry)
     ])
   ])));
   const gateway = gatewayState(state.status);
