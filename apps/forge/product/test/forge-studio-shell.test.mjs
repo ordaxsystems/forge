@@ -9,7 +9,8 @@ import {ORCHESTRATOR_TOOLS} from '../src/forge-contract.mjs';
 import {assertPassiveUiOperation} from '../src/forge-passive-ui-policy.mjs';
 import {
   parseRoute, routeFor, projectState, activeTask, activityFeed, activitySummary, projectCard, overviewTotals,
-  gatewayState, previewState, initials, relativeTime, VIEWPORTS
+  gatewayState, previewState, initials, relativeTime, VIEWPORTS,
+  activityLine, groupFeed, operationVerb, shortTarget, projectPulse, projectIssues, pulseSegments, PROJECT_STATES
 } from '../desktop/studio-model.mjs';
 
 const productRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -218,4 +219,100 @@ test('host serves the Studio shell under the same restrictive policy', async () 
       assert.match(page, new RegExp('id="' + id + '"'), id);
     assert.match(page, /sandbox="allow-scripts allow-same-origin"/);
   } finally { await server.close(); }
+});
+
+test('recent recorded actions read as "Em atividade" even with an expired reservation', () => {
+  const now = Date.parse('2026-12-08T03:00:00.000Z');
+  const expired = activity({counts: {tasks: 1, active: 0, idle: 0, expired: 1},
+    tasks: [{taskId: 'task_a', title: 'Refazer checkout', state: 'expired', claim: {leaseUntil: '2026-12-08T00:00:00.000Z'}}],
+    workUpdates: {entries: [{kind: 'action', operation: 'forge_repository_document_apply', target: 'src/App.tsx',
+      ingress: 'remote_gateway', outcome: 'ok', createdAt: '2026-12-08T02:58:00.000Z'}]}});
+  assert.equal(projectState(expired, P, now), 'acting');
+  assert.equal(PROJECT_STATES.acting.tone, 'accent');
+  assert.equal(projectState(expired, P, now + 60 * 60 * 1000), 'stalled', 'old actions do not count as acting');
+  const pulse = projectPulse(expired, now);
+  assert.equal(pulse.live, true);
+  assert.equal(pulse.actor, 'GPT');
+  assert.equal(pulse.ago, 'há 2 min');
+  assert.equal(projectPulse(activity(), now).live, false);
+  const card = projectCard({id: P, name: 'Achegue-se'}, {activity: expired, now});
+  assert.equal(card.state, 'acting');
+  assert.equal(overviewTotals([card]).working, 1);
+});
+
+test('feed rows read as one human line and repeated reads collapse', () => {
+  assert.equal(operationVerb('forge_repository_document_apply'), 'editou');
+  assert.equal(operationVerb('unknown_tool_name'), 'unknown tool name');
+  assert.equal(shortTarget('apps/forge/product/desktop/studio.mjs'), 'studio.mjs');
+  assert.equal(shortTarget('ordaxsystems/acheguese main'), 'ordaxsystems/acheguese main');
+  assert.deepEqual(activityLine({kind: 'action', operation: 'repository_document_save', target: 'src/a/App.tsx',
+    ingress: 'owner_loopback', outcome: 'failed', content: '{"error":"x"}'}),
+  {actor: 'MCP local', verb: 'salvou', object: 'App.tsx', text: '', failed: true});
+  assert.equal(activityLine({kind: 'progress', content: '{"ok":true}'}).text, '', 'raw JSON never becomes the line');
+  assert.equal(activityLine({kind: 'request', content: 'Botão fixo\nsegunda'}).actor, 'Você');
+  const feed = activityFeed(activity({workUpdates: {entries: [
+    {seq: 4, kind: 'action', operation: 'repository_file_read', target: 'a.ts', ingress: 'remote_gateway', createdAt: '2026-12-02T21:03:00.000Z'},
+    {seq: 3, kind: 'action', operation: 'repository_file_read', target: 'b.ts', ingress: 'remote_gateway', createdAt: '2026-12-02T21:02:00.000Z'},
+    {seq: 2, kind: 'action', operation: 'repository_file_read', target: 'c.ts', ingress: 'owner_loopback', createdAt: '2026-12-02T21:01:00.000Z'},
+    {seq: 1, kind: 'progress', content: 'Feito', createdAt: '2026-12-02T21:00:00.000Z'}
+  ]}}));
+  assert.equal(feed[0].line.verb, 'leu');
+  const rows = groupFeed(feed);
+  assert.deepEqual(rows.map(row => row.count), [2, 1, 1], 'different actor is never merged');
+  assert.deepEqual(rows[0].members.map(member => member.target), ['a.ts', 'b.ts']);
+});
+
+test('problems carry a reason and a way out that stays inside the passive UI', () => {
+  const now = Date.parse('2026-12-08T03:00:00.000Z');
+  const stalled = activity({counts: {tasks: 1, active: 0, idle: 0, expired: 1},
+    tasks: [{taskId: 'task_a', title: 'Refazer checkout', state: 'expired', claim: {leaseUntil: '2026-12-08T00:00:00.000Z'}}],
+    userNoteInbox: {pendingCount: 1},
+    workUpdates: {entries: [{kind: 'blocked', content: 'Qual frete usar?', createdAt: '2026-12-07T20:00:00.000Z'}]}});
+  const status = {repositoryProcessPortAvailable: false, projectScope: {mode: 'dedicated', editionId: 'acheguese'},
+    uncertainByProject: [{projectId: P, count: 1}, {projectId: 'project_other', count: 4}]};
+  const issues = projectIssues({projectId: P, projectName: 'Achegue-se', status, activity: stalled, now,
+    preview: {live: false, reason: 'forge_preview_scope_unavailable', message: 'Projeto sem escopo de preview.'}});
+  assert.deepEqual(issues.map(issue => issue.id), ['uncertain', 'blocked', 'notes', 'expired', 'preview']);
+  assert.match(issues[0].title, /Uma ação/, 'counts only this project');
+  assert.match(issues[3].reason, /expirou há 3 h/);
+  assert.match(issues[3].actions[0].text, /task_a/);
+  assert.match(issues[4].actions[0].text, /-Edition acheguese .*-ApproveRepositoryProcess/);
+  for (const issue of issues) {
+    assert.ok(issue.reason.length > 10, issue.id + ' explains why');
+    assert.ok(issue.actions.length > 0, issue.id + ' offers a way out');
+    for (const action of issue.actions) assert.ok(['copy', 'tab', 'link', 'refresh'].includes(action.kind), action.kind);
+  }
+  const noProcess = projectIssues({projectId: P, status: {repositoryProcessPortAvailable: true}, activity: activity(),
+    preview: {live: false, reason: 'forge_preview_no_live_process', message: 'Nenhum servidor de preview rodando neste projeto.'}});
+  assert.equal(noProcess[0].title, 'Preview desligado');
+  assert.deepEqual(projectIssues({projectId: P, activity: activity(), preview: {live: true}}), []);
+});
+
+test('the pulse never guesses: offline, connecting and acting are distinct', () => {
+  const now = Date.parse('2026-12-02T21:05:00.000Z');
+  assert.equal(pulseSegments({hostOnline: null}).pen.label, 'Conectando…');
+  assert.equal(pulseSegments({hostOnline: false}).pen.tone, 'danger');
+  assert.equal(pulseSegments({hostOnline: true, status: {}, activity: null, projectId: P}).hand.label, 'Sem leitura');
+  const acting = activity({workUpdates: {entries: [{kind: 'action', operation: 'repository_document_apply',
+    target: 'src/App.tsx', ingress: 'remote_gateway', createdAt: '2026-12-02T21:04:00.000Z'}]}});
+  const segments = pulseSegments({hostOnline: true, status: {}, activity: acting, projectId: P, now,
+    preview: {live: true, port: 5181}});
+  assert.equal(segments.hand.label, 'Agindo agora');
+  assert.equal(segments.hand.detail, 'GPT editou App.tsx · há 1 min');
+  assert.equal(segments.paper.label, 'Ao vivo');
+});
+
+test('Studio shows state, problems and live feed without inventing data', async () => {
+  const html = await fs.readFile(path.join(productRoot, 'desktop', 'studio.html'), 'utf8');
+  const source = await fs.readFile(path.join(productRoot, 'desktop', 'studio.mjs'), 'utf8');
+  const css = await fs.readFile(path.join(productRoot, 'desktop', 'studio.css'), 'utf8');
+  for (const id of ['projectPulse', 'projectAttention', 'feedLive', 'overviewUnread', 'kpiStalled', 'viewEmptyActions', 'tasksCount'])
+    assert.match(html, new RegExp('id="' + id + '"'), id);
+  assert.match(html, /data-reconnect/);
+  assert.match(source, /state\.readOk/, 'a failed read never renders as zero projects');
+  assert.match(source, /projectScope\?\.mode === 'dedicated'/, 'no Novo projeto in a dedicated edition');
+  assert.match(source, /navigator\.clipboard\.writeText/);
+  assert.match(css, /@media \(min-width: 721px\) and \(max-width: 1100px\)/);
+  assert.match(css, /\.side \{ order: -1;/, 'phone shows activity before the preview');
+  assert.match(css, /prefers-reduced-motion/);
 });
