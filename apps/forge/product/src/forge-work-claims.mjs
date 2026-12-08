@@ -49,6 +49,14 @@ export function forgeTaskReceiptExclusion(db,taskId){
   return {sql:provenNoSpawn,args:[]};
 }
 
+// A closed Task never takes a new lease, heartbeat or note: close is
+// terminal. Release needs no open check: after a close the lease is
+// already released, so the normal not-owned error still applies.
+function assertTaskOpen(db,taskId){
+  if(db.prepare('SELECT status FROM tasks WHERE id=?').get(taskId)?.status==='closed')
+    throw Error('forge_work_closed');
+}
+
 export function forgeTaskClaimAdmission(db,projectId,taskId){
     const live=db.prepare("SELECT 1 FROM runs WHERE task_id=? AND status='running' LIMIT 1").get(taskId);
     // The existing scoped receipt view is the authority for effects whose
@@ -154,6 +162,7 @@ export class ForgeWorkClaims {
       if(!chatLabel||chatLabel.length>100)throw Error('forge_work_chat_label_required');
       if(previous?.status==='active'&&Date.parse(previous.lease_until)>Date.now())
         return {status:'occupied',acquired:false,claim:this.snapshot(input.projectId,input.taskId,context.workspaceSessionId)};
+      assertTaskOpen(this.db,input.taskId);
       if(this.blockers(input.projectId,input.taskId))
         return {status:'blocked_unreconciled_effects',acquired:false,
           claim:this.snapshot(input.projectId,input.taskId,context.workspaceSessionId)};
@@ -177,6 +186,7 @@ export class ForgeWorkClaims {
       return {status:'acquired',acquired:true,claimToken:token,
         claim:this.snapshot(input.projectId,input.taskId,context.workspaceSessionId)};
     }
+    if(input.action!=='release')assertTaskOpen(this.db,input.taskId);
     const row=this.authorized(previous,input);
     if(input.action==='renew'){
       const leaseUntil=new Date(Date.now()+LEASE_MS).toISOString();
@@ -198,6 +208,7 @@ export class ForgeWorkClaims {
     throw Error('forge_work_claim_action_invalid');
   }
   progress(context,input){
+    assertTaskOpen(this.db,input.taskId);
     const row=this.authorized(this.row(input.projectId,input.taskId,context.workspaceSessionId),input);
     if(Date.parse(row.lease_until)<=Date.now())throw Error('forge_work_claim_renew_required');
     // A final answer must identify the exact local user note, not infer
@@ -232,6 +243,7 @@ export class ForgeWorkClaims {
       externalEffectVerified:false,providerMessagesSent:0};
   }
   memory(context,input){
+    assertTaskOpen(this.db,input.taskId);
     const row=this.authorized(this.row(input.projectId,input.taskId,context.workspaceSessionId),input);
     if(Date.parse(row.lease_until)<=Date.now())throw Error('forge_work_claim_renew_required');
     const item=this.store.upsertProjectMemory(input.taskId,{

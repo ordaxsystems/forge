@@ -270,7 +270,7 @@ export class OrchestratorService {
   }
 
   task(projectId,taskId,kind=null) {
-    const row=this.db.prepare(`SELECT t.id,t.title,t.status,t.chat_url,t.updated_at,b.kind,b.orchestrator_id
+    const row=this.db.prepare(`SELECT t.id,t.title,t.status,t.chat_url,t.updated_at,t.closed_at,t.closed_reason,t.closed_by,b.kind,b.orchestrator_id
       FROM tasks t JOIN lab_task_bindings b ON b.task_id=t.id
       WHERE t.id=? AND b.project_id=? AND t.workspace_session_id=?`)
       .get(taskId,projectId,this.store.getWorkspaceSession().id);
@@ -396,6 +396,8 @@ export class OrchestratorService {
     if(binding?.status==='paused')throw Error('orchestrator_paused');
     if(binding?.kind==='work'&&this.db.prepare("SELECT status FROM tasks WHERE id=?")
       .get(taskId)?.status==='completed')throw Error('orchestrator_work_already_accepted');
+    if(binding?.kind==='work'&&this.db.prepare("SELECT status FROM tasks WHERE id=?")
+      .get(taskId)?.status==='closed')throw Error('forge_work_closed');
     // A normal GPT Task need not belong to a Forge project. It has no
     // project-level receipts to query; passing undefined into SQLite here
     // blocked every ordinary unbound Task before a Run could be recorded.
@@ -804,6 +806,13 @@ export class OrchestratorService {
         :this.workClaims.claim(context,input))
         :operation==='work_progress'?this.workClaims.progress(context,input)
         :this.workClaims.memory(context,input);
+      return this.finish(reserved.commandId,result);
+    });
+    if(operation==='work_close')return this.transaction(()=>{
+      const task=this.task(input.projectId,input.taskId,'work');
+      const reserved=this.reserve(context,operation,input);
+      if(reserved.existing)return reserved.existing;
+      const result=this.closeWorkTask(context,input,task);
       return this.finish(reserved.commandId,result);
     });
     if(operation==='work_plan_claim')return this.claimPlanCandidates(context,input);
@@ -1955,7 +1964,7 @@ export class OrchestratorService {
     if(operation==='work_plan')return {plan:this.projectPlan(input.projectId,input.maxParallel||4)};
     if(operation==='work_list'){
       const accepted=forgeVerifiedWorkAcceptances(this.db,input.projectId,context.workspaceSessionId);
-      return {works:this.db.prepare(`SELECT t.id,t.title,t.status,t.updated_at,
+      return {works:this.db.prepare(`SELECT t.id,t.title,t.status,t.closed_at,t.closed_reason,t.closed_by,t.updated_at,
       b.orchestrator_id,(SELECT COUNT(*) FROM task_conversations c WHERE c.task_id=t.id) provider_segments,
       (SELECT r.status FROM runs r WHERE r.task_id=t.id ORDER BY r.rowid DESC LIMIT 1) latest_run_status,
       (SELECT r.started_at FROM runs r WHERE r.task_id=t.id ORDER BY r.rowid DESC LIMIT 1) latest_started_at,
@@ -2157,6 +2166,43 @@ export class OrchestratorService {
   // starts another chat and never certifies an effect. Parallel GPT sends
   // stay gated by explicit Owner authorization (automaticDispatchAllowed
   // remains false); this only hands each parallel agent its own next Task.
+  // Soft-close only: the Task row, receipts, events and history are kept;
+  // there is no hard delete anywhere. Closing is the escape hatch for
+  // stuck Tasks, so unresolved receipts do NOT block it; a running Run
+  // or another chat's active lease does. The lease holder closes with
+  // claimToken/claimGeneration and the lease is released atomically in
+  // the same transaction. A second close (new requestId) is idempotent.
+  closeWorkTask(context,input,task){
+    const now=this.store.now();
+    if(task.status==='closed'){
+      return {status:'already_closed',taskId:input.taskId,projectId:input.projectId,
+        closedAt:task.closed_at,closedReason:task.closed_reason,closedBy:task.closed_by};
+    }
+    const run=this.db.prepare("SELECT 1 FROM runs WHERE task_id=? AND status='running' LIMIT 1").get(input.taskId);
+    if(run)throw Error('forge_work_close_run_active');
+    const claim=this.workClaims.row(input.projectId,input.taskId,context.workspaceSessionId);
+    const hasProof=Boolean(input.claimToken&&input.claimGeneration);
+    const activeLease=claim?.status==='active'&&Date.parse(claim.lease_until)>Date.now();
+    if(hasProof){
+      this.workClaims.authorized(claim,{claimToken:input.claimToken,generation:input.claimGeneration});
+      if(!activeLease)throw Error('forge_work_claim_renew_required');
+    }else if(activeLease){
+      throw Error('forge_work_close_claim_active');
+    }
+    const closedBy=context.actorId;
+    this.db.prepare("UPDATE tasks SET status='closed',closed_at=?,closed_reason=?,closed_by=?,updated_at=? WHERE id=?")
+      .run(now,input.reason,closedBy,now,input.taskId);
+    if(hasProof&&activeLease){
+      this.db.prepare("UPDATE lab_work_claims SET status='released',heartbeat_at=?,updated_at=? WHERE task_id=?")
+        .run(now,now,input.taskId);
+    }
+    this.store.event(input.taskId,'forge.work_close.recorded',
+      {projectId:input.projectId,reason:input.reason,closedBy,
+        releasedActiveLease:Boolean(hasProof&&activeLease)});
+    return {status:'closed',taskId:input.taskId,projectId:input.projectId,
+      closedAt:now,closedReason:input.reason,closedBy};
+  }
+
   claimPlanCandidates(context,input) {
     return this.transaction(()=>{
       const reserved=this.reserve(context,'work_plan_claim',input);
