@@ -363,6 +363,50 @@ test('A process that may have spawned never qualifies as proven pre-spawn failur
     .result.status,'blocked_unreconciled_effects');
 });
 
+test('Process start that never reached spawn leaves no process row and permits Task takeover',async t=>{
+  const f=fixture(t),p=await setup(f);
+  await acquire(f,'previous-chat',p.projectId,p.auth,'Chat anterior');
+  f.store.db.prepare('UPDATE lab_work_claims SET lease_until=? WHERE task_id=?')
+    .run('2020-01-01T00:00:00.000Z',p.auth);
+
+  // Match the orphaned pen start of 2026-12-06: an uncertain
+  // repository_process_start receipt whose command never reached the port
+  // INSERT, so no process row exists at all. The port INSERTs the row
+  // synchronously before spawn(), so absence proves no child ever existed.
+  f.store.db.exec(`CREATE TABLE forge_repository_process_runs (
+    id TEXT PRIMARY KEY,workspace_session_id TEXT,project_id TEXT,task_id TEXT,
+    repository TEXT,command_id TEXT UNIQUE,state TEXT,pid INTEGER,
+    exit_code INTEGER,reason TEXT,ended_at TEXT)`);
+  const session=f.store.getWorkspaceSession().id,now=new Date().toISOString();
+  const commandId='command_33333333-3333-4333-8333-333333333333';
+  f.store.db.prepare(`INSERT INTO lab_command_receipts
+    (id,workspace_session_id,actor_id,client_id,request_id,project_id,
+     operation,input_hash,status,result,created_at,updated_at)
+    VALUES(?,?,?,?,?,?,?,?,?,?,?,?)`).run(
+      commandId,session,'lab-owner','lab-ui','pen_orphan_start',
+      p.projectId,'repository_process_start','d'.repeat(64),'uncertain',
+      null,now,now);
+
+  assert.equal(forgeTaskClaimAdmission(f.store.db,p.projectId,p.auth).blocked,false);
+  const successor=await acquire(f,'new-chat',p.projectId,p.auth,'Chat sucessor');
+  assert.equal(successor.result.status,'acquired');
+  assert.equal(successor.result.claim.generation,2);
+  assert.equal(f.store.db.prepare('SELECT status FROM lab_command_receipts WHERE id=?')
+    .get(commandId).status,'uncertain');
+
+  // The same receipt blocks again the moment ANY process row appears for
+  // it: a row in 'starting' means a child may exist, even without a PID yet.
+  f.store.db.prepare(`INSERT INTO forge_repository_process_runs
+    (id,workspace_session_id,project_id,task_id,repository,command_id,
+      state,pid,exit_code,reason,ended_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)`).run(
+      'process_33333333-3333-4333-8333-333333333333',session,p.projectId,
+      p.auth,'washingtonmsdj/acheguese',commandId,'starting',null,null,null,null);
+  assert.equal(forgeTaskClaimAdmission(f.store.db,p.projectId,p.auth).blocked,true);
+  f.store.db.prepare('DELETE FROM forge_repository_process_runs WHERE command_id=?').run(commandId);
+  assert.equal(forgeTaskClaimAdmission(f.store.db,p.projectId,p.auth).blocked,false);
+  assert.equal(f.store.db.prepare('PRAGMA quick_check').get().quick_check,'ok');
+});
+
 test('Process receipt stays uncertain when a Task claim expires after an accepted start or stop',async t=>{
   for(const operation of ['repository_process_start','repository_process_stop']){
     const f=fixture(t),p=await setup(f);
