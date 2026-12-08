@@ -26,6 +26,7 @@ import {createForgeLoopbackMcp,FORGE_APP_MCP_SCOPE} from '../src/forge-loopback-
 import {createOrchestratorMcp} from '../src/orchestrator-mcp.mjs';
 import {dedicatedForgeMcpOperations} from '../src/forge-dedicated-project.mjs';
 import {observeMcpToolCall} from '../src/forge-mcp-observation.mjs';
+import {createEventLoopLagMonitor} from '../src/forge-event-loop-monitor.mjs';
 import {recordOwnerAction} from '../src/forge-owner-action-log.mjs';
 
 const MIME_EXT=new Map([['image/png','png'],['image/jpeg','jpg'],['image/webp','webp'],['image/gif','gif'],['image/avif','avif']]);
@@ -52,6 +53,18 @@ export function createHostApplication({productRoot,dataRoot,environment=process.
   // surfaces an edition gets; the Core never favors one edition id.
   const editionHasCapability=capability=>selectedEdition?.capabilities?.[capability]===true;
   const startupStartedAt=performance.now();
+  // Event-loop lag monitor: the Host serves HTTP on the same loop that runs
+  // the Store and the orchestrator. When the machine is saturated the loop
+  // can stall for minutes while the process stays alive and no log records
+  // anything. One cheap interval measures the stall, logs it to stderr and
+  // exposes it in the Host status, so the next stall leaves evidence.
+  // It never touches SQLite and never blocks a request.
+  const eventLoopMonitor=createEventLoopLagMonitor({
+    onLagExceeded:({lagMs,maxLagMs,overThresholdCount})=>
+      process.stderr.write('FORGE_HOST_EVENT_LOOP_LAG lag_ms='+lagMs+
+        ' max_lag_ms='+maxLagMs+' over_threshold_count='+overThresholdCount+
+        ' elapsed_ms='+Math.round(performance.now()-startupStartedAt)+'\n')});
+  eventLoopMonitor.start();
   const startupStage=stage=>{
     if(editionHasCapability('remoteMcp')&&remoteSession!==null)
       process.stderr.write('FORGE_HOST_COMPOSITION_STAGE='+stage+' elapsed_ms='+Math.round(performance.now()-startupStartedAt)+'\n');
@@ -378,7 +391,7 @@ export function createHostApplication({productRoot,dataRoot,environment=process.
       return {...result,workspaceGuide};
     if(payload.operation==='status'){
       const gateway=remote?.gateway.status()??null;
-      return {...result,remoteGateway:gateway?{
+      return {...result,eventLoop:eventLoopMonitor.status(),remoteGateway:gateway?{
         configured:true,running:gateway.running===true,
         connected:gateway.connected===true,
         instanceId:gateway.instanceId,catalogDigest:gateway.catalogDigest,
@@ -495,12 +508,14 @@ export function createHostApplication({productRoot,dataRoot,environment=process.
     },
     async stopOwnerLocalMcp(){return ownerLocal?.stop()??null;},
     ownerLocalMcpStatus(){return ownerLocal?.status()??null;},
+    eventLoopLagStatus(){return eventLoopMonitor.status();},
     async close(){
       if(remote?.gateway.status().running)throw Error('forge_node_gateway_shutdown_required');
       let processShutdown=null;
       try{
         processShutdown=await service.repositoryProcessPort?.close?.()??null;
       }finally{
+        eventLoopMonitor.stop();
         hostServer=null;store.close();
       }
       return processShutdown;

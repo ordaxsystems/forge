@@ -213,3 +213,13 @@ test('edition launcher probes a known Host PID cheaply and dumps stderr on early
   assert.ok(launcher.includes('Find-ForgeEditionHostByProcessId -ProcessId $started.Id'));
   assert.match(launcher,/Get-Content -LiteralPath \$hostStderrFile -Tail 40/);
 });
+
+test('Host measures event-loop lag, logs stalls and exposes them in status',()=>{
+  assert.ok(hostApplication.includes("from '../src/forge-event-loop-monitor.mjs'"));
+  assert.ok(hostApplication.includes('createEventLoopLagMonitor({'));
+  assert.ok(hostApplication.includes('FORGE_HOST_EVENT_LOOP_LAG lag_ms='));
+  assert.ok(hostApplication.includes('eventLoopMonitor.start()'));
+  assert.ok(hostApplication.includes('eventLoop:eventLoopMonitor.status()'));
+  assert.ok(hostApplication.includes('eventLoopLagStatus(){return eventLoopMonitor.status();}'));
+  assert.ok(hostApplication.includes('eventLoopMonitor.stop()'));
+});
