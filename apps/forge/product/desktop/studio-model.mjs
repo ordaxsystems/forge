@@ -106,6 +106,54 @@ const KIND_LABELS = {
   action: 'ação', progress: 'progresso', checkpoint: 'checkpoint', blocked: 'bloqueio', result: 'resultado', request: 'sua nota'
 };
 
+const ACTOR_LABELS = {remote_gateway: 'GPT', owner_loopback: 'MCP local'};
+const OUTCOME_LABELS = {ok: 'ok', failed: 'falhou', error: 'erro'};
+
+const clipLine = (value, max) => {
+  const line = String(value || '').split(/\r?\n/)[0].trim();
+  return line.length > max ? line.slice(0, max - 1) + '…' : line;
+};
+
+// First human-readable line of a free-text content. A raw JSON result blob
+// (the fallback detail of an owner action) never reads as a summary: when
+// the text parses as JSON, prefer a readable field, else give up so the
+// caller falls back to the kind label instead of dumping the blob.
+function firstReadableLine(text) {
+  const line = String(text || '').split(/\r?\n/).map(part => part.trim()).find(Boolean) || '';
+  if (!line.startsWith('{') && !line.startsWith('[')) return line;
+  try {
+    const parsed = JSON.parse(String(text || ''));
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+      for (const key of ['summary', 'message', 'text', 'title', 'name', 'operation'])
+        if (typeof parsed[key] === 'string' && parsed[key].trim()) return parsed[key].trim().split(/\r?\n/)[0];
+    }
+  } catch { /* not readable JSON: fall through to the kind label */ }
+  return '';
+}
+
+// One readable line per activity entry - "GPT · forge_projects_list · ok — <alvo>".
+// The raw result JSON never appears here; it stays in `detail`, shown only expanded.
+export function activitySummary(entry) {
+  if (!entry || typeof entry !== 'object') return '';
+  if (entry.kind === 'action') {
+    const actor = ACTOR_LABELS[entry.ingress] || null;
+    const operation = typeof entry.operation === 'string' && entry.operation ? entry.operation : null;
+    const outcome = typeof entry.outcome === 'string' && entry.outcome ? (OUTCOME_LABELS[entry.outcome] || entry.outcome) : 'ok';
+    if (!operation) return clipLine(firstReadableLine(entry.content) || KIND_LABELS.action, 140);
+    const head = [actor, operation, outcome].filter(Boolean).join(' · ');
+    const target = clipLine(entry.target, 120);
+    // Short human preview when the content is prose (project_memory, a saved
+    // file note). A JSON blob or a single token has no preview: firstReadableLine
+    // is empty for JSON, and a spaceless run is not prose.
+    const preview = clipLine(firstReadableLine(entry.content), 100);
+    const parts = [head];
+    if (target) parts.push(target);
+    if (preview && preview.includes(' ') && preview !== operation && preview !== target) parts.push(preview);
+    return parts.join(' — ');
+  }
+  return clipLine(firstReadableLine(entry.content), 140) || (KIND_LABELS[entry.kind] || entry.kind || '');
+}
+
 export function activityFeed(activity, limit = 40) {
   const entries = Array.isArray(activity?.workUpdates?.entries) ? activity.workUpdates.entries : [];
   return entries.slice(0, limit).map(entry => ({
@@ -117,6 +165,9 @@ export function activityFeed(activity, limit = 40) {
     operation: entry.kind === 'action' ? entry.operation || null : null,
     target: entry.kind === 'action' ? entry.target || '' : '',
     text: String(entry.content || '').slice(0, 600),
+    // Human line for the panel; the raw result stays in `detail`, expanded only.
+    summary: activitySummary(entry),
+    detail: String(entry.content || '').slice(0, 2000),
     outcome: entry.outcome || null,
     ingress: entry.ingress === 'remote_gateway' ? 'GPT (gateway)' : entry.ingress === 'owner_loopback' ? 'MCP local' : null,
     taskTitle: entry.taskTitle || ''
