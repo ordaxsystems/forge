@@ -1,5 +1,10 @@
 import {readForgeProjectPresentation} from './forge-project-presentation.mjs';
 import {forgeMcpWorkObservation} from './forge-mcp-observation.mjs';
+import {ownerActionScopeSql} from './forge-activity-scope.mjs';
+
+// Scope of each recorded action (see forge-activity-scope.mjs). Old events
+// without a stored scope are classified by operation; nothing is rewritten.
+const ACTION_SCOPE=ownerActionScopeSql('e.payload');
 
 const PROJECT=/^project_[A-Za-z0-9-]+$/;
 const CLAIM_OUTCOMES=new Set(['acquired','renewed','released','occupied','blocked_unreconciled_effects']);
@@ -17,7 +22,25 @@ const latest=(pairs)=>{
 
 // Read-only projection over existing canonical SQLite activity sources.
 // No second activity store, timer, notification scheduler or GPT wake path.
-export function forgeProjectActivityView(store,projectId,{maxEvents=40,beforeUpdateSeq,maxUpdates=30}={}) {
+// One recorded Forge action, as shown by the App. A Forge-side record of the
+// tool call, not a GPT transcript.
+function actionEntry(row,payload,scope){
+  if(payload.taskId!==row.taskId||payload.source!=='forge_owner_local_mcp'||
+    typeof payload.operation!=='string'||!/^[a-z_]{2,80}$/.test(payload.operation))return [];
+  const detail=typeof payload.detail==='string'?payload.detail.slice(0,2000):'';
+  return [{seq:row.seq,taskId:row.taskId,taskTitle:row.title,
+    createdAt:row.createdAt,kind:'action',content:detail||payload.operation,
+    operation:payload.operation,
+    target:typeof payload.target==='string'?payload.target.slice(0,300):'',
+    outcome:typeof payload.outcome==='string'?payload.outcome.slice(0,40):'ok',
+    commandId:typeof payload.commandId==='string'?payload.commandId:null,
+    ingress:payload.ingress==='remote_gateway'?'remote_gateway':'owner_loopback',
+    scope,client:typeof payload.client==='string'&&/^[A-Za-z0-9._-]{1,60}$/.test(payload.client)?payload.client:null,
+    source:'forge_owner_local_mcp',isChatGptTranscript:false,
+    providerReplyVerified:false,externalEffectVerified:false}];
+}
+
+export function forgeProjectActivityView(store,projectId,{maxEvents=40,beforeUpdateSeq,maxUpdates=30,maxForgeUpdates=20}={}) {
   if(typeof projectId!=='string'||!PROJECT.test(projectId))
     throw Error('forge_project_activity_scope_invalid');
   const db=store.db,session=store.getWorkspaceSession().id;
@@ -31,7 +54,9 @@ export function forgeProjectActivityView(store,projectId,{maxEvents=40,beforeUpd
       c.chat_label AS chatLabel,c.lease_until AS leaseUntil,
       c.heartbeat_at AS claimHeartbeatAt,c.updated_at AS claimUpdatedAt,
       c.last_progress AS lastProgress,
-      (SELECT e.created_at FROM events e WHERE e.task_id=t.id ORDER BY e.seq DESC LIMIT 1) AS lastEventAt,
+      (SELECT e.created_at FROM events e WHERE e.task_id=t.id
+        AND (e.kind<>'forge.owner_action.recorded' OR ${ACTION_SCOPE}='project')
+        ORDER BY e.seq DESC LIMIT 1) AS lastEventAt,
       (SELECT m.created_at FROM messages m WHERE m.task_id=t.id ORDER BY m.rowid DESC LIMIT 1) AS lastMessageAt,
       (SELECT COALESCE(r.heartbeat_at,r.completed_at,r.started_at)
         FROM runs r WHERE r.task_id=t.id ORDER BY r.rowid DESC LIMIT 1) AS lastRunAt
@@ -118,6 +143,7 @@ export function forgeProjectActivityView(store,projectId,{maxEvents=40,beforeUpd
     WHERE b.project_id=? AND t.workspace_session_id=?
       AND b.kind='work' AND e.kind IN ('forge.work_progress.recorded','forge.user_note.recorded',
         'forge.owner_action.recorded')
+      AND (e.kind<>'forge.owner_action.recorded' OR ${ACTION_SCOPE}='project')
       AND (? IS NULL OR e.seq<?)
     ORDER BY e.seq DESC LIMIT ?`)
     .all(projectId,session,beforeUpdateSeq??null,beforeUpdateSeq??null,pageSize+1);
@@ -128,20 +154,7 @@ export function forgeProjectActivityView(store,projectId,{maxEvents=40,beforeUpd
     // Owner-local MCP ingress: every tool call made through the Forge (the
     // "pen"), including terminal output and file edits. A Forge-side record
     // of the tool call, not a GPT transcript.
-    if(row.eventKind==='forge.owner_action.recorded'){
-      if(payload.taskId!==row.taskId||payload.source!=='forge_owner_local_mcp'||
-        typeof payload.operation!=='string'||!/^[a-z_]{2,80}$/.test(payload.operation))return [];
-      const detail=typeof payload.detail==='string'?payload.detail.slice(0,2000):'';
-      return [{seq:row.seq,taskId:row.taskId,taskTitle:row.title,
-        createdAt:row.createdAt,kind:'action',content:detail||payload.operation,
-        operation:payload.operation,
-        target:typeof payload.target==='string'?payload.target.slice(0,300):'',
-        outcome:typeof payload.outcome==='string'?payload.outcome.slice(0,40):'ok',
-        commandId:typeof payload.commandId==='string'?payload.commandId:null,
-        ingress:payload.ingress==='remote_gateway'?'remote_gateway':'owner_loopback',
-        source:'forge_owner_local_mcp',isChatGptTranscript:false,
-        providerReplyVerified:false,externalEffectVerified:false}];
-    }
+    if(row.eventKind==='forge.owner_action.recorded')return actionEntry(row,payload,'project');
     if(row.eventKind==='forge.user_note.recorded'){
       if(payload.taskId!==row.taskId||payload.source!=='forge_local_user_note'||
         payload.authorSource!=='local_app_user'||payload.kind!=='request'||
@@ -162,6 +175,22 @@ export function forgeProjectActivityView(store,projectId,{maxEvents=40,beforeUpd
       source:'forge_mcp_claimed_work_progress',isChatGptTranscript:false,
       replyToSeq:Number.isSafeInteger(payload.replyToSeq)?payload.replyToSeq:null,
       providerReplyVerified:false,externalEffectVerified:false}];
+  });
+  // The Forge's own work recorded in this edition (instance operations and
+  // scheduled maintenance): kept apart from the project's timeline, never
+  // deleted, and returned separately so the App can show it as the Forge's.
+  const forgeLimit=Math.min(60,Math.max(1,Number(maxForgeUpdates)||20));
+  const forgeRows=db.prepare(`SELECT e.seq,e.task_id AS taskId,t.title,
+      e.created_at AS createdAt,e.payload AS payload
+    FROM events e JOIN lab_task_bindings b ON b.task_id=e.task_id
+    JOIN tasks t ON t.id=e.task_id
+    WHERE b.project_id=? AND t.workspace_session_id=? AND b.kind='work'
+      AND e.kind='forge.owner_action.recorded' AND ${ACTION_SCOPE}='forge'
+    ORDER BY e.seq DESC LIMIT ?`).all(projectId,session,forgeLimit);
+  const forgeEntries=forgeRows.flatMap(row=>{
+    let payload;try{payload=JSON.parse(row.payload)}catch{return []}
+    if(payload?.projectId!==projectId)return [];
+    return actionEntry(row,payload,'forge');
   });
   const updateCursor=hasEarlier&&workUpdates.length
     ?workUpdates[workUpdates.length-1].seq:null;
@@ -219,6 +248,10 @@ export function forgeProjectActivityView(store,projectId,{maxEvents=40,beforeUpd
     workUpdates:{schema:'forge.work-updates/1',projectId,entries:workUpdates,
       hasEarlier,nextBeforeSeq:updateCursor,source:'canonical_forge_sqlite_events',
       isChatGptTranscript:false,readOnly:true},
+    forgeActivity:{schema:'forge.instance-activity/1',entries:forgeEntries,
+      scope:'forge',source:'canonical_forge_sqlite_events',
+      note:'Operações do próprio Forge e manutenção automática; não fazem parte do trabalho do projeto.',
+      readOnly:true},
     presentation,
     limits:{tasksTruncated:rows.length>=256,eventsTruncated:Number(totalEvents)>events.length},
     notificationPreparation:{

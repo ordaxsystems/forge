@@ -3,6 +3,7 @@
 // each read, write, command and log, down to a single comma. Reuses the
 // existing immutable events table; never stores bearer or claim tokens.
 import {readDedicatedForgeProject} from './forge-dedicated-project.mjs';
+import {ownerActionScope,forgeActivityClient} from './forge-activity-scope.mjs';
 
 export const FORGE_OWNER_ACTION_EVENT='forge.owner_action.recorded';
 export const FORGE_OWNER_ACTION_SOURCE='forge_owner_local_mcp';
@@ -95,7 +96,7 @@ function resolveTask(db,projectId,taskId){
 
 const INGRESS=new Set(['owner_loopback','remote_gateway']);
 export function recordOwnerAction(store,{operation,toolName=null,args={},output=null,error=null,
-  ingress='owner_loopback'}={}){
+  ingress='owner_loopback',client=null}={}){
   const db=store?.db;
   if(!db||typeof store.event!=='function'||typeof operation!=='string')return null;
   const projectId=PROJECT.test(args?.projectId||'')?args.projectId:
@@ -105,6 +106,11 @@ export function recordOwnerAction(store,{operation,toolName=null,args={},output=
   if(!taskId)return null;
   const payload={projectId,taskId,source:FORGE_OWNER_ACTION_SOURCE,
     ingress:INGRESS.has(ingress)?ingress:'owner_loopback',
+    // Which activity this belongs to: the project's, or the Forge's own
+    // (instance operations and scheduled maintenance). Storage is unchanged;
+    // the projection uses it to keep each project's timeline its own.
+    scope:ownerActionScope({operation,client}),
+    client:forgeActivityClient(client),
     operation,tool:typeof toolName==='string'?toolName.slice(0,120):null,
     target:ownerActionTarget(args||{}),
     outcome:ownerActionOutcome(output,error),

@@ -65,6 +65,13 @@
         </div>
         <p class="read-warning" id="overviewUnread" role="status" hidden>Sem conexão com o Forge: não dá para saber o estado dos projetos agora. <button class="button" type="button" data-reconnect>Reconectar</button></p>
         <div class="cards" id="projectCards" aria-live="polite"></div>
+        <section class="forge-activity" id="forgeActivity" aria-labelledby="forgeActivityTitle" hidden>
+          <header>
+            <h2 id="forgeActivityTitle">Atividade do Forge</h2>
+            <p>Operações do próprio Forge e manutenção automática. Não entram na atividade de nenhum projeto.</p>
+          </header>
+          <ol class="feed" id="forgeFeed"></ol>
+        </section>
         <p class="empty" id="overviewEmpty" hidden>Nenhum projeto ainda.<span id="overviewEmptyCreate"> Crie o primeiro em <a href="./ui.html#projectSetup">Novo projeto</a>.</span></p>
       </section>
 

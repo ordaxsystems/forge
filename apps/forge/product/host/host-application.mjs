@@ -346,16 +346,16 @@ export function createHostApplication({productRoot,dataRoot,environment=process.
   // bound to 127.0.0.1 only for the trusted Owner Host. Every tools/call is
   // recorded on the Task timeline, so nothing reaches the repository without
   // showing up in the App. No new authority: Owner ports stay as granted.
-  const recordOwnerCall=(operation,toolName,args,output,error)=>{
+  const recordOwnerCall=(operation,toolName,args,output,error,client=null)=>{
     // work_progress is already shown as the progress itself; status polls
     // carry no change and would bury the real output under noise.
     if(['work_progress','repository_process_status','status','project_activity'].includes(operation))return;
-    try{recordOwnerAction(store,{operation,toolName,args,output,error});}catch{}
+    try{recordOwnerAction(store,{operation,toolName,args,output,error,client});}catch{}
     notify();
   };
   startupStage('owner_local_loopback_create_started');
   const ownerLocal=remoteOwnerTrust===null?null:createForgeLoopbackMcp({
-    createMcp:()=>{
+    createMcp:({clientName=null}={})=>{
       const base=createOrchestratorMcp({
         service,getContext:()=>context,version:remoteVersion??'node-host',
         allowedOperations:()=>dedicatedForgeMcpOperations(store,ownerMcpOperations,
@@ -367,7 +367,7 @@ export function createHostApplication({productRoot,dataRoot,environment=process.
         afterToolInvoke:({operation,args,output})=>{
           try{observeMcpToolCall({store,operation,output,ingress:'owner_loopback'});}catch{}
           const tool=ORCHESTRATOR_TOOLS.find(item=>item.operation===operation);
-          recordOwnerCall(operation,tool?.name??null,args,output,null);
+          recordOwnerCall(operation,tool?.name??null,args,output,null,clientName);
           return output;
         }
       });
@@ -377,7 +377,7 @@ export function createHostApplication({productRoot,dataRoot,environment=process.
           const tool=ORCHESTRATOR_TOOLS.find(item=>item.name===message.params?.name);
           const text=result.result.content?.find?.(item=>item?.type==='text')?.text??'tool_error';
           if(tool)recordOwnerCall(tool.operation,tool.name,message.params?.arguments??{},null,
-            String(text).slice(0,600));
+            String(text).slice(0,600),clientName);
         }
         return result;
       }});

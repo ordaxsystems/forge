@@ -10,12 +10,13 @@ import {loadEditionRegistry,parseEditionManifest,resolveEdition} from '../src/in
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 const existing = loadEditionRegistry(repoRoot);
 
-test('both editions use the same MCP implementation and isolated profiles',()=>{
-  assert.deepEqual(existing.map(x=>x.id), ['acheguese','ordax']);
+test('all editions use the same MCP implementation and isolated profiles',()=>{
+  assert.deepEqual(existing.map(x=>x.id), ['acheguese','forge','ordax']);
   assert.ok(existing.every(x=>x.mcp.implementation==='forge-mcp'));
-  assert.notEqual(existing[0].profile.key, existing[1].profile.key);
-  assert.notEqual(existing[0].profile.databaseFile, existing[1].profile.databaseFile);
+  assert.equal(new Set(existing.map(x=>x.profile.key)).size, existing.length);
+  assert.equal(new Set(existing.map(x=>x.profile.databaseFile)).size, existing.length);
   assert.equal(resolveEdition(repoRoot,'acheguese').primaryRepository,'washingtonmsdj/acheguese');
+  assert.equal(resolveEdition(repoRoot,'forge').primaryRepository,'ordaxsystems/forge');
   assert.equal(resolveEdition(repoRoot,'ordax').primaryRepository,'ordaxsystems/ordax-os');
 });
 
@@ -29,6 +30,8 @@ test('editions declare their Core capabilities; the parser rejects anything else
     {workbench:true,remoteMcp:true,localUserNotes:true,remoteFileWrite:false,appUiInspect:true});
   assert.deepEqual(existing.find(x=>x.id==='ordax').capabilities,
     {workbench:true,remoteMcp:true,localUserNotes:true,remoteFileWrite:true,appUiInspect:false});
+  assert.deepEqual(existing.find(x=>x.id==='forge').capabilities,
+    {workbench:true,remoteMcp:true,localUserNotes:true,remoteFileWrite:false,appUiInspect:true});
   assert.throws(()=>parseEditionManifest({...existing[0],
     capabilities:{...existing[0].capabilities,workbench:'yes'}}),/invalid_capabilities$/);
   assert.throws(()=>parseEditionManifest({...existing[0],

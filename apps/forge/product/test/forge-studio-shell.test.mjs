@@ -10,7 +10,8 @@ import {assertPassiveUiOperation} from '../src/forge-passive-ui-policy.mjs';
 import {
   parseRoute, routeFor, projectState, activeTask, activityFeed, activitySummary, projectCard, overviewTotals,
   gatewayState, previewState, initials, relativeTime, VIEWPORTS,
-  activityLine, groupFeed, operationVerb, shortTarget, projectPulse, projectIssues, pulseSegments, PROJECT_STATES
+  activityLine, groupFeed, operationVerb, shortTarget, projectPulse, projectIssues, pulseSegments, PROJECT_STATES,
+  forgeActivityFeed
 } from '../desktop/studio-model.mjs';
 
 const productRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -315,4 +316,32 @@ test('Studio shows state, problems and live feed without inventing data', async 
   assert.match(css, /@media \(min-width: 721px\) and \(max-width: 1100px\)/);
   assert.match(css, /\.side \{ order: -1;/, 'phone shows activity before the preview');
   assert.match(css, /prefers-reduced-motion/);
+});
+
+test('a reservation kept alive without project work is not shown as working', () => {
+  const now = Date.parse('2026-12-08T05:00:00.000Z');
+  const held = entries => activity({counts: {tasks: 1, active: 1, idle: 0, expired: 0}, workUpdates: {entries}});
+  assert.equal(projectState(held([]), P, now), 'working', 'a fresh reservation with no work yet still reads as working');
+  assert.equal(projectState(held([{kind: 'progress', content: 'ok', createdAt: '2026-12-08T04:50:00.000Z'}]), P, now), 'working');
+  assert.equal(projectState(held([{kind: 'progress', content: 'ok', createdAt: '2026-12-08T03:00:00.000Z'}]), P, now), 'reserved');
+  assert.equal(PROJECT_STATES.reserved.tone, 'muted');
+  assert.equal(overviewTotals([{state: 'reserved'}]).working, 0);
+  assert.equal(pulseSegments({hostOnline: true, status: {}, projectId: P, now,
+    activity: held([{kind: 'progress', content: 'ok', createdAt: '2026-12-08T03:00:00.000Z'}])}).hand.label, 'Reservada, sem ação');
+});
+
+test('the Forge\'s own activity is one separate feed, never a project\'s', async () => {
+  const forge = (seq, operation, client = null) => ({seq, kind: 'action', operation, target: '', ingress: 'owner_loopback',
+    client, scope: 'forge', createdAt: '2026-12-08T04:0' + seq + ':00.000Z'});
+  const a = activity({forgeActivity: {entries: [forge(3, 'work_claim', 'forge-preview-supervisor'), forge(1, 'projects_list')]}});
+  const b = activity({forgeActivity: {entries: [forge(2, 'host_health'), forge(1, 'projects_list')]}});
+  const feed = forgeActivityFeed([a, b]);
+  assert.deepEqual(feed.map(entry => entry.seq), [3, 2, 1], 'merged, newest first, no duplicates');
+  assert.equal(feed[0].maintenance, 'Supervisor de preview');
+  assert.equal(feed[0].line.actor, 'Forge');
+  assert.equal(feed[1].line.verb, 'conferiu a saúde do Forge');
+  assert.deepEqual(activityFeed(a), [], 'Forge entries never enter the project feed');
+  const html = await fs.readFile(path.join(productRoot, 'desktop', 'studio.html'), 'utf8');
+  assert.match(html, /id="forgeActivity"/);
+  assert.match(html, /Não entram na atividade de nenhum projeto/);
 });

@@ -83,6 +83,8 @@ como a tarefa `ForgeEditionWatchdog-<edição>` (logon + a cada 5 min). O watchd
 `scripts/forge-preview-supervisor.ps1`, registrado por `scripts/register-forge-preview-task.ps1`
 como `ForgePreviewSupervisor-<edição>` (logon+2 min, depois a cada 5 min). Ele só chama
 `forge-pen preview ensure`; nada sobe ou morre fora do Forge.
+Suas chamadas se identificam como `forge-preview-supervisor` e aparecem na atividade do
+Forge (Painel geral), não na do projeto; a reserva da Task continua a mesma e compartilhada.
 
 Dois fatos que obrigam a existir supervisor:
 
