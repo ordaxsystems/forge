@@ -2,7 +2,27 @@
 
 **Conectividade ChatGPT vigente (ADR-033, 01/12/2026):** OrdaX MCP é a única entrada MCP pública; a Platform projeta o catálogo live de ferramentas do Forge App e encaminha as operações ao owner Forge. Não registrar um segundo MCP Forge no ChatGPT. Esta matriz homologa os contratos/operations Forge-owned, tanto na projeção pública quanto na entrada Owner-local; não transfere Tasks, estado, claims, memória ou recibos de domínio para a Platform/Runtime.
 
-Revisão: 07/12/2026. Snapshot novo no topo; histórico anterior preservado abaixo. PR #87 integrada em `main` no commit `4b1a290875e7e1c12b00c1be56cd4b6e14aacb3c`; main em `0294732` (merge #96, bump .50) — o P0 começou com a main em `2b41d80` (merge #95), versão 0.2.0-alpha.49. Os contratos executáveis continuam em `forge-contract.mjs`, nas projeções e nos testes.
+Revisão: 08/12/2026. Snapshot novo no topo (P1); histórico anterior preservado abaixo. PR #87 integrada em `main` no commit `4b1a290875e7e1c12b00c1be56cd4b6e14aacb3c`; main em `a076193` (merge #100) — o P1 começou com a main em `a076193`, versão 0.2.0-alpha.51, Host live ainda em 0.2.0-alpha.49. Os contratos executáveis continuam em `forge-contract.mjs`, nas projeções e nos testes.
+
+## Snapshot live atualizado — 2026-12-08 ~01:30 UTC
+
+- P1 executado 08/12/2026 (01:20–01:50 UTC): mesmo cliente Muse (`client_id 86ce146d-4986-4baf-b1df-d83795ca4633`), mesma instância Achegue-se `5441123d-00f8-4707-b67d-6720f0e2ebf7` (alpha49, digest `95fe82b9a5a5530ac86b881584cc2549b57eba1344612ac2497b1459ca3a6379` — inalterado desde o P0), `forge_connection_status`/`forge_catalog_tools` respondendo; Host 0.2.0-alpha.49 live. Catálogo do gateway segue com **42 ferramentas** (25 read-only, 17 com efeito).
+- Bateria das 14 escritas NÃO TESTADAS do P0, via `forge_tool_dispatch`, projeto `project_f8aabdcf-fe1c-40b6-8a67-a452ce01ff8e` ("Achegue-se"), sem executar nenhum efeito real, por desenho: sonda A — argumentos bem-formados com IDs inexistentes (`page_00000000-0000-4000-8000-000000000000`, `task_00000000-0000-4000-8000-000000000000`, `orchestrator_00000000-0000-4000-8000-000000000000`, `claimToken` sintético de 43 caracteres; `requestId` `f5-p1-<tool>-a`); sonda B — mesmo corpo sem `requestId` (campo obrigatório ausente); sonda C — `pageId` malformado (`not-a-page-id`) em `forge_project_page_task_link_set` e `forge_project_page_update`. Para `forge_project_page_create` e `forge_orchestrator_create` não existe ID de destino inexistente que impeça a criação: foram executadas com o projeto real somente após o portão abaixo ter sido confirmado uniforme em 12/12 sondas A sem risco (o portão dispara no adapter do gateway, antes de qualquer execução no serviço).
+
+- Sonda A — 14/14: `{"ok":false,"error":"forge_app_retry_correlation_required"}` síncrono (`isError:true`), sem `request_id` e sem recibo; nenhuma escrita chegou ao serviço. Sonda B — 14/14: erro JSON-RPC `-32602` ("Invalid Forge dispatch arguments"), operação não repetida. Sonda C — 2/2: mesmo `-32602`. Nenhuma das 30 sondas produziu efeito.
+- Sem efeito, verificado por readback antes/depois: Pages 7→7, mesmos IDs/revisões/SHA-256 (continuidade `page_43a26b04-…` rev 40, SHA `9b26e223…`; matriz `page_1973db4b-…` rev 57); Works 1→1 (`task_03d8978f-…`, `ready`); coordenadores 1→1 (`orchestrator_b7581a2d-…`, Administrador Achegue-se, `ready`); memória 22 canônicas → 22, `pendingSuggestions` 0 → 0; nenhuma Page/coordenador `F5-P1` criada. `forge_app_ui_inspect` segue `available:false` (`forge_browser_inspection_no_focused_authorized_tab`), como no P0.
+
+- Classificação: as 14 saem de NÃO TESTADA para **PARCIAL** — chamada live observada, com resultado registrado, mas sem a bateria completa necessária para aprovação. **Nenhuma foi marcada APROVADA, sem inflar:** no caminho do gateway, o portão de retry impede, hoje, três gates do critério por ferramenta — (1) resultado persistido: a recusa é síncrona e efêmera, sem recibo persistido para reler; (2) recibo: nenhum `request_id`/`commandId` é emitido, então `forge_action_status`/`forge_command_get` não têm o que confirmar; (3) recuperação: nem o erro do portão nem o `-32602` trazem orientação de recuperação ou `requiresReconciliation`. Verificados ao vivo por ferramenta: contrato/argumentos (schema do catálogo live + validação no dispatch), autoridade (a escrita foi recusada pelo portão de correlação de retry) e falha/entrada inválida (`-32602` para obrigatório ausente e padrão malformado; portão para bem-formado). UI: não aplicável a 13 ferramentas; em `forge_project_presentation_set`, não verificada nesta rodada (sem aba autorizada focada; o portão bloqueou antes de qualquer apresentação).
+- **Placar do catálogo do gateway (42): 42 PARCIAL / 0 NÃO TESTADA / 0 APROVADA / 0 BLOQUEADA.** `forge_status` (ferramenta do gateway, fora das 42) segue BLOQUEADA por falta de grant. A matriz de 28/11 (98 linhas) permanece como histórico abaixo, sem alteração.
+
+- Bloqueador da aprovação (fora do escopo deste front Forge): o adapter da plataforma chama `verifiedMcpRetryDigest` sem `Mcp-Session-Id`, então TODA escrita via gateway trava em `forge_app_retry_correlation_required` antes de chegar ao serviço (fix documentado no lado da plataforma, `ordax-platform`, `mcp_http.ts:1520`, conforme registro anterior — não verificado por esta frente e sem contorno aplicado). Depois do fix + deploy, reexecutar a bateria por ferramenta para observar rejeição tipada do serviço, recibo, resultado persistido e recuperação; só então avaliar APROVADA.
+
+### Pendências desta revisão (P1)
+
+- Grant `forge-app-read` para o cliente Muse (`86ce146d-…`): re-verificado em 08/12/2026 via `ordax_targets` — nenhum perfil `forge.*` nos grants do target; `forge_status` segue bloqueado. Ação do dono/Owner na Central; sem atalho pelo cliente.
+- Portão de retry como bloqueador de aprovação das 14 escritas: ver acima (fix no lado da plataforma, `mcp_http.ts:1520`); sem ele, a bateria completa não é executável pelo gateway.
+- Pendências do P0 seguem válidas e não foram re-verificadas nesta rodada, salvo onde indicado: sonda do watchdog com falso positivo, poda das 2 instâncias .48 obsoletas, `ForgePreviewSupervisor-acheguese` Disabled.
+- Nenhuma ferramenta foi marcada APROVADA nesta rodada (P1): a bateria completa do critério não é executável para escritas enquanto o portão de retry bloquear antes do recibo.
 
 ## Snapshot live atualizado — 2026-12-07 ~23:00 UTC
 
@@ -13,7 +33,7 @@ Revisão: 07/12/2026. Snapshot novo no topo; histórico anterior preservado abai
 - Métricas: `computer_system_metrics` verificado ao vivo — CPU 98,1% (4 núcleos), memória 83,2% (14,2/17,1 GB), disco C: 33,1% usado (668 GB livres), G: 100% (16 GB).
 - Poda: as 2 instâncias .48 obsoletas (`9851e617-b150-4871-8c7b-e306705aef04`, last_seen 04:21 UTC; `97f640fc-8254-4e5b-adb6-d266f59843d1`, last_seen 02:38 UTC) seguem no registro; não existe ferramenta de poda no catálogo do gateway — remoção depende do lado da plataforma.
 
-### Resultado ferramenta a ferramenta — catálogo do gateway, 07/12/2026
+### Resultado ferramenta a ferramenta — catálogo do gateway, 07/12/2026 (atualizado P1 em 08/12/2026)
 
 | Tool | R/W | Resultado live |
 | --- | :---: | --- |
@@ -45,20 +65,20 @@ Revisão: 07/12/2026. Snapshot novo no topo; histórico anterior preservado abai
 | `forge_orchestrator_pause` | W | PARCIAL — portão observado: `forge_app_retry_correlation_required` (escrita exige retry marker verificado). |
 | `forge_work_claim` | W | PARCIAL — portão observado com `action=acquire`: `forge_app_retry_correlation_required`. `action=claim` devolve erro JSON-RPC (valor inválido; o log de novembro usa `acquire`). |
 | `forge_work_progress` | W | PARCIAL — dispatch com `claimToken` inválido devolve erro JSON-RPC; efeito não executado; portão de retry não testado com claim válido. |
-| `forge_project_page_task_link_set` | W | NÃO TESTADA — escrita; efeito não executado (portão de retry não superado por este cliente). |
-| `forge_project_page_create` | W | NÃO TESTADA — escrita; efeito não executado. |
-| `forge_project_page_update` | W | NÃO TESTADA — escrita; efeito não executado. |
-| `forge_project_presentation_set` | W | NÃO TESTADA — escrita; efeito não executado. |
-| `forge_project_memory_propose` | W | NÃO TESTADA — escrita; efeito não executado. |
-| `forge_orchestrator_create` | W | NÃO TESTADA — escrita; efeito não executado. |
-| `forge_work_memory_set` | W | NÃO TESTADA — escrita; efeito não executado. |
-| `forge_work_repositories_set` | W | NÃO TESTADA — escrita; efeito não executado. |
-| `forge_work_create` | W | NÃO TESTADA — escrita; efeito não executado. |
-| `forge_work_batch_create` | W | NÃO TESTADA — escrita; efeito não executado. |
-| `forge_work_draft_set` | W | NÃO TESTADA — escrita; efeito não executado. |
-| `forge_work_dependency_set` | W | NÃO TESTADA — escrita; efeito não executado. |
-| `forge_conversation_rotate` | W | NÃO TESTADA — escrita; efeito não executado. |
-| `forge_work_failover_prepare` | W | NÃO TESTADA — escrita; efeito não executado. |
+| `forge_project_page_task_link_set` | W | PARCIAL (P1 08/12) — sonda A: `forge_app_retry_correlation_required` (sem recibo); sondas B/C: JSON-RPC `-32602`; sem efeito (readback Pages/Works inalterado). |
+| `forge_project_page_create` | W | PARCIAL (P1 08/12) — sonda A: `forge_app_retry_correlation_required` (sem recibo; com projeto real só após portão confirmado 12/12); sonda B: JSON-RPC `-32602`; nenhuma Page criada (7→7). |
+| `forge_project_page_update` | W | PARCIAL (P1 08/12) — sonda A (page inexistente, rev 999): `forge_app_retry_correlation_required` (sem recibo); sondas B/C: JSON-RPC `-32602`; sem efeito. |
+| `forge_project_presentation_set` | W | PARCIAL (P1 08/12) — sonda A (page inexistente): `forge_app_retry_correlation_required` (sem recibo); sonda B: JSON-RPC `-32602`; UI não verificada (sem aba autorizada; portão bloqueou antes de apresentar). |
+| `forge_project_memory_propose` | W | PARCIAL (P1 08/12) — sonda A (task/mensagem inexistentes): `forge_app_retry_correlation_required` (sem recibo); sonda B: JSON-RPC `-32602`; memória 22→22, pendentes 0→0. |
+| `forge_orchestrator_create` | W | PARCIAL (P1 08/12) — sonda A: `forge_app_retry_correlation_required` (sem recibo; com projeto real só após portão confirmado 12/12); sonda B: JSON-RPC `-32602`; nenhum coordenador criado (1→1). |
+| `forge_work_memory_set` | W | PARCIAL (P1 08/12) — sonda A (task inexistente, claim sintético): `forge_app_retry_correlation_required` (sem recibo); sonda B: JSON-RPC `-32602`; memória 22→22. |
+| `forge_work_repositories_set` | W | PARCIAL (P1 08/12) — sonda A (task inexistente, claim sintético): `forge_app_retry_correlation_required` (sem recibo); sonda B: JSON-RPC `-32602`; sem efeito. |
+| `forge_work_create` | W | PARCIAL (P1 08/12) — sonda A (coordenador inexistente): `forge_app_retry_correlation_required` (sem recibo); sonda B: JSON-RPC `-32602`; Works 1→1. |
+| `forge_work_batch_create` | W | PARCIAL (P1 08/12) — sonda A (coordenador inexistente): `forge_app_retry_correlation_required` (sem recibo); sonda B: JSON-RPC `-32602`; Works 1→1. |
+| `forge_work_draft_set` | W | PARCIAL (P1 08/12) — sonda A (task inexistente): `forge_app_retry_correlation_required` (sem recibo); sonda B: JSON-RPC `-32602`; sem efeito. |
+| `forge_work_dependency_set` | W | PARCIAL (P1 08/12) — sonda A (task inexistente): `forge_app_retry_correlation_required` (sem recibo); sonda B: JSON-RPC `-32602`; sem efeito. |
+| `forge_conversation_rotate` | W | PARCIAL (P1 08/12) — sonda A (task inexistente): `forge_app_retry_correlation_required` (sem recibo); sonda B: JSON-RPC `-32602`; sem efeito. |
+| `forge_work_failover_prepare` | W | PARCIAL (P1 08/12) — sonda A (task inexistente): `forge_app_retry_correlation_required` (sem recibo); sonda B: JSON-RPC `-32602`; sem efeito. |
 
 ### Pendências desta revisão
 
