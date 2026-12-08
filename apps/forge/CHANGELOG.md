@@ -1,3 +1,8 @@
+## 0.2.0-alpha.51 — E2E sem missão e homologação MCP (07/12/2026)
+
+- PR #94: cenário E2E empacotado alinhado ao onboarding sem missão — `mission_create` via `orchestratorInvoke` com `requestId` obrigatório e erro real do CDP na falha; passo 7 verde na CI. O passo 10 segue vermelho por causa latente do fixture do Runtime (#524): `analysisMode` renomeado e escopo dedicado aposentado.
+- PR #97: matriz MCP re-homologada contra a .49/.50 — 42 ferramentas testadas ao vivo, 28 parciais / 14 não testadas / 0 aprovadas / 0 bloqueadas, sem inflar resultado.
+
 ## 0.2.0-alpha.50 — correções de testes e do launcher (07/12/2026)
 
 - PR #93: cinco falhas pré-existentes de teste alinhadas ao comportamento intencional — onboarding sem missão (`project_create`, sem `mission_create`), perfil isolado do Core (`profiles\forge-core`), catálogo 66/93 operações (novas operações Pilot) e viewer só loopback.
