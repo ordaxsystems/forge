@@ -56,7 +56,7 @@ function requireContent(content) {
 function view(row,{includeContent=true}={}) {
   if(!row)return null;
   return {schema:'forge.project-page/1',pageId:row.id,projectId:row.project_id,
-    title:row.title,revision:row.revision,sha256:row.sha256,
+    title:row.title,kind:row.kind||'note',revision:row.revision,sha256:row.sha256,
     createdAt:row.created_at,updatedAt:row.updated_at,
     ...(includeContent?{content:row.content}:{}),
     source:'canonical_forge_sqlite',repositoryEffectVerified:false};
@@ -99,6 +99,9 @@ export class ForgeProjectPages {
       CREATE INDEX IF NOT EXISTS forge_project_page_task_links_task
         ON forge_project_page_task_links(project_id,task_id,created_at DESC);
     `);
+    // F3: Page kind ('note' default, 'spec'). Additive, idempotent migration.
+    if(!this.db.prepare('PRAGMA table_info(forge_project_pages)').all().some(c=>c.name==='kind'))
+      this.db.exec("ALTER TABLE forge_project_pages ADD COLUMN kind TEXT NOT NULL DEFAULT 'note' CHECK(kind IN ('note','spec'))");
     // FTS5 is an INDEX of the canonical Page table, not a second content store.
     // Create the index, three sync triggers and backfill existing Pages in one
     // atomic migration so an interrupted first boot cannot leave an empty index.
@@ -141,9 +144,10 @@ export class ForgeProjectPages {
     return this.db.prepare('SELECT * FROM forge_project_pages WHERE project_id=? AND id=?')
       .get(projectId,pageId);
   }
-  list({projectId,query='',cursor,limit=100}){
+  list({projectId,query='',cursor,limit=100,kind}){
     this.project(projectId);
     if(typeof query!=='string')throw Error('forge_page_query_invalid');
+    if(kind!==undefined&&kind!=='note'&&kind!=='spec')throw Error('forge_page_kind_invalid');
     query=query.trim();
     const match=searchTerms(query);
     if(!Number.isSafeInteger(limit)||limit<1||limit>100)
@@ -152,8 +156,8 @@ export class ForgeProjectPages {
     // Page edits change updated_at. Using that mutable value as a keyset can
     // move an unseen Page before the cursor and silently omit it mid-traversal.
     // Creation time is immutable, so an edit cannot change a Page's position.
-    const scope=after?' AND (p.created_at<? OR (p.created_at=? AND p.id>?))':'';
-    const bounds=after?[after.createdAt,after.createdAt,after.pageId]:[];
+    const scope=(after?' AND (p.created_at<? OR (p.created_at=? AND p.id>?))':'')+(kind?' AND p.kind=?':'');
+    const bounds=[...(after?[after.createdAt,after.createdAt,after.pageId]:[]),...(kind?[kind]:[])];
     // SQL and FTS expression are static; inputs are always bound values.
     const rows=match
       ?this.db.prepare(`SELECT p.* FROM forge_project_pages p
@@ -186,12 +190,13 @@ export class ForgeProjectPages {
       revisions:rows.slice(0,100),hasMore:rows.length>100,
       source:'canonical_forge_sqlite'};
   }
-  create({projectId,title,content=''}){
+  create({projectId,title,content='',kind='note'}){
     this.project(projectId);requireTitle(title);requireContent(content);
+    if(kind!=='note'&&kind!=='spec')throw Error('forge_page_kind_invalid');
     const pageId='page_'+randomUUID(),now=this.store.now(),hash=sha256(content);
     this.db.prepare(`INSERT INTO forge_project_pages
-      (id,project_id,title,content,revision,sha256,created_at,updated_at)
-      VALUES(?,?,?,?,1,?,?,?)`).run(pageId,projectId,title,content,hash,now,now);
+      (id,project_id,title,content,kind,revision,sha256,created_at,updated_at)
+      VALUES(?,?,?,?,?,1,?,?,?)`).run(pageId,projectId,title,content,kind,hash,now,now);
     this.db.prepare(`INSERT INTO forge_project_page_revisions
       (page_id,revision,title,content_sha256,updated_at) VALUES(?,1,?,?,?)`)
       .run(pageId,title,hash,now);
