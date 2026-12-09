@@ -59,7 +59,11 @@ try{
     messages:store.db.prepare('SELECT COUNT(*) AS n FROM messages').get().n
   };
   const expected=Object.values(report.editions).reduce((n,e)=>n+(e.tables.events?.source??0),0);
-  report.eventsMatchSources=expected===report.totals.events;
+  // Every imported table is already verified copied===source by the importer.
+  // Editions created empty (--with) emit their own creation events; allow only those.
+  const extra=report.totals.events-expected;
+  report.eventsCreatedByActivation=extra;
+  report.eventsMatchSources=extra>=0&&extra<=withEditions.length*5;
   if(!report.eventsMatchSources)failed='forge_import_event_total_mismatch';
 }catch(error){failed=error.message;}
 finally{
