@@ -11,13 +11,14 @@ const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../
 const existing = loadEditionRegistry(repoRoot);
 
 test('all editions use the same MCP implementation and isolated profiles',()=>{
-  assert.deepEqual(existing.map(x=>x.id), ['acheguese','forge','ordax']);
+  assert.deepEqual(existing.map(x=>x.id), ['acheguese','forge','ordax','tonart']);
   assert.ok(existing.every(x=>x.mcp.implementation==='forge-mcp'));
   assert.equal(new Set(existing.map(x=>x.profile.key)).size, existing.length);
   assert.equal(new Set(existing.map(x=>x.profile.databaseFile)).size, existing.length);
   assert.equal(resolveEdition(repoRoot,'acheguese').primaryRepository,'washingtonmsdj/acheguese');
   assert.equal(resolveEdition(repoRoot,'forge').primaryRepository,'ordaxsystems/forge');
   assert.equal(resolveEdition(repoRoot,'ordax').primaryRepository,'ordaxsystems/ordax-os');
+  assert.equal(resolveEdition(repoRoot,'tonart').primaryRepository,'tonecosstudio/tonecosstudio');
 });
 
 test('editions declare their Core capabilities; the parser rejects anything else',()=>{
@@ -31,6 +32,8 @@ test('editions declare their Core capabilities; the parser rejects anything else
   assert.deepEqual(existing.find(x=>x.id==='ordax').capabilities,
     {workbench:true,remoteMcp:true,localUserNotes:true,remoteFileWrite:true,appUiInspect:false});
   assert.deepEqual(existing.find(x=>x.id==='forge').capabilities,
+    {workbench:true,remoteMcp:true,localUserNotes:true,remoteFileWrite:false,appUiInspect:true});
+  assert.deepEqual(existing.find(x=>x.id==='tonart').capabilities,
     {workbench:true,remoteMcp:true,localUserNotes:true,remoteFileWrite:false,appUiInspect:true});
   assert.throws(()=>parseEditionManifest({...existing[0],
     capabilities:{...existing[0].capabilities,workbench:'yes'}}),/invalid_capabilities$/);
