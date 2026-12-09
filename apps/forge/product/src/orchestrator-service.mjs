@@ -27,7 +27,7 @@ import {ForgeProjectPages} from './forge-project-pages.mjs';
 import {ForgeProjectSchedules} from './forge-project-schedules.mjs';
 import {ForgeProjectPresentation} from './forge-project-presentation.mjs';
 import {normalizeGitHubRepositoryUrl} from './remote-repository-context.mjs';
-import {readDedicatedForgeProject,enforceDedicatedForgeProject,dedicatedForgeMcpOperations} from './forge-dedicated-project.mjs';
+import {readDedicatedForgeProject,enforceDedicatedForgeProject,dedicatedForgeMcpOperations,runWithForgeProject,readUnifiedForgeProjects} from './forge-dedicated-project.mjs';
 import {runForgeOrdaxRepositoryProbe} from './forge-ordax-repository-service.mjs';
 
 function missionProjectName(mission) {
@@ -572,7 +572,13 @@ export class OrchestratorService {
     });
   }
 
+  // F2: in unified mode the active project scope follows the requested
+  // projectId for the whole async call; dedicated mode is unaffected.
   async invoke(context,operation,raw={}) {
+    return runWithForgeProject(raw?.projectId,()=>this.invokeInScope(context,operation,raw));
+  }
+
+  async invokeInScope(context,operation,raw={}) {
     const {tool,input}=validateOrchestratorInput(operation,raw);
     enforceDedicatedForgeProject(this.store,operation,input);
     // A completed delete has a projectless tombstone so the same requestId
@@ -1909,7 +1915,8 @@ export class OrchestratorService {
       return {projects:this.db.prepare(
         'SELECT id,name,objective,repository_url,created_at,observation_requested FROM lab_projects WHERE workspace_session_id=? ORDER BY created_at,id LIMIT 200')
         .all(context.workspaceSessionId)
-        .filter(row=>(!dedicated||row.id===dedicated.projectId)&&
+        .filter(row=>(!dedicated||(readUnifiedForgeProjects(this.store)?.some(p=>p.projectId===row.id)??
+          row.id===dedicated.projectId))&&
           this.authorize({context,operation,projectId:row.id})===true),
         ...(dedicated?{projectScope:dedicated}:{})};
     }

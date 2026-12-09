@@ -12,7 +12,7 @@ import {startForgeScheduleSweeper} from '../src/forge-project-schedules.mjs';
 import {createForgeRemoteMcpOwner,FORGE_NODE_REMOTE_MCP_OPERATIONS,FORGE_NODE_NATIVE_REMOTE_MCP_OPERATIONS,
   FORGE_NODE_EDITION_OWNER_REMOTE_MCP_OPERATIONS} from '../src/forge-remote-mcp-owner.mjs';
 import {createForgeNodeNativeOwnerPorts} from '../src/forge-node-native-owner-ports.mjs';
-import {activateDedicatedForgeProject,readDedicatedForgeProject} from '../src/forge-dedicated-project.mjs';
+import {activateDedicatedForgeProject,activateUnifiedForgeProjects,readDedicatedForgeProject} from '../src/forge-dedicated-project.mjs';
 import {createForgeOrdaxRepositoryCatalog} from '../src/forge-ordax-repository-catalog.mjs';
 import {createForgeOrdaxProductMcp} from '../src/forge-ordax-product-mcp.mjs';
 import {ForgeRepositoryOwnerReadPort,ForgeRepositoryOwnerWritePort} from '../src/forge-repository-owner-read-port.mjs';
@@ -42,7 +42,7 @@ export function createHostApplication({productRoot,dataRoot,environment=process.
   credentialStore,remoteSession=null,remoteFetchImpl=fetchImpl,nativeOwner=null,
   edition=null,editionCheckoutRoot=null,approveEditionRepositoryRead=false,
   approveEditionRepositoryWrite=false,approveEditionRepositoryProcess=false,
-  revokeEditionRepositoryWrite=false,revokeEditionRepositoryProcess=false}={}) {
+  revokeEditionRepositoryWrite=false,revokeEditionRepositoryProcess=false,unifiedEditions=[]}={}) {
   if(typeof productRoot!=='string'||!path.isAbsolute(productRoot)||
     typeof dataRoot!=='string'||!path.isAbsolute(dataRoot))throw Error('host_application_roots_required');
   const resolvedProductRoot=path.resolve(productRoot);
@@ -148,7 +148,8 @@ export function createHostApplication({productRoot,dataRoot,environment=process.
   if(workspaceGuide!==null)service.editionWorkspaceGuide=workspaceGuide;
   if(selectedEdition!==null){
     startupStage('dedicated_project_activation_started');
-    activateDedicatedForgeProject(service,selectedEdition);
+    if(unifiedEditions.length>0)activateUnifiedForgeProjects(service,[selectedEdition,...unifiedEditions]);
+    else activateDedicatedForgeProject(service,selectedEdition);
     startupStage('dedicated_project_activation_completed');
     // Origin verification is not file, Git, process or Owner permission.
     service.repositoryCatalogPort=createForgeEditionRepositoryCatalog({

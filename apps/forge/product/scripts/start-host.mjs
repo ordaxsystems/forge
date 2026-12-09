@@ -73,7 +73,7 @@ const shutdown=()=>{
 try {
   startupStage('host_application_create_started');
   application=createHostApplication({productRoot,dataRoot,remoteSession,edition:mode.edition,
-    editionCheckoutRoot:mode.repositoryRoot??null,
+    editionCheckoutRoot:mode.repositoryRoot??null,unifiedEditions:mode.unifiedEditions??[],
     approveEditionRepositoryRead:mode.approveEditionRepositoryRead??false,
     approveEditionRepositoryWrite:mode.approveEditionRepositoryWrite??false,
     approveEditionRepositoryProcess:mode.approveEditionRepositoryProcess??false,
