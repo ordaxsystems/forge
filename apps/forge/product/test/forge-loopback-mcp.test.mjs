@@ -52,10 +52,10 @@ const initialize={jsonrpc:'2.0',id:1,method:'initialize',params:{
 const notify={jsonrpc:'2.0',method:'notifications/initialized'};
 const call=(id,name,args)=>({jsonrpc:'2.0',id,method:'tools/call',
   params:{name:name.startsWith('forge_')?name:'forge_'+name,arguments:args}});
-test('public Forge catalog stays at 74 while local Owner loopback keeps its 101-operation surface',()=>{
-  assert.equal(FORGE_APP_MCP_OPERATIONS.length,74);
-  assert.equal(FORGE_INTERNAL_APP_MCP_OPERATIONS.length,101);
-  assert.equal(FORGE_APP_LOOPBACK_MCP_OPERATIONS.length,101);
+test('public Forge catalog stays at 75 while local Owner loopback keeps its 102-operation surface',()=>{
+  assert.equal(FORGE_APP_MCP_OPERATIONS.length,75);
+  assert.equal(FORGE_INTERNAL_APP_MCP_OPERATIONS.length,102);
+  assert.equal(FORGE_APP_LOOPBACK_MCP_OPERATIONS.length,102);
   assert.ok(FORGE_APP_MCP_OPERATIONS.includes('host_health'));
   assert.ok(FORGE_APP_MCP_OPERATIONS.includes('work_watch'));
   assert.ok(FORGE_APP_MCP_OPERATIONS.includes('run_resume'));
