@@ -34,6 +34,8 @@ function seedEdition(dir,edition,{tasks,events,messages}){
     const id=`task_${edition.id}_${t}`;
     store.db.prepare('INSERT INTO tasks(id,title,status,created_at,updated_at,workspace_session_id) VALUES(?,?,?,?,?,?)')
       .run(id,`Tarefa ${t}`,'idle',now,now,session);
+    store.db.prepare('INSERT INTO forge_work_repository_scope(task_id,project_id,repository) VALUES(?,?,?)')
+      .run(id,scope.projectId,edition.primaryRepository);
     for(let e=0;e<events;e++)
       store.db.prepare('INSERT INTO events(task_id,kind,payload,created_at) VALUES(?,?,?,?)')
         .run(id,'fixture.event',JSON.stringify({e}),now);
@@ -76,6 +78,8 @@ test('import copies an edition into a unified store without touching the source'
   for(const key of ['tasks','events','messages'])
     assert.equal(dest.db.prepare(`SELECT COUNT(*) AS n FROM ${key}`).get().n,
       a.counts[key]+o.counts[key]);
+  // Lazily created feature tables are created in the destination from the source DDL.
+  assert.equal(dest.db.prepare('SELECT COUNT(*) AS n FROM forge_work_repository_scope').get().n,3);
   // Event order inside one task is preserved after the seq shift.
   const seqs=dest.db.prepare('SELECT seq FROM events WHERE task_id=? ORDER BY seq')
     .all(`task_${ordax.id}_0`).map(r=>r.seq);

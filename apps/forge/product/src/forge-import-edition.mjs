@@ -65,7 +65,15 @@ export function importEditionDatabase({destStore,sourceFile,dryRun=false}){
           if(!srcTables.has(table))continue;
           const total=Number(db.prepare(`SELECT COUNT(*) AS n FROM src.${q(table)}`).get().n);
           if(total===0){report.tables[table]={source:0,copied:0};continue;}
-          if(!destTables.has(table))throw Error('forge_import_destination_table_missing:'+table);
+          if(!destTables.has(table)){
+            // Feature tables (pages, schedules, repository scope...) are created
+            // lazily by their modules; reuse the source DDL when the destination
+            // has not created them yet.
+            const ddl=db.prepare("SELECT sql FROM src.sqlite_master WHERE type='table' AND name=?").get(table)?.sql;
+            if(typeof ddl!=='string')throw Error('forge_import_destination_table_missing:'+table);
+            db.exec(ddl);
+            destTables.add(table);
+          }
           const shared=columns(db,'main',table).filter(c=>columns(db,'src',table).includes(c));
           const select=shared.map(c=>{
             if(c==='workspace_session_id')return '?';

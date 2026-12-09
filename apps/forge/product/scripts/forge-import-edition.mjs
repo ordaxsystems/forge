@@ -17,17 +17,18 @@ import {resolveEdition} from '../../../../packages/edition-config/src/index.mjs'
 const productRoot=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 const repoRoot=path.resolve(productRoot,'../../..');
 const args=process.argv.slice(2);
-const imports=[];let dest=null,dryRun=false,defaultEdition=null;
+const imports=[],withEditions=[];let dest=null,dryRun=false,defaultEdition=null;
 for(let i=0;i<args.length;i++){
   const a=args[i];
   if(a==='--dest')dest=path.resolve(args[++i]);
   else if(a==='--import'){const [id,file]=String(args[++i]).split('=');imports.push({id,file:path.resolve(file)});}
   else if(a==='--default')defaultEdition=args[++i];
+  else if(a==='--with')withEditions.push(args[++i]); // edition with no database yet: created empty
   else if(a==='--dry-run')dryRun=true;
   else{console.error('unknown argument '+a);process.exit(2);}
 }
-if(imports.length<2||(!dest&&!dryRun)){
-  console.error('usage: --dest <new.sqlite> --import <edition>=<file> (twice or more) [--default <edition>] [--dry-run]');
+if(imports.length<1||imports.length+withEditions.length<2||(!dest&&!dryRun)){
+  console.error('usage: --dest <new.sqlite> --import <edition>=<file> [--with <edition-without-db>] [--default <edition>] [--dry-run]');
   process.exit(2);
 }
 if(!dryRun&&fs.existsSync(dest)){console.error('forge_import_destination_exists');process.exit(3);}
@@ -48,7 +49,7 @@ try{
     report.editions[item.id]={projectId:r.projectIds[0],tables:r.tables,skipped:r.skipped,
       eventSeqOffset:r.eventSeqOffset};
   }
-  const editions=imports.map(i=>resolveEdition(repoRoot,i.id));
+  const editions=[...imports.map(i=>i.id),...withEditions].map(id=>resolveEdition(repoRoot,id));
   const unified=activateUnifiedForgeProjects(kernel.service,editions,
     {existingProjects:existing,defaultEditionId:defaultEdition});
   report.unifiedProjects=unified.map(p=>({editionId:p.editionId,projectId:p.projectId}));
