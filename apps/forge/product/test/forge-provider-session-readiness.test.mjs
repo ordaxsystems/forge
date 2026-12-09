@@ -20,6 +20,8 @@ const invokeStatus=async()=>{
   };
   service.read=(context,operation,input)=>
     OrchestratorService.prototype.read.call(service,context,operation,input);
+  service.invokeInScope=(...args)=>
+    OrchestratorService.prototype.invokeInScope.call(service,...args);
   const status=await OrchestratorService.prototype.invoke.call(service,{
     workspaceSessionId:'test',actorId:'test',clientId:'test'
   },'status',{});
