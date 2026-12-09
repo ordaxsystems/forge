@@ -310,6 +310,10 @@ test('Studio shows state, problems and live feed without inventing data', async 
   for (const id of ['projectPulse', 'projectAttention', 'feedLive', 'overviewUnread', 'kpiStalled', 'viewEmptyActions', 'tasksCount'])
     assert.match(html, new RegExp('id="' + id + '"'), id);
   assert.match(html, /data-reconnect/);
+  const offlineNotice = html.match(/<div class="notice" id="hostBrowserOfflineNotice"[\s\S]*?<\/div>/);
+  assert.ok(offlineNotice, 'offline notice exists');
+  assert.match(offlineNotice[0], /id="hostBrowserReconnectNow"/, 'offline notice button probes the Host session instead of reloading the page');
+  assert.doesNotMatch(offlineNotice[0], /data-reconnect/, 'offline notice button must not reload the page');
   assert.match(source, /state\.readOk/, 'a failed read never renders as zero projects');
   assert.match(source, /projectScope\?\.mode === 'dedicated'/, 'no Novo projeto in a dedicated edition');
   assert.match(source, /navigator\.clipboard\.writeText/);

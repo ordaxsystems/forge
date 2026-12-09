@@ -44,7 +44,9 @@ button{color:inherit}
 .host-browser-offline-notice[hidden]{display:none}
 .host-browser-offline-notice strong{flex:none;font-size:13px}
 .host-browser-offline-notice p{margin:0;color:#f4dba8;font-size:12px;line-height:1.45}
-@media(max-width:640px){.host-browser-offline-notice{display:block;padding:10px 14px}.host-browser-offline-notice strong{display:block;margin-bottom:4px}}
+.host-browser-offline-notice button{flex:none;margin-left:auto;padding:7px 14px;border:1px solid rgba(255,228,166,.65);border-radius:8px;background:transparent;color:#ffe4a6;font:inherit;font-size:12px;font-weight:700;cursor:pointer}
+.host-browser-offline-notice button:hover{background:rgba(255,228,166,.14)}
+@media(max-width:640px){.host-browser-offline-notice{display:block;padding:10px 14px}.host-browser-offline-notice strong{display:block;margin-bottom:4px}.host-browser-offline-notice button{margin:8px 0 0}}
 .host-browser-controls{position:relative;z-index:60;flex:none;width:100%;max-width:100%;margin-top:8px;border:1px solid var(--border);border-radius:10px;background:rgba(14,19,26,.96);color:var(--text);font-size:11px}
 .host-browser-controls[hidden]{display:none}
 .host-browser-controls>summary{padding:8px 11px;cursor:pointer;list-style:none;white-space:nowrap}

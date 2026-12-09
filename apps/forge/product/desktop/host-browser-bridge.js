@@ -6,6 +6,12 @@
   let activeConfirmation=null;
   let confirmationResolution='idle';
   let transportState='connecting';
+  let sessionReady=false;
+  let sessionEverEstablished=false;
+  let reconnectTimer=null;
+  let reconnectRunning=false;
+  let reconnectDelayMs=1000;
+  const reconnectMaxDelayMs=30000;
   // A shell read is requested by the Owner-authorized Host, not the browser.
   // Reuse that authority; no separate renderer consent or grant is created.
   const notice=document.getElementById('hostBrowserSessionNotice');
@@ -20,7 +26,8 @@
   const confirmationStatus=document.getElementById('hostBrowserConfirmationStatus');
   const confirmationApprove=document.getElementById('hostBrowserConfirmationApprove');
   const confirmationCancel=document.getElementById('hostBrowserConfirmationCancel');
-  const transportErrors=new Set(['host_connection_lost','host_request_outcome_unknown','host_confirmation_outcome_unknown']);
+  const reconnectButton=document.getElementById('hostBrowserReconnectNow');
+  const transportErrors=new Set(['host_connection_lost','host_request_outcome_unknown','host_confirmation_outcome_unknown','host_session_unavailable']);
 
   function updateConfirmationControls() {
     const locked=transportState!=='ready'||confirmationResolution!=='idle';
@@ -47,6 +54,8 @@
 
   function setSessionState(ready,errorCode='') {
     transportState=ready?'ready':'offline';
+    sessionReady=ready;
+    if(ready)sessionEverEstablished=true;
     updateConfirmationControls();
     document.documentElement.dataset.ordaxHostSession=ready?'ready':
       transportErrors.has(errorCode)?'offline':'rejected';
@@ -64,7 +73,7 @@
       const summary=document.getElementById('hostBrowserStatusSummary');
       if(summary)summary.textContent='Host local desconectado';
       const copies={
-        host_connection_lost:['Host local desconectado','Esta aba pode mostrar dados desatualizados. As ações estão bloqueadas até a conexão voltar. Se uma solicitação falhou durante o envio, confira o histórico antes de repeti-la.'],
+        host_connection_lost:['Host reiniciado — reconectando…','A conexão com o Host local caiu. Esta aba está tentando reconectar sozinha; as ações continuam bloqueadas até a conexão voltar. Se preferir, use “Reconectar agora”.'],
         host_request_outcome_unknown:['Resultado da solicitação incerto','A conexão caiu durante uma solicitação. O Host pode tê-la recebido; não repita até conferir o histórico/recibo. Reabra o endereço emitido pelo processo ativo.'],
         host_confirmation_outcome_unknown:['Confirmação não confirmada','A conexão caiu ao registrar uma decisão de confirmação. O processo pode tê-la recebido; a ação está bloqueada nesta aba para evitar duplicidade. Confira o estado no app antes de continuar.']
       };
@@ -72,6 +81,7 @@
       if(offlineTitle)offlineTitle.textContent=copy[0];
       if(offlineMessage)offlineMessage.textContent=copy[1];
       if(offlineNotice)offlineNotice.hidden=false;
+      maybeScheduleReconnect(errorCode);
       return;
     }
     if(!notice)return;
@@ -79,15 +89,18 @@
     if(hostControls)hostControls.hidden=true;
     const copies={
       host_session_limit:['O host local atingiu o limite de sessões','Feche abas antigas ou reinicie o host local do OrdaX.'],
-      host_session_required:['A sessão local expirou','Reinicie o host do OrdaX e abra o novo link local gerado pelo processo.'],
+      host_session_required:['Sessão local expirada','Esta aba está criando uma nova sessão com o Host local. Se a conexão não voltar, reinicie o host do OrdaX e abra o novo link local gerado pelo processo.'],
       default:['Não foi possível validar a sessão local','Abra o link local gerado pelo processo OrdaX. O acesso só aceita a sessão deste host e navegador.']
     };
     const copy=copies[errorCode]||copies.default;
     if(title)title.textContent=copy[0];
     if(message)message.textContent=copy[1];
+    maybeScheduleReconnect(errorCode);
   }
 
-  const ready=(async()=>{
+  const reconnectableErrors=new Set(['host_connection_lost','host_request_outcome_unknown','host_confirmation_outcome_unknown','host_session_required','host_session_unavailable']);
+
+  async function establishSession() {
     try {
       const response=await fetch('/api/session',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:'{}'});
       const data=await response.json().catch(()=>({}));
@@ -98,11 +111,51 @@
       setSessionState(false,error.code||'host_session_unavailable');
       return false;
     }
-  })();
+  }
+
+  function restartEventStream() {
+    if(eventSource){eventSource.close();eventSource=null;}
+    ensureEvents();
+  }
+
+  async function runReconnectProbe() {
+    if(reconnectRunning||sessionReady)return;
+    reconnectRunning=true;
+    try {
+      if(await establishSession()) {
+        reconnectDelayMs=1000;
+        restartEventStream();
+      } else {
+        reconnectDelayMs=Math.min(reconnectDelayMs*2,reconnectMaxDelayMs);
+        scheduleReconnect();
+      }
+    } finally {
+      reconnectRunning=false;
+    }
+  }
+
+  function scheduleReconnect(immediate=false) {
+    if(sessionReady)return;
+    if(reconnectTimer) {
+      if(!immediate)return;
+      clearTimeout(reconnectTimer);
+      reconnectTimer=null;
+    }
+    reconnectTimer=setTimeout(()=>{reconnectTimer=null;void runReconnectProbe();},immediate?0:reconnectDelayMs);
+  }
+
+  function maybeScheduleReconnect(errorCode) {
+    if(reconnectRunning||!reconnectableErrors.has(errorCode))return;
+    scheduleReconnect();
+  }
+
+  const ready=establishSession();
 
   async function invoke(method,...args) {
-    if(!await ready)throw new Error('host_session_required');
-    if(transportState!=='ready')throw Object.assign(new Error('host_transport_offline'),{code:'host_transport_offline',transportOutcome:'not_submitted'});
+    if(!sessionReady) {
+      if(sessionEverEstablished)throw Object.assign(new Error('host_transport_offline'),{code:'host_transport_offline',transportOutcome:'not_submitted'});
+      throw new Error('host_session_required');
+    }
     let response;
     try {
       response=await fetch('/api/invoke',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({method,args})});
@@ -196,7 +249,7 @@
   async function resolveConfirmation(approved) {
     const request=activeConfirmation;
     if(!request||confirmationResolution!=='idle')return;
-    if(!await ready||transportState!=='ready') {
+    if(!sessionReady) {
       updateConfirmationControls();
       return;
     }
@@ -252,7 +305,7 @@
   };
   for(const [name,parameters] of Object.entries(methods))api[name]=(...args)=>invoke(name,...parameters.map((_,index)=>args[index]));
   api.forgeLivePreviewStatus=async projectId=>{
-    if(!await ready||transportState!=='ready')throw Error('host_session_required');
+    if(!sessionReady)throw Error('host_session_required');
     const response=await fetch('/api/live-preview?projectId='+encodeURIComponent(projectId),{credentials:'same-origin',cache:'no-store'});
     if(!response.ok)throw Error('forge_preview_status_unavailable');
     return response.json();
@@ -292,7 +345,7 @@
     shutdownButton.disabled=true;
     if(shutdownStatus)shutdownStatus.textContent='Encerrando o processo do OrdaX…';
     try {
-      if(!await ready)throw new Error('host_session_required');
+      if(!sessionReady)throw new Error('host_session_required');
       const response=await fetch('/api/shutdown',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:'{}'});
       if(!response.ok)throw new Error('shutdown_rejected');
       if(shutdownStatus)shutdownStatus.textContent='Solicitação recebida. O serviço local será encerrado.';
@@ -302,5 +355,9 @@
       if(shutdownStatus)shutdownStatus.textContent='Resultado do encerramento incerto. Verifique se o serviço continua ativo antes de tentar novamente.';
     }
   });
+  reconnectButton?.addEventListener('click',()=>scheduleReconnect(true));
+  window.addEventListener('online',()=>scheduleReconnect(true));
+  window.addEventListener('focus',()=>scheduleReconnect(true));
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')scheduleReconnect(true);});
 })();
 
