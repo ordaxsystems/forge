@@ -35,7 +35,7 @@ test('App native renderer can read canonical data, but not execute GPT, agents o
       operation+' remains Forge MCP capability');
   assert.throws(()=>assertPassiveUiOperation('unknown'),/forge_passive_ui_operation_unknown/);
   for(const operation of PASSIVE_UI_STORAGE_OPERATIONS){
-    if(['project_page_create','project_page_update'].includes(operation))
+    if(['project_page_create','project_page_update','project_page_delete'].includes(operation))
       assert.doesNotThrow(()=>assertPassiveUiOperation(operation,{dedicatedProject:true}),
         'Forge-owned Pages are human-authored knowledge, not external effects');
     else assert.throws(()=>assertPassiveUiOperation(operation,{dedicatedProject:true}),
