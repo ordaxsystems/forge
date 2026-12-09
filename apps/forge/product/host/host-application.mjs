@@ -136,7 +136,8 @@ export function createHostApplication({productRoot,dataRoot,environment=process.
       version:remoteVersion,
       edition:selectedEdition===null?null:{id:selectedEdition.id,label:selectedEdition.label},
       http:hostServer?.listeningInfo?.()??null,
-      eventLoop:null
+      // F1/R2: the same lag monitor the status operation already reports.
+      eventLoop:eventLoopMonitor.status()
     })
   });
   startupStage('kernel_create_completed');

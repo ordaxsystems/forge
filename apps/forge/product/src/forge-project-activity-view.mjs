@@ -40,6 +40,46 @@ function actionEntry(row,payload,scope){
     providerReplyVerified:false,externalEffectVerified:false}];
 }
 
+// F1/M2 (Forge unico): the compact projection an AI reads by default over
+// MCP. Same canonical data, no new store: live Tasks, the pending user-note
+// inbox and clipped update texts. The full projection stays one argument
+// away (view:'full') and is what the App reads.
+const COMPACT_TEXT_MAX=280;
+function compactEntry(entry){
+  const text=typeof entry?.content==='string'?entry.content:'';
+  const clipped=text.length>COMPACT_TEXT_MAX;
+  return {seq:entry.seq,taskId:entry.taskId,createdAt:entry.createdAt,kind:entry.kind,
+    ...(entry.operation?{operation:entry.operation,target:entry.target,outcome:entry.outcome}:{}),
+    content:clipped?text.slice(0,COMPACT_TEXT_MAX)+'…':text,
+    ...(clipped?{contentTruncated:true}:{}),
+    ...(entry.replyState?{replyState:entry.replyState}:{}),
+    ...(Number.isSafeInteger(entry.replyToSeq)?{replyToSeq:entry.replyToSeq}:{})};
+}
+export function compactProjectActivityView(view){
+  const tasks=Array.isArray(view?.tasks)?view.tasks:[];
+  const live=tasks.filter(task=>task.state!=='idle');
+  const shown=(live.length?live:tasks.slice(0,5)).slice(0,20);
+  const inbox=view?.userNoteInbox??null;
+  const updates=view?.workUpdates??null;
+  const forge=view?.forgeActivity??null;
+  return {
+    schema:view?.schema,view:'compact',project:view?.project,observedAt:view?.observedAt,
+    counts:view?.counts,
+    tasks:shown.map(task=>({taskId:task.taskId,title:task.title,state:task.state,
+      lastActivityAt:task.lastActivityAt,
+      ...(task.claim?{claim:{chatLabel:task.claim.chatLabel,generation:task.claim.generation,
+        state:task.claim.state,leaseUntil:task.claim.leaseUntil}}:{})})),
+    tasksOmitted:tasks.length-shown.length,
+    userNoteInbox:inbox?{pendingCount:inbox.pendingCount,pending:inbox.pending,hasMore:inbox.hasMore}:null,
+    workUpdates:updates?{entries:(updates.entries??[]).map(compactEntry),
+      hasEarlier:updates.hasEarlier,nextBeforeSeq:updates.nextBeforeSeq}:null,
+    ...(forge?{forgeActivity:{entries:(forge.entries??[]).slice(0,5).map(compactEntry)}}:{}),
+    limits:view?.limits,
+    readOnly:true,
+    detail:"Compact view. Pass view:'full' for claims, coordination identities, recent events and full texts."
+  };
+}
+
 export function forgeProjectActivityView(store,projectId,{maxEvents=40,beforeUpdateSeq,maxUpdates=30,maxForgeUpdates=20}={}) {
   if(typeof projectId!=='string'||!PROJECT.test(projectId))
     throw Error('forge_project_activity_scope_invalid');

@@ -198,3 +198,53 @@ test('native process receipts appear in the passive App, bounded and project-sco
   assert.equal(JSON.stringify(view).includes('SECRET_STDOUT_MUST_NOT_LEAK'),false);
   assert.equal(JSON.stringify(view).includes('SECRET_STDERR_MUST_NOT_LEAK'),false);
 });
+
+test('F1/M2 MCP project activity is compact by default and full on request',async t=>{
+  const f=fixture(t);
+  const project=(await f.invoke('project_quick_create',{creationNonce:'activity_compact'})).result;
+  const work=(await f.invoke('work_create',{
+    projectId:project.projectId,orchestratorId:project.orchestratorId,title:'Compact target'
+  })).result;
+  const claimed=await f.invoke('work_claim',{
+    projectId:project.projectId,taskId:work.taskId,action:'acquire',chatLabel:'Compact chat'
+  });
+  await f.invoke('work_progress',{
+    projectId:project.projectId,taskId:work.taskId,claimToken:claimed.result.claimToken,
+    generation:claimed.result.claim.generation,kind:'checkpoint',summary:'x'.repeat(1500)
+  });
+  const mcp=createOrchestratorMcp({service:f.service,getContext:()=>f.context});
+  await mcp.handle({jsonrpc:'2.0',id:1,method:'initialize',params:{
+    protocolVersion:'2025-11-25',clientInfo:{name:'compact-test',version:'1'},capabilities:{}
+  }});
+  await mcp.handle({jsonrpc:'2.0',method:'notifications/initialized'});
+  let id=10;
+  const read=async args=>{
+    const reply=await mcp.handle({jsonrpc:'2.0',id:++id,method:'tools/call',
+      params:{name:'forge_project_activity',arguments:args}});
+    const out=reply.result.structuredContent;
+    return out?.schema?out:out?.result;
+  };
+  const compact=await read({projectId:project.projectId});
+  assert.equal(compact.view,'compact');
+  assert.equal(compact.tasks.length,1);
+  assert.equal(compact.tasks[0].state,'active');
+  assert.equal(compact.tasks[0].claim.chatLabel,'Compact chat');
+  assert.equal('coordinationIdentity' in compact.tasks[0].claim,false);
+  assert.equal(compact.coordinationSessions,undefined);
+  assert.equal(compact.recentActivity,undefined);
+  const update=compact.workUpdates.entries.find(x=>x.kind==='checkpoint');
+  assert.equal(update.contentTruncated,true);
+  assert.ok(update.content.length<=281);
+  assert.ok(compact.userNoteInbox);
+
+  const full=await read({projectId:project.projectId,view:'full'});
+  assert.equal(full.view,undefined);
+  assert.ok(Array.isArray(full.recentActivity));
+  assert.equal(full.workUpdates.entries.find(x=>x.kind==='checkpoint').content.length,1500);
+  assert.ok(JSON.stringify(compact).length<JSON.stringify(full).length/2);
+
+  // The App reads the service directly and keeps the full projection.
+  const app=await f.invoke('project_activity',{projectId:project.projectId});
+  assert.equal(app.view,undefined);
+  assert.ok(Array.isArray(app.coordinationSessions));
+});
