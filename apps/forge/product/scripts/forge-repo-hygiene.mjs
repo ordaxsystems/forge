@@ -58,6 +58,8 @@ export function classifyRepository({root, projectId, tasks, worktreeRows, branch
 export function auditForgeRepositories(dbFile) {
   const db = new DatabaseSync(dbFile, {readOnly: true});
   try {
+    // The roots table is created lazily by ForgeLocalWorkspaces: absent means no project folder was ever bound.
+    if (!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='forge_local_project_roots'").get()) return [];
     const roots = db.prepare(`SELECT r.project_id AS projectId, r.canonical_root AS root, p.name
       FROM forge_local_project_roots r JOIN lab_projects p ON p.id = r.project_id`).all();
     const hasWorktreeTable = Boolean(db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='forge_task_worktrees'").get());
@@ -84,7 +86,7 @@ export function auditForgeRepositories(dbFile) {
 export function summarize(reports) {
   let orphans = 0;
   for (const r of reports) orphans += (r.orphanBranches?.length || 0) + (r.orphanWorktrees?.length || 0);
-  return {schema: 'ordax.forge.repo-hygiene/1', repositories: reports.length, orphans, gate: orphans === 0 ? 'met' : 'open'};
+  return {schema: 'ordax.forge.repo-hygiene/1', repositories: reports.length, orphans, gate: reports.length === 0 ? 'unmeasured_no_bound_repositories' : orphans === 0 ? 'met' : 'open'};
 }
 
 if (process.argv[1]?.endsWith('forge-repo-hygiene.mjs')) {
