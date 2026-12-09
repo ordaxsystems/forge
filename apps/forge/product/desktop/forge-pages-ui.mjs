@@ -7,6 +7,13 @@ const LIST_SCHEMA='forge.project-page-list/1';
 const BYTE_LIMIT=65536;
 const utf8Bytes=value=>new TextEncoder().encode(value).length;
 
+// F3: a Spec is a Page of kind 'spec'. Its checklist is plain Markdown task items.
+export function forgeSpecProgress(content){
+  const items=typeof content==='string'?content.match(/^[ \t]*[-*][ \t]+\[[ xX]\]/gm)||[]:[];
+  const done=items.filter(item=>/\[[xX]\]/.test(item)).length;
+  return {done,total:items.length};
+}
+
 export function forgePageInput(title,content){
   const normalized=typeof title==='string'?title.trim():'';
   if(!normalized||normalized.length>180||
@@ -130,6 +137,10 @@ export function mountForgePagesUi({invoke,getProjectId,onRefresh}={}){
         selected=null;message='';void refreshList();
       }));
       host.append(element('h4','fd-page-title',selected.title));
+      if(selected.kind==='spec'){
+        const progress=forgeSpecProgress(selected.content);
+        note(host,'Spec · checklist '+progress.done+'/'+progress.total+(progress.total?' concluídos.':' (sem itens).'));
+      }
       note(host,'Revisão '+selected.revision+' · SHA-256 '+
         selected.sha256.slice(0,12)+' · estado Forge, não publicação Git');
       const actions=element('div','fd-page-actions');
@@ -168,6 +179,10 @@ export function mountForgePagesUi({invoke,getProjectId,onRefresh}={}){
       draft={projectId:scope,pageId:null,expectedRevision:null,
         title:'',content:'',dirty:false};
       error='';message='';redraw();
+    }),button('Nova Spec',()=>{
+      draft={projectId:scope,pageId:null,expectedRevision:null,kind:'spec',
+        title:'',content:'# Objetivo\n\n# Requisitos\n\n# Tarefas\n- [ ] \n\n# Critérios de aceite\n',dirty:false};
+      error='';message='';redraw();
     }),button('Atualizar Pages',()=>void refreshList()));
     host.append(actions);
     const search=element('form','fd-page-search');
@@ -196,7 +211,7 @@ export function mountForgePagesUi({invoke,getProjectId,onRefresh}={}){
       marker.setAttribute('aria-hidden','true');
       const copy=element('div');
       copy.append(element('strong','',page.title),
-        element('small','', 'Revisão '+page.revision+' · SHA-256 '+page.sha256.slice(0,12)));
+        element('small','',(page.kind==='spec'?'Spec · ':'')+'Revisão '+page.revision+' · SHA-256 '+page.sha256.slice(0,12)));
       row.append(marker,copy,button('Abrir Page',()=>void openPage(page.pageId)));
       host.append(row);
     }
@@ -300,7 +315,7 @@ export function mountForgePagesUi({invoke,getProjectId,onRefresh}={}){
     catch{message='Título inválido ou conteúdo acima de 64 KiB UTF-8.';redraw();return;}
     const update=Boolean(current.pageId);
     const method=update?'project_page_update':'project_page_create';
-    const payload={requestId:crypto.randomUUID(),projectId,...input,
+    const payload={requestId:crypto.randomUUID(),projectId,...input,...(!update&&current.kind==='spec'?{kind:'spec'}:{}),
       ...(update?{pageId:current.pageId,expectedRevision:current.expectedRevision}:{})};
     busy=true;message='';redraw();
     try{
