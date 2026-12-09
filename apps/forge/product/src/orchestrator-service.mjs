@@ -39,7 +39,7 @@ function missionProjectName(mission) {
 // App-owned domain only. Reuses Store/Task/Run/messages; no second SQLite,
 // provider worker, device executor, identity, grants or global Memory service.
 export class OrchestratorService {
-  constructor({store,authorize,workspacePort=null,fileBroker=null,development=null,repositoryPort=null,repositoryReadPort=null,repositoryWritePort=null,repositoryProcessPort=null,verifyLocalArtifact=null,hostInfo=null}={}) {
+  constructor({store,authorize,workspacePort=null,fileBroker=null,development=null,repositoryPort=null,repositoryReadPort=null,repositoryWritePort=null,repositoryProcessPort=null,verifyLocalArtifact=null,hostInfo=null,autoTaskWorktree=process.env.FORGE_AUTO_TASK_WORKTREE==='1'}={}) {
     if(!store?.db || typeof authorize!=='function')throw Error('orchestrator_ports_required');
     this.store=store; this.db=store.db; this.authorize=authorize;
     // Optional native Forge MCP projection of the separately owned Forge Git checkpoint.
@@ -120,6 +120,9 @@ export class OrchestratorService {
       );
     `);
     this.workClaims=new ForgeWorkClaims(store);
+    // F4: a claim opens the Task's own worktree+branch when enabled (Host option
+    // or FORGE_AUTO_TASK_WORKTREE=1); a per-call prepareWorktree overrides it.
+    this.autoTaskWorktree=autoTaskWorktree===true;
     this.sharedDocuments=new ForgeSharedDocuments(store);
     this.projectPages=new ForgeProjectPages(store);
     this.schedules=new ForgeProjectSchedules(store);
@@ -799,7 +802,7 @@ export class OrchestratorService {
         workspaceSessionId:context.workspaceSessionId,confirmName:input.confirmName});
       return this.finish(reserved.commandId,result);
     });
-    if(['work_claim','work_progress','work_memory_set'].includes(operation))return this.transaction(()=>{
+    if(['work_claim','work_progress','work_memory_set'].includes(operation)){const outcome=this.transaction(()=>{
       // The MCP command receipt and Task claim/memory update commit together.
       this.task(input.projectId,input.taskId,'work');
       const reserved=this.reserve(context,operation,input);
@@ -814,6 +817,7 @@ export class OrchestratorService {
         :this.workClaims.memory(context,input);
       return this.finish(reserved.commandId,result);
     });
+    return operation==='work_claim'?this.withTaskWorktree(context,input,outcome):outcome;}
     if(operation==='work_close')return this.transaction(()=>{
       // Both kinds close: a work Task and a coordinator chat Task share the
       // same tasks row, run gate, lease gate and terminal closed state.
@@ -976,6 +980,33 @@ export class OrchestratorService {
     if(this.development?.requiresTaskScope?.(input.projectId))
       throw Error('forge_task_workspace_required');
     return null;
+  }
+
+  // F4: reserving a Task opens its isolated worktree+branch. The claim is already
+  // committed; a worktree problem is reported on the result, never undoes the claim.
+  async withTaskWorktree(context,input,outcome){
+    if(input.action!=='acquire')return outcome;
+    const wanted=input.prepareWorktree===undefined?this.autoTaskWorktree===true:input.prepareWorktree===true;
+    const claim=outcome?.result;
+    if(!wanted||claim?.acquired!==true||typeof claim.claimToken!=='string'||!claim.claim)return outcome;
+    let worktree;
+    if(typeof this.development?.prepareWorktree!=='function'){
+      worktree={status:'unavailable',reason:'forge_development_unavailable'};
+    }else{
+      try{
+        const prepared=await this.prepareProjectWorktree(context,{
+          projectId:input.projectId,taskId:input.taskId,
+          requestId:('wt_'+String(input.requestId||'claim')).slice(0,64),
+          claimToken:claim.claimToken,claimGeneration:claim.claim.generation});
+        const info=prepared?.result||prepared;
+        worktree={status:info?.status||'active',branchName:info?.branchName,
+          alreadyPrepared:info?.alreadyPrepared===true,workspaceScope:'task_worktree'};
+      }catch(error){
+        worktree={status:'unavailable',
+          reason:String(error?.message||'forge_worktree_unavailable').slice(0,80)};
+      }
+    }
+    return {...outcome,result:{...claim,worktree}};
   }
 
   async prepareProjectWorktree(context,input){
