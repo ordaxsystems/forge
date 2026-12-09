@@ -58,10 +58,14 @@ export function classifyRepository({root, projectId, tasks, worktreeRows, branch
 export function auditForgeRepositories(dbFile) {
   const db = new DatabaseSync(dbFile, {readOnly: true});
   try {
-    // The roots table is created lazily by ForgeLocalWorkspaces: absent means no project folder was ever bound.
-    if (!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='forge_local_project_roots'").get()) return [];
-    const roots = db.prepare(`SELECT r.project_id AS projectId, r.canonical_root AS root, p.name
-      FROM forge_local_project_roots r JOIN lab_projects p ON p.id = r.project_id`).all();
+    const has = name => Boolean(db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?").get(name));
+    // Owner-bound checkouts live in forge_local_repository_roots; project default folders in forge_local_project_roots.
+    // Both tables are created lazily, so a missing table just means nothing was bound.
+    const roots = [];
+    if (has('forge_local_repository_roots'))
+      roots.push(...db.prepare('SELECT r.project_id AS projectId, r.canonical_root AS root, p.name FROM forge_local_repository_roots r JOIN lab_projects p ON p.id = r.project_id').all());
+    if (has('forge_local_project_roots'))
+      roots.push(...db.prepare('SELECT r.project_id AS projectId, r.canonical_root AS root, p.name FROM forge_local_project_roots r JOIN lab_projects p ON p.id = r.project_id').all());
     const hasWorktreeTable = Boolean(db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='forge_task_worktrees'").get());
     const reports = [];
     for (const {projectId, root, name} of roots) {
@@ -92,8 +96,12 @@ export function summarize(reports) {
 if (process.argv[1]?.endsWith('forge-repo-hygiene.mjs')) {
   const args = process.argv.slice(2);
   const option = name => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : null; };
-  const dbFile = option('--db') || path.join(process.env.LOCALAPPDATA || os.homedir(), 'OrdaX', 'Forge', 'editions', 'forge-forge', 'data', 'forge-forge.sqlite');
-  const reports = auditForgeRepositories(dbFile);
+  const editionsDir = path.join(process.env.LOCALAPPDATA || os.homedir(), 'OrdaX', 'Forge', 'editions');
+  const explicit = option('--db');
+  const dbFiles = explicit ? [explicit]
+    : (fs.existsSync(editionsDir) ? fs.readdirSync(editionsDir) : [])
+      .map(edition => path.join(editionsDir, edition, 'data', edition + '.sqlite')).filter(file => fs.existsSync(file));
+  const reports = dbFiles.flatMap(file => auditForgeRepositories(file));
   const summary = summarize(reports);
   if (args.includes('--json')) console.log(JSON.stringify({...summary, reports}, null, 2));
   else {
