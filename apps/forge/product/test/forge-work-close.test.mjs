@@ -151,7 +151,7 @@ test('work_close: the same requestId replays the same receipt',async t=>{
   assert.equal(first.result.status,'closed');
 });
 
-test('work_close: a missing Task and the coordinator Task are unavailable',async t=>{
+test('work_close: a missing Task is unavailable, but the coordinator chat Task closes like a work Task',async t=>{
   const f=fixture(t),p=await setup(f);
   await assert.rejects(f.call('chat-a','work_close',
     {projectId:p.projectId,taskId:'task_does_not_exist',reason:'Inexistente'}),
@@ -159,9 +159,64 @@ test('work_close: a missing Task and the coordinator Task are unavailable',async
   const coordinatorTask=f.store.db.prepare(
     'SELECT chat_task_id FROM lab_orchestrators WHERE id=?')
     .get(p.orchestratorId).chat_task_id;
-  await assert.rejects(f.call('chat-a','work_close',
-    {projectId:p.projectId,taskId:coordinatorTask,reason:'Coordenador'}),
+  const closed=await f.call('chat-a','work_close',
+    {projectId:p.projectId,taskId:coordinatorTask,reason:'Coordenador de homologacao'});
+  assert.equal(closed.status,'succeeded');
+  assert.equal(closed.result.status,'closed');
+  assert.equal(closed.result.closedReason,'Coordenador de homologacao');
+  assert.equal(closed.result.closedBy,'authorized-owner');
+  const got=await f.call('chat-a','work_get',{projectId:p.projectId,taskId:coordinatorTask});
+  assert.equal(got.status,'closed');
+  assert.equal(got.kind,'orchestrator');
+  assert.equal(got.closed_reason,'Coordenador de homologacao');
+  assert.equal(got.closed_at,closed.result.closedAt);
+  // The coordinator row itself is untouched: only its chat Task closed.
+  const row=f.store.db.prepare('SELECT status FROM lab_orchestrators WHERE id=?').get(p.orchestratorId);
+  assert.equal(row.status,'ready');
+  // work_claim stays work-only, so the closed coordinator takes no lease.
+  await assert.rejects(f.call('chat-c','work_claim',
+    {projectId:p.projectId,taskId:coordinatorTask,action:'acquire',chatLabel:'Chat C'}),
   /orchestrator_work_unavailable/);
+  // The live plan still offers the work Tasks only.
+  const plan=f.service.projectPlan(p.projectId,4);
+  assert.ok(plan.claimCandidates.includes(p.auth));
+  assert.equal(closeEvents(f,coordinatorTask),1);
+  assert.equal(f.store.db.prepare('PRAGMA quick_check').get().quick_check,'ok');
+});
+
+test('work_close: a coordinator chat Task with a running Run is blocked, then closes',async t=>{
+  const f=fixture(t),p=await setup(f);
+  const coordinatorTask=f.store.db.prepare(
+    'SELECT chat_task_id FROM lab_orchestrators WHERE id=?')
+    .get(p.orchestratorId).chat_task_id;
+  const runId=f.store.startRun(coordinatorTask);
+  await assert.rejects(f.call('chat-a','work_close',
+    {projectId:p.projectId,taskId:coordinatorTask,reason:'Run em andamento'}),
+  /forge_work_close_run_active/);
+  f.store.finishRun(coordinatorTask,runId);
+  const closed=await f.call('chat-a','work_close',
+    {projectId:p.projectId,taskId:coordinatorTask,reason:'Run terminou'});
+  assert.equal(closed.result.status,'closed');
+});
+
+test('work_close: a coordinator chat Task holds no lease, so a proof is rejected and a second close is already_closed',async t=>{
+  const f=fixture(t),p=await setup(f);
+  const coordinatorTask=f.store.db.prepare(
+    'SELECT chat_task_id FROM lab_orchestrators WHERE id=?')
+    .get(p.orchestratorId).chat_task_id;
+  await assert.rejects(f.call('chat-a','work_close',
+    {projectId:p.projectId,taskId:coordinatorTask,claimToken:'A'.repeat(43),claimGeneration:1,
+      reason:'Prova sem lease'}),
+  /forge_work_claim_not_owned/);
+  const first=await f.call('chat-a','work_close',
+    {projectId:p.projectId,taskId:coordinatorTask,reason:'Primeiro fechamento'});
+  const second=await f.call('chat-b','work_close',
+    {projectId:p.projectId,taskId:coordinatorTask,reason:'Segundo motivo diferente'});
+  assert.equal(second.status,'succeeded');
+  assert.equal(second.result.status,'already_closed');
+  assert.equal(second.result.closedAt,first.result.closedAt);
+  assert.equal(second.result.closedReason,'Primeiro fechamento');
+  assert.equal(closeEvents(f,coordinatorTask),1);
 });
 
 test('work_close: a closed Task refuses new claims, progress and memory',async t=>{
@@ -209,6 +264,7 @@ test('work_close: contract validation and remote surface',async t=>{
   /orchestrator_invalid_input/);
   const tool=ORCHESTRATOR_TOOLS.find(x=>x.operation==='work_close');
   assert.equal(tool.name,'forge_work_close');
+  assert.match(tool.description,/coordinator chat/);
   assert.equal(tool.readOnly,false);
   assert.equal(tool.annotations.destructiveHint,true);
   assert.equal(tool.annotations.idempotentHint,true);

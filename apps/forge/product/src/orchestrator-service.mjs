@@ -809,7 +809,10 @@ export class OrchestratorService {
       return this.finish(reserved.commandId,result);
     });
     if(operation==='work_close')return this.transaction(()=>{
-      const task=this.task(input.projectId,input.taskId,'work');
+      // Both kinds close: a work Task and a coordinator chat Task share the
+      // same tasks row, run gate, lease gate and terminal closed state.
+      // The coordinator row itself is untouched; pause stops a coordinator.
+      const task=this.task(input.projectId,input.taskId);
       const reserved=this.reserve(context,operation,input);
       if(reserved.existing)return reserved.existing;
       const result=this.closeWorkTask(context,input,task);
@@ -878,12 +881,15 @@ export class OrchestratorService {
       if(reserved.existing)return reserved.existing;
       return this.finish(reserved.commandId,this.projectPages.setTaskLink(input));
     });
-    if(operation==='project_page_create'||operation==='project_page_update')
+    if(operation==='project_page_create'||operation==='project_page_update'
+      ||operation==='project_page_delete')
       return this.transaction(()=>{
         const reserved=this.reserve(context,operation,input);
         if(reserved.existing)return reserved.existing;
         const page=operation==='project_page_create'
-          ?this.projectPages.create(input):this.projectPages.update(input);
+          ?this.projectPages.create(input)
+          :operation==='project_page_update'
+            ?this.projectPages.update(input):this.projectPages.delete(input);
         return this.finish(reserved.commandId,page);
       });
     // Project reminders live in the same SQLite as Pages. Creation and
@@ -2172,6 +2178,9 @@ export class OrchestratorService {
   // or another chat's active lease does. The lease holder closes with
   // claimToken/claimGeneration and the lease is released atomically in
   // the same transaction. A second close (new requestId) is idempotent.
+  // Work Tasks and coordinator chat Tasks close alike: a coordinator chat
+  // Task never holds a claim lease (work_claim is work-only), so its close
+  // is gated only by a running Run. The coordinator row is untouched.
   closeWorkTask(context,input,task){
     const now=this.store.now();
     if(task.status==='closed'){

@@ -7,14 +7,14 @@ export const PASSIVE_UI_STORAGE_OPERATIONS=Object.freeze([
   'project_create','project_quick_create','mission_create','project_rename',
   'project_repository_set',
   'work_create','work_batch_create','work_draft_set','work_dependency_set',
-  'project_page_create','project_page_update',
+  'project_page_create','project_page_update','project_page_delete',
   'schedule_create','schedule_delete'
 ]);
 const STORAGE=new Set(PASSIVE_UI_STORAGE_OPERATIONS);
 // Dedicated editions may edit ONLY Forge-owned Pages as human-authored
 // knowledge. Tasks, repository drafts, Git, processes, MCP claims, grants and
 // external actions remain MCP-only. These are canonical Store CAS writes.
-const DEDICATED_UI_PAGE_STORAGE=new Set(['project_page_create','project_page_update']);
+const DEDICATED_UI_PAGE_STORAGE=new Set(['project_page_create','project_page_update','project_page_delete']);
 // Native repository reads are read-only, but remain MCP-ONLY. The passive
 // renderer must not proxy them with a claimed Task lease from a GPT client.
 const MCP_ONLY_READS=new Set(['repository_inspect','repository_files_list','repository_file_read']);

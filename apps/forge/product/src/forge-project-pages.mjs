@@ -219,6 +219,17 @@ export class ForgeProjectPages {
       .run(pageId,revision,nextTitle,hash,now);
     return this.read({projectId,pageId});
   }
+  delete({projectId,pageId}){
+    this.project(projectId);
+    const old=this.row(projectId,pageId);
+    if(!old)throw Error('forge_page_unavailable');
+    const changes=this.db.prepare(`DELETE FROM forge_project_pages
+      WHERE project_id=? AND id=?`).run(projectId,pageId).changes;
+    if(changes!==1)throw Error('forge_page_delete_unverified');
+    return {schema:'forge.project-page-delete/1',projectId,pageId,
+      title:old.title,revision:old.revision,deleted:true,
+      source:'canonical_forge_sqlite'};
+  }
   // Links are references to an existing Forge Work, not a copy of its
   // conversation, its claim lease, or evidence of repository changes.
   task(projectId,taskId){

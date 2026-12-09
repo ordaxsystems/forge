@@ -103,7 +103,7 @@ const NODE_SQLITE_OPERATIONS=new Set([
   'status','host_health','projects_list','forge_discover','project_context','project_repositories','ordax_devices','ordax_native_session_open','ordax_repository_probe','ordax_execution_preflight',
   'project_pages_list','project_page_read','project_page_revisions',
   'project_page_task_links','project_page_task_link_set',
-  'project_page_create','project_page_update',
+  'project_page_create','project_page_update','project_page_delete',
   'schedule_create','schedule_list','schedule_delete',
   'project_presentation_set',
   'project_memory','project_memory_propose','project_administrator_snapshot',
