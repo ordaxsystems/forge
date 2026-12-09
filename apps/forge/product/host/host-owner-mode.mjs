@@ -58,6 +58,17 @@ export function resolveForgeNodeHostMode({
   if(editions.length>1)throw Error('forge_edition_selection_ambiguous');
   const edition=editions.length===1?
     resolveEdition(path.resolve(productRoot,'../../..'),editions[0].slice('--forge-edition='.length)):null;
+  // F2: extra edition projects registered in this edition's single Store.
+  const unifiedArgs=argv.filter(arg=>typeof arg==='string'&&arg.startsWith('--forge-unified-editions='));
+  if(unifiedArgs.length>1)throw Error('forge_unified_selection_ambiguous');
+  if(unifiedArgs.length===1&&edition===null)throw Error('forge_unified_requires_edition');
+  const unifiedEditions=unifiedArgs.length===0?[]:
+    unifiedArgs[0].slice('--forge-unified-editions='.length).split(',').filter(Boolean)
+      .map(id=>resolveEdition(path.resolve(productRoot,'../../..'),id));
+  if(unifiedArgs.length===1&&(unifiedEditions.length===0||
+     unifiedEditions.some(e=>e.id===edition.id)||
+     new Set(unifiedEditions.map(e=>e.id)).size!==unifiedEditions.length))
+    throw Error('forge_unified_selection_invalid');
   const selectedRoots=argv.filter(arg=>typeof arg==='string'&&arg.startsWith(REPO_PREFIX));
   const readApprovals=argv.filter(arg=>arg===REPO_READ_APPROVAL);
   const writeApprovals=argv.filter(arg=>arg===REPO_WRITE_APPROVAL);
@@ -87,7 +98,7 @@ export function resolveForgeNodeHostMode({
       throw Error('forge_edition_repository_requires_native_owner');
     if(edition&&environment.ORDAX_ORCHESTRATOR_HOST_PROFILE_DIR)
       throw Error('forge_edition_profile_override_forbidden');
-    return Object.freeze({owner:false,edition,
+    return Object.freeze({owner:false,edition,unifiedEditions,
       dataRoot:edition?path.join(resolveHostProfileRoot(productRoot),edition.id):
         resolveHostProfileRoot(productRoot,environment.ORDAX_ORCHESTRATOR_HOST_PROFILE_DIR),
       userRoot:null});
@@ -108,7 +119,7 @@ export function resolveForgeNodeHostMode({
   // The standalone Core and each edition own separate SQLite workspaces.
   const editionRoot=edition===null?path.join(userRoot,'profiles','forge-core'):
     path.join(userRoot,'editions',edition.profile.key);
-  return Object.freeze({owner:true,edition,userRoot:editionRoot,
+  return Object.freeze({owner:true,edition,unifiedEditions,userRoot:editionRoot,
     credentialRoot:userRoot,dataRoot:path.join(editionRoot,'data'),
     approveEditionRemoteMcp:editionApproval===1,
     repositoryRoot,approveEditionRepositoryRead:readApprovals.length===1,

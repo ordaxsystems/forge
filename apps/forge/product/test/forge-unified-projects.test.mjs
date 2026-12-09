@@ -5,6 +5,8 @@ import os from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {Store} from '../src/store.mjs';
+import {createHostApplication} from '../host/host-application.mjs';
+import {resolveForgeNodeHostMode} from '../host/host-owner-mode.mjs';
 import {createOrchestratorKernel} from '../src/orchestrator-kernel.mjs';
 import {activateUnifiedForgeProjects,activateDedicatedForgeProject,
   readDedicatedForgeProject,readUnifiedForgeProjects,runWithForgeProject,
@@ -102,4 +104,31 @@ test('unified metadata is validated and imported projects can be adopted',async 
     {existingProjects:{acheguese:'project_does-not-exist'}}),
     /forge_unified_existing_project_invalid/);
   assert.equal(readUnifiedForgeProjects(second.store),null);
+});
+
+test('Host starts one edition and registers the other editions as unified projects',async t=>{
+  const root=fs.mkdtempSync(path.join(os.tmpdir(),'forge-unified-host-'));
+  const forge=resolveEdition(repoRoot,'forge');
+  const app=createHostApplication({productRoot,dataRoot:path.join(root,'u'),edition:forge,
+    unifiedEditions:[acheguese,ordax,tonart],environment:{}});
+  t.after(async()=>{
+    try{await app.close();}finally{fs.rmSync(root,{recursive:true,force:true});}
+  });
+  const projects=readUnifiedForgeProjects(app.store);
+  assert.deepEqual(projects.map(p=>p.editionId).sort(),['acheguese','forge','ordax','tonart']);
+  assert.equal(readDedicatedForgeProject(app.store).editionId,'forge');
+  const list=await app.invoke('orchestratorInvoke','ordax:orchestrator:invoke',
+    [{operation:'projects_list',input:{}}],{session:'host-unified-test'});
+  assert.equal(list.projects.length,4);
+});
+
+test('node host mode parses --forge-unified-editions and rejects invalid selections',()=>{
+  const base=['--forge-edition=forge'];
+  const mode=resolveForgeNodeHostMode({productRoot,argv:[...base,
+    '--forge-unified-editions=acheguese,ordax,tonart'],environment:{},platform:'linux'});
+  assert.deepEqual(mode.unifiedEditions.map(e=>e.id),['acheguese','ordax','tonart']);
+  assert.throws(()=>resolveForgeNodeHostMode({productRoot,argv:[...base,
+    '--forge-unified-editions=forge'],environment:{},platform:'linux'}),/forge_unified_selection_invalid/);
+  assert.throws(()=>resolveForgeNodeHostMode({productRoot,
+    argv:['--forge-unified-editions=ordax'],environment:{},platform:'linux'}),/forge_unified_requires_edition/);
 });
