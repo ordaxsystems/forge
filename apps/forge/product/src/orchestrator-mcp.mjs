@@ -184,7 +184,11 @@ export function createOrchestratorMcp({service,getContext,version='0.2.0-alpha.2
                ['project_file_read','project_files_list'].includes(tool.operation)&&
                authorizeFileRead(args.projectId)!==true)
               throw Error('forge_mcp_file_workspace_not_authorized');
-            const invoked=await service.invoke(context,tool.operation,args);
+            // F1/M2: over MCP the activity read is compact unless the caller
+            // asks for view:'full'. The App reads the full projection directly.
+            const callArgs=tool.operation==='project_activity'&&!Object.hasOwn(args,'view')
+              ?{...args,view:'compact'}:args;
+            const invoked=await service.invoke(context,tool.operation,callArgs);
             let output=afterToolInvoke
               ?await afterToolInvoke({operation:tool.operation,args,output:invoked,
                 // A private host argument, not JSON-RPC params or clientInfo.
