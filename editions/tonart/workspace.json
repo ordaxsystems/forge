@@ -1,0 +1,61 @@
+{
+  "schema": "forge.edition.workspace-guide/2",
+  "editionId": "tonart",
+  "heading": "Mapa do projeto",
+  "summary": "Atalhos para os arquivos que governam a TONART / Tonecos Studios. Consulte cada fonte antes de alterar código, executar tarefas ou considerar uma entrega validada.",
+  "sections": [
+    {
+      "id": "lifecycle",
+      "title": "Escopo e lifecycle",
+      "description": "O que o site é, qual a home principal e quais regras comerciais valem; não inferir valores de pastas existentes.",
+      "sources": [
+        {"label": "Migração da home nova", "path": "docs/TONART-HOME-MIGRATION.md", "kind": "file"},
+        {"label": "Regras comerciais (SQL, não aplicado)", "path": "docs/TONART-COMMERCIAL-SETTINGS.sql", "kind": "file"},
+        {"label": "README do projeto", "path": "README.md", "kind": "file"},
+        {"label": "Regras do agente", "path": "AGENTS.md", "kind": "file"}
+      ]
+    },
+    {
+      "id": "product",
+      "title": "Experiência e rotas",
+      "description": "Shell e navegação do site, home nova, Minha Conta e identidade visual arcade.",
+      "sources": [
+        {"label": "Rotas do site", "path": "src/config/routes.ts", "kind": "file"},
+        {"label": "Home nova", "path": "src/pages/NovaHome.tsx", "kind": "file"},
+        {"label": "Minha Conta", "path": "src/pages/NovaHomeAccount.tsx", "kind": "file"},
+        {"label": "Home antiga", "path": "src/pages/LandingPage.tsx", "kind": "file"},
+        {"label": "Shell público", "path": "src/PublicSiteApp.tsx", "kind": "file"},
+        {"label": "Identidade visual", "path": "src/index.css", "kind": "file"}
+      ]
+    },
+    {
+      "id": "domains",
+      "title": "Componentes e serviços",
+      "description": "Componentes da home nova e serviços de regras comerciais, Coins e conta — fonte única, sem hardcode espalhado.",
+      "sources": [
+        {"label": "Componentes da home nova", "path": "src/components/nova-home", "kind": "directory"},
+        {"label": "Serviços", "path": "src/services", "kind": "directory"},
+        {"label": "Páginas", "path": "src/pages", "kind": "directory"}
+      ]
+    },
+    {
+      "id": "platform",
+      "title": "Plataforma e build",
+      "description": "Build, testes e configuração do Vite; o preview local roda na porta 8080.",
+      "sources": [
+        {"label": "Scripts de validação", "path": "package.json", "kind": "file"},
+        {"label": "Configuração do Vite", "path": "vite.config.ts", "kind": "file"}
+      ]
+    }
+  ],
+  "workflow": {
+    "title": "Fluxo obrigatório de evolução",
+    "summary": "O GPT coordena o desenvolvimento e usa as ferramentas autorizadas do Forge MCP. O Forge App apenas armazena e apresenta Tasks, memória, progresso e recibos do Core canônico; não decide ou executa autonomamente.",
+    "steps": [
+      {"id": "discover", "title": "Retomar no Forge", "description": "Consultar projeto, guia, memória, handoff e Tasks existentes no Forge antes de iniciar; não abrir uma missão duplicada."},
+      {"id": "claim", "title": "Trabalhar por Task e MCP", "description": "Registrar ou retomar a Task no Forge, obter claim exclusivo e utilizar ferramentas anunciadas pelo MCP com escopo e permissões reais verificadas."},
+      {"id": "adapt", "title": "Evoluir o Forge quando necessário", "description": "Se uma função do App, Core, UI ou MCP impedir o trabalho, corrigir a capacidade no owner Forge, atualizar o App e validar; depois retomar a mesma Task."},
+      {"id": "verify", "title": "Concluir com prova", "description": "Confirmar Git, testes, UI e recibos reais; atualizar main e checkpoint pelo fluxo autorizado. Sem autorização, não executar nem declarar conclusão."}
+    ]
+  }
+}

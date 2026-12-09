@@ -1,0 +1,31 @@
+{
+  "$schema": "forge.edition/1",
+  "id": "tonart",
+  "label": "Forge TONART",
+  "primaryRepository": "tonecosstudio/tonecosstudio",
+  "profile": {
+    "key": "tonart-forge",
+    "databaseFile": "tonart-forge.sqlite"
+  },
+  "mcp": {
+    "implementation": "forge-mcp",
+    "mode": "shared-code-isolated-state"
+  },
+  "integration": {
+    "adapter": "tonart",
+    "status": "cutover-pending"
+  },
+  "capabilities": {
+    "workbench": true,
+    "remoteMcp": true,
+    "localUserNotes": true,
+    "remoteFileWrite": false,
+    "appUiInspect": true
+  },
+  "project": {
+    "name": "TONART",
+    "coordinator": "Administrador TONART",
+    "description": "Evolução da TONART / Tonecos Studios por Tasks, claims, memória e evidências; site único com SSOT, sem inventar dados.",
+    "mission": "Coordenar o desenvolvimento da TONART, verificando fatos em fonte real e mantendo todos os efeitos sob o Forge MCP autorizado."
+  }
+}
