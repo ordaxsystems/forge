@@ -96,7 +96,7 @@ function resolveTask(db,projectId,taskId){
 
 const INGRESS=new Set(['owner_loopback','remote_gateway']);
 export function recordOwnerAction(store,{operation,toolName=null,args={},output=null,error=null,
-  ingress='owner_loopback',client=null}={}){
+  ingress='owner_loopback',client=null,durationMs=null}={}){
   const db=store?.db;
   if(!db||typeof store.event!=='function'||typeof operation!=='string')return null;
   const projectId=PROJECT.test(args?.projectId||'')?args.projectId:
@@ -115,7 +115,10 @@ export function recordOwnerAction(store,{operation,toolName=null,args={},output=
     target:ownerActionTarget(args||{}),
     outcome:ownerActionOutcome(output,error),
     detail:ownerActionDetail(operation,args||{},output,error),
-    commandId:typeof output?.commandId==='string'?output.commandId.slice(0,120):null};
+    commandId:typeof output?.commandId==='string'?output.commandId.slice(0,120):null,
+    // F1/R1-B: Forge execution time in ms, when measured (tools/call).
+    // Absent when unmeasured — never 0 fabricated.
+    ...(Number.isInteger(durationMs)&&durationMs>=0?{durationMs}:{})};
   store.event(taskId,FORGE_OWNER_ACTION_EVENT,payload);
   return payload;
 }

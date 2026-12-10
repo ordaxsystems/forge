@@ -115,6 +115,15 @@ export class Store {
         payload TEXT NOT NULL,
         created_at TEXT NOT NULL
       );
+      -- F1/R2: event-loop lag overflows are Host facts, not Task events —
+      -- a dedicated table, since store.event() requires a taskId.
+      CREATE TABLE IF NOT EXISTS forge_event_loop_lag_events (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        lag_ms INTEGER NOT NULL,
+        max_lag_ms INTEGER NOT NULL,
+        over_threshold_count INTEGER NOT NULL,
+        at TEXT NOT NULL
+      );
       CREATE INDEX IF NOT EXISTS idx_events_provider_transcript
         ON events(task_id,json_extract(payload,'$.conversation_id'),json_extract(payload,'$.run_id'),kind)
         WHERE kind IN ('provider.submission.provenance','provider.response.reconciled');
@@ -346,6 +355,21 @@ export class Store {
     this.db.prepare('UPDATE workspace_sessions SET metadata=?,updated_at=? WHERE id=?')
       .run(JSON.stringify(metadata), now, this.workspaceSession.id);
     return this.getWorkspaceSession();
+  }
+
+  // F1/R2: persist an event-loop lag overflow. Retention: last 100 rows
+  // (D-F1-3). No explicit transaction: an interrupted prune is self-healing
+  // on the next call.
+  recordEventLoopLag({lagMs,maxLagMs,overThresholdCount,at}) {
+    this.db.prepare('INSERT INTO forge_event_loop_lag_events(lag_ms,max_lag_ms,over_threshold_count,at) VALUES(?,?,?,?)')
+      .run(lagMs,maxLagMs,overThresholdCount,at);
+    this.db.prepare(`DELETE FROM forge_event_loop_lag_events WHERE id NOT IN
+      (SELECT id FROM forge_event_loop_lag_events ORDER BY id DESC LIMIT 100)`).run();
+  }
+  recentEventLoopLag(limit=10) {
+    return this.db.prepare(`SELECT lag_ms AS lagMs, max_lag_ms AS maxLagMs,
+      over_threshold_count AS overThresholdCount, at FROM forge_event_loop_lag_events
+      ORDER BY id DESC LIMIT ?`).all(limit);
   }
 
   event(taskId, kind, payload = {}) {
