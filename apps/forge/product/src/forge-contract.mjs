@@ -11,7 +11,7 @@ const requestId = {...text(120),pattern:'^[A-Za-z0-9_-]+$'};
 const claimProof={claimToken:{...text(43),pattern:'^[A-Za-z0-9_-]{43}$'},claimGeneration:{type:'integer',minimum:1,maximum:Number.MAX_SAFE_INTEGER}};
 const definitions = [
   ['status','Inspect local engine state and limitations.',{},[],true],
-  ['host_health','Read the running Host process health: pid, uptime, edition, version, HTTP listener and event-loop lag when the monitor is present. Read-only; exposes only facts the Host already holds, never paths or secrets.',{},[],true],
+  ['host_health','Read the running Host process health: pid, uptime, edition, version, HTTP listener, event-loop lag when the monitor is present, and the recent event-loop lag history. Read-only; exposes only facts the Host already holds, never paths or secrets.',{},[],true],
   ['projects_list','List accessible Forge projects.',{},[],true],
   ['app_view_status','Inspect the real Forge window and preview state, including whether it is minimized. No screenshot, project creation or focus change.',{},[],true],
   ['app_view_capture','Capture only the Forge application renderer pixels, never the Windows desktop. Does not raise or focus the window; native overlay Views are excluded.',{},[],true],
