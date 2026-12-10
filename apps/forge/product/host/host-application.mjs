@@ -60,11 +60,17 @@ export function createHostApplication({productRoot,dataRoot,environment=process.
   // anything. One cheap interval measures the stall, logs it to stderr and
   // exposes it in the Host status, so the next stall leaves evidence.
   // It never touches SQLite and never blocks a request.
+  // F1/R2: lagSink persists overflows to SQLite; null until the Store exists.
+  // Declared before the monitor so the callback can close over it.
+  let lagSink=null;
   const eventLoopMonitor=createEventLoopLagMonitor({
-    onLagExceeded:({lagMs,maxLagMs,overThresholdCount})=>
+    onLagExceeded:({lagMs,maxLagMs,overThresholdCount})=>{
       process.stderr.write('FORGE_HOST_EVENT_LOOP_LAG lag_ms='+lagMs+
         ' max_lag_ms='+maxLagMs+' over_threshold_count='+overThresholdCount+
-        ' elapsed_ms='+Math.round(performance.now()-startupStartedAt)+'\n')});
+        ' elapsed_ms='+Math.round(performance.now()-startupStartedAt)+'\n');
+      // stderr first: a sink failure never suppresses the log line.
+      lagSink?.({lagMs,maxLagMs,overThresholdCount,at:new Date().toISOString()});
+    }});
   eventLoopMonitor.start();
   const startupStage=stage=>{
     if(editionHasCapability('remoteMcp')&&remoteSession!==null)
@@ -95,6 +101,8 @@ export function createHostApplication({productRoot,dataRoot,environment=process.
   fs.mkdirSync(assetsRoot,{recursive:true});
   startupStage('store_create_started');
   const store=new Store(path.join(resolvedDataRoot,selectedEdition?.profile.databaseFile??'ordax-forge.sqlite'));
+  // F1/R2: persist lag overflows; a persistence failure never takes the Host down.
+  lagSink=(event)=>{try{store.recordEventLoopLag(event);}catch{/* lag persistence never kills the Host */}};
   startupStage('store_create_completed');
   const recoveredRuns=store.recoverInterruptedRuns();
   store.updateWorkspaceMetadata({last_started_at:new Date().toISOString(),recovered_runs_on_start:recoveredRuns,
@@ -332,13 +340,13 @@ export function createHostApplication({productRoot,dataRoot,environment=process.
     onOwnerIdentityBound:restoreEditionOwnerPorts,
     authorizeFileRead:native?native.authorizeFileRead:()=>false,
     fetchImpl:remoteFetchImpl,
-    onMutation:({operation,args,output})=>{
+    onMutation:({operation,args,output,durationMs})=>{
       // The GPT's calls through the remote gateway are shown live too: the
       // Forge is the only path to the repository, whoever the hand is.
       if(!['work_progress','repository_process_status','status','project_activity'].includes(operation)){
         const tool=ORCHESTRATOR_TOOLS.find(item=>item.operation===operation);
         try{recordOwnerAction(store,{operation,toolName:tool?.name??null,args:args??{},
-          output,ingress:'remote_gateway'});}catch{}
+          output,durationMs,ingress:'remote_gateway'});}catch{}
         notify();
       }else if(ORCHESTRATOR_TOOLS.some(tool=>tool.operation===operation&&!tool.readOnly))notify();
       return output;
@@ -350,11 +358,11 @@ export function createHostApplication({productRoot,dataRoot,environment=process.
   // bound to 127.0.0.1 only for the trusted Owner Host. Every tools/call is
   // recorded on the Task timeline, so nothing reaches the repository without
   // showing up in the App. No new authority: Owner ports stay as granted.
-  const recordOwnerCall=(operation,toolName,args,output,error,client=null)=>{
+  const recordOwnerCall=(operation,toolName,args,output,error,client=null,durationMs=null)=>{
     // work_progress is already shown as the progress itself; status polls
     // carry no change and would bury the real output under noise.
     if(['work_progress','repository_process_status','status','project_activity'].includes(operation))return;
-    try{recordOwnerAction(store,{operation,toolName,args,output,error,client});}catch{}
+    try{recordOwnerAction(store,{operation,toolName,args,output,error,client,durationMs});}catch{}
     notify();
   };
   startupStage('owner_local_loopback_create_started');
@@ -368,20 +376,25 @@ export function createHostApplication({productRoot,dataRoot,environment=process.
            repositoryProcessPortAvailable:Boolean(service.repositoryProcessPort)}),
         authorizeFileRead:native?native.authorizeFileRead:()=>false,
         exposeErrorReason:true,
-        afterToolInvoke:({operation,args,output})=>{
+        afterToolInvoke:({operation,args,output,durationMs})=>{
           try{observeMcpToolCall({store,operation,output,ingress:'owner_loopback'});}catch{}
           const tool=ORCHESTRATOR_TOOLS.find(item=>item.operation===operation);
-          recordOwnerCall(operation,tool?.name??null,args,output,null,clientName);
+          recordOwnerCall(operation,tool?.name??null,args,output,null,clientName,durationMs);
           return output;
         }
       });
       return Object.freeze({async handle(message,receipt=null){
+        // F1/R1-B: measure the tools/call handling for the error path only.
+        // Success duration is measured once around service.invoke in
+        // orchestrator-mcp.mjs and arrives via afterToolInvoke.
+        const callStartedAt=message?.method==='tools/call'?Date.now():null;
         const result=await base.handle(message,receipt);
         if(message?.method==='tools/call'&&result?.result?.isError===true){
           const tool=ORCHESTRATOR_TOOLS.find(item=>item.name===message.params?.name);
           const text=result.result.content?.find?.(item=>item?.type==='text')?.text??'tool_error';
+          const durationMs=callStartedAt===null?null:Math.max(0,Date.now()-callStartedAt);
           if(tool)recordOwnerCall(tool.operation,tool.name,message.params?.arguments??{},null,
-            String(text).slice(0,600),clientName);
+            String(text).slice(0,600),clientName,durationMs);
         }
         return result;
       }});
@@ -546,6 +559,7 @@ export function createHostApplication({productRoot,dataRoot,environment=process.
         processShutdown=await service.repositoryProcessPort?.close?.()??null;
       }finally{
         eventLoopMonitor.stop();
+        lagSink=null;
         hostServer=null;store.close();
       }
       return processShutdown;

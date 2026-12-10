@@ -153,6 +153,13 @@ export class OrchestratorService {
       this.db.exec('DROP TABLE lab_command_receipts_legacy');
       });
     }
+    // F1/R1: tempo medido pelo Forge em cada recibo. Colunas anuláveis: recibos
+    // antigos ficam com NULL — nunca inventar duração para recibo antigo.
+    // Vão DEPOIS do bloco legado acima: se a migração rodar, ela recria a
+    // tabela sem estas colunas; o ensureColumn as repõe em seguida.
+    this.store.ensureColumn('lab_command_receipts','started_at','TEXT');
+    this.store.ensureColumn('lab_command_receipts','finished_at','TEXT');
+    this.store.ensureColumn('lab_command_receipts','duration_ms','INTEGER');
     if(!this.db.prepare('PRAGMA table_info(lab_projects)').all().some(column=>column.name==='repository_url'))
       this.db.exec('ALTER TABLE lab_projects ADD COLUMN repository_url TEXT');
     if(!this.db.prepare('PRAGMA table_info(lab_projects)').all().some(column=>column.name==='observation_requested'))
@@ -430,6 +437,11 @@ export class OrchestratorService {
       ...(row.status==='uncertain'&&!outstanding?{
         reviewedUnknownOutcome:true,externalEffectsVerified:false,replayAllowed:false
       }:{}),
+      // F1/R1: duração medida pelo Forge. Só quando presentes: linha legada
+      // (colunas NULL) omite os três campos — nunca inventar duração.
+      ...(row.started_at?{startedAt:row.started_at}:{}),
+      ...(row.finished_at?{finishedAt:row.finished_at}:{}),
+      ...(row.duration_ms!==null&&row.duration_ms!==undefined?{durationMs:row.duration_ms}:{}),
       result,updatedAt:row.updated_at};
   }
 
@@ -527,16 +539,23 @@ export class OrchestratorService {
     }
     const commandId='command_'+randomUUID(),now=this.store.now();
     this.db.prepare(`INSERT INTO lab_command_receipts
-      (id,workspace_session_id,actor_id,client_id,request_id,project_id,operation,input_hash,status,created_at,updated_at)
-      VALUES(?,?,?,?,?,?,?,?,'running',?,?)`).run(commandId,context.workspaceSessionId,
-      context.actorId,context.clientId,input.requestId,input.projectId||null,operation,inputHash,now,now);
+      (id,workspace_session_id,actor_id,client_id,request_id,project_id,operation,input_hash,status,created_at,updated_at,started_at)
+      VALUES(?,?,?,?,?,?,?,?,'running',?,?,?)`).run(commandId,context.workspaceSessionId,
+      context.actorId,context.clientId,input.requestId,input.projectId||null,operation,inputHash,now,now,now);
     return {commandId};
   }
 
   finish(commandId,result,status='succeeded') {
     if(!['succeeded','failed','uncertain'].includes(status))throw Error('invalid_orchestrator_receipt_status');
-    const changed=this.db.prepare("UPDATE lab_command_receipts SET status=?,result=?,updated_at=? WHERE id=? AND status='running'")
-      .run(status,JSON.stringify(result),this.store.now(),commandId).changes;
+    const now=this.store.now();
+    const startedAt=this.db.prepare('SELECT started_at FROM lab_command_receipts WHERE id=?')
+      .get(commandId)?.started_at??null;
+    const startedMs=typeof startedAt==='string'?Date.parse(startedAt):NaN;
+    // started_at ausente (linha legada) → NULL, nunca 0. Diferença negativa
+    // (relógio) → 0, não negativa: registra o fato sem inventar precisão.
+    const durationMs=Number.isFinite(startedMs)?Math.max(0,Date.parse(now)-startedMs):null;
+    const changed=this.db.prepare("UPDATE lab_command_receipts SET status=?,result=?,updated_at=?,finished_at=?,duration_ms=? WHERE id=? AND status='running'")
+      .run(status,JSON.stringify(result),now,now,durationMs,commandId).changes;
     if(changed!==1)throw Error('orchestrator_command_state_conflict');
     return this.receipt(this.db.prepare('SELECT * FROM lab_command_receipts WHERE id=?').get(commandId));
   }
@@ -2135,6 +2154,10 @@ export class OrchestratorService {
       // (forge-event-loop-monitor). Until that front lands, the Host reports
       // null instead of a fabricated lag.
       eventLoop:provided.eventLoop??null,
+      // F1/R2: recent lag overflows persisted by the lagSink (last 10).
+      // Empty when there is no overflow — never null invented.
+      eventLoopLagEvents:typeof this.store.recentEventLoopLag==='function'
+        ?this.store.recentEventLoopLag(10):[],
       activeRuns:Number(this.db.prepare(`SELECT COUNT(*) n FROM runs WHERE status='running'`).get().n)
     };
   }
