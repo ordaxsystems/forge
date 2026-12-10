@@ -41,6 +41,19 @@ jobs:
           # tag name itself is the ref.
           ref: ${{ github.event_name == 'workflow_dispatch' && inputs.release_tag || github.ref_name }}
 
+      # On workflow_dispatch the runner's GITHUB_SHA is the dispatch ref
+      # (the branch HEAD), but the checkout above resolves the release tag.
+      # The packaged proof records the checked-out commit, so the identity
+      # expected by the E2E and the checksums must be that commit — not the
+      # event SHA. On a tag push both are the tag's commit, so this is a no-op.
+      - name: Resolve the checked-out release commit
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $sha = (git rev-parse HEAD).Trim()
+          if ($sha -notmatch '^[a-f0-9]{40}$') { throw 'release_checkout_sha_invalid' }
+          "CHECKOUT_SHA=$sha" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
       - name: Node 24
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
@@ -89,6 +102,11 @@ jobs:
 
       - name: Exercise native project forms and MCP on the packaged App
         shell: pwsh
+        # The E2E subtree reads GITHUB_SHA as the expected build identity
+        # (run-packaged-orchestration-e2e.cjs, orchestrator-host-e2e-client.cjs).
+        # Point it at the checked-out release commit, not the dispatch ref.
+        env:
+          GITHUB_SHA: ${{ env.CHECKOUT_SHA }}
         run: |
           node apps/forge/product/scripts/run-packaged-orchestration-e2e.cjs
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -109,7 +127,7 @@ jobs:
           $packagedProof = Get-Content -LiteralPath $packagedProofFile -Raw | ConvertFrom-Json
           if ($packagedProof.schema -ne 'ordax.lab.packaged-runtime-proof.v1' -or
               $packagedProof.status -ne 'verified' -or
-              $packagedProof.sourceCommit -ne $env:GITHUB_SHA -or
+              $packagedProof.sourceCommit -ne $env:CHECKOUT_SHA -or
               $packagedProof.contentDigest -notmatch '^[a-f0-9]{64}$' -or
               $packagedProof.fileCount -lt 30) { throw 'release_packaged_identity_invalid' }
           $portableSha = (Get-FileHash -LiteralPath $portable -Algorithm SHA256).Hash.ToLowerInvariant()
@@ -121,7 +139,7 @@ jobs:
             channel = 'alpha'
             build_type = 'unsigned_portable'
             workflow_run_id = $env:GITHUB_RUN_ID
-            checkout_sha = $env:GITHUB_SHA
+            checkout_sha = $env:CHECKOUT_SHA
             file = $portableName
             sha256 = $portableSha
             setup_file = $setupName
