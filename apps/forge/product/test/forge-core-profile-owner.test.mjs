@@ -6,7 +6,7 @@ import fs from 'node:fs/promises';
 import {spawn} from 'node:child_process';
 import {once} from 'node:events';
 import {fileURLToPath} from 'node:url';
-import {acquireHostProfileLock,isForgeHostProcess,readForgeHostProcessIdentity} from '../src/forge-core-profile-lock.mjs';
+import {acquireHostProfileLock,isForgeHostProcess,isSelfOwnedLock,readForgeHostProcessIdentity} from '../src/forge-core-profile-lock.mjs';
 import {acquireHostProfileLock as hostLock} from '../host/host-profile-lock.mjs';
 
 async function temporaryProfile(t) {
@@ -73,6 +73,26 @@ test('the Node Host and packaged Electron import the same canonical owner gate',
     assert.ok(source.indexOf('store.close();')<
       source.lastIndexOf('await releaseForgeProfileLock()'),'Core must close before unlocking');
   });
+});
+
+test('isSelfOwnedLock recognises only this process, by PID and start stamp',async t=>{
+  const root=await temporaryProfile(t);
+  const release=await acquireHostProfileLock(root);
+  const lock=JSON.parse(await fs.readFile(path.join(root,'host-process.lock'),'utf8'));
+  // The lock this process just wrote names itself: same PID, same start.
+  assert.equal(isSelfOwnedLock(lock),true);
+  // A stale stamp means a dead process that once held this PID: not self.
+  assert.equal(isSelfOwnedLock({...lock,processStartedAt:new Date(Date.now()-3600000).toISOString()}),false);
+  // A legacy lock without a stamp is never treated as self-owned.
+  const {processStartedAt:_,...legacy}=lock;
+  assert.equal(isSelfOwnedLock(legacy),false);
+  // Another PID is never self-owned, even with our own start stamp.
+  assert.equal(isSelfOwnedLock({...lock,pid:lock.pid+1}),false);
+  // Malformed input stays fail-closed.
+  assert.equal(isSelfOwnedLock(null),false);
+  assert.equal(isSelfOwnedLock({}),false);
+  assert.equal(isSelfOwnedLock({pid:'x',processStartedAt:lock.processStartedAt}),false);
+  await release();
 });
 
 test('same profile cannot be acquired twice and owner releases idempotently',async t=>{
