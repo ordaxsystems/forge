@@ -1634,3 +1634,58 @@ test('recovered work receipt reconciliation fails closed when uncertain command 
   assert.equal(f.store.db.prepare('PRAGMA quick_check').get().quick_check,'ok');
 });
 
+// F1/R1-Forge A: tempo medido pelo Forge em cada recibo.
+test('F1/R1 receipt carries started_at, finished_at and duration_ms from reserve to finish',async t=>{
+  const f=fixture(t),a=await project(f,'Recibo com duração');
+  const receipt=await f.call('work_create',{requestId:'r1-1a',projectId:a.p,
+    orchestratorId:a.o,title:'Com duração'});
+  assert.equal(receipt.status,'succeeded');
+  assert.equal(typeof receipt.startedAt,'string');
+  assert.equal(typeof receipt.finishedAt,'string');
+  assert.ok(Number.isInteger(receipt.durationMs)&&receipt.durationMs>=0);
+  const row=f.store.db.prepare(`SELECT started_at,finished_at,duration_ms,created_at
+    FROM lab_command_receipts WHERE request_id=?`).get('r1-1a');
+  assert.equal(row.started_at,row.created_at);
+  assert.equal(row.finished_at,receipt.finishedAt);
+  assert.equal(row.duration_ms,receipt.durationMs);
+  const reread=f.service.getReceipt(f.context,receipt.commandId);
+  assert.equal(reread.startedAt,receipt.startedAt);
+  assert.equal(reread.finishedAt,receipt.finishedAt);
+  assert.equal(reread.durationMs,receipt.durationMs);
+});
+
+test('F1/R1 legacy receipt rows without timing columns omit the duration fields',async t=>{
+  const f=fixture(t),a=await project(f,'Recibo legado');
+  const receipt=await f.call('work_create',{requestId:'r1-1b',projectId:a.p,
+    orchestratorId:a.o,title:'Sem duração'});
+  assert.ok(Number.isInteger(receipt.durationMs));
+  f.store.db.prepare(`UPDATE lab_command_receipts SET started_at=NULL,
+    finished_at=NULL,duration_ms=NULL WHERE request_id=?`).run('r1-1b');
+  const reread=f.service.getReceipt(f.context,receipt.commandId);
+  assert.equal('startedAt' in reread,false);
+  assert.equal('finishedAt' in reread,false);
+  assert.equal('durationMs' in reread,false);
+});
+
+test('F1/R1 replay returns the original receipt with the original duration',async t=>{
+  const f=fixture(t),a=await project(f,'Recibo repetido');
+  const first=await f.service.invoke(f.context,'work_create',{requestId:'r1-1c',
+    projectId:a.p,orchestratorId:a.o,title:'Repetido'});
+  const repeated=await f.service.invoke(f.context,'work_create',{requestId:'r1-1c',
+    projectId:a.p,orchestratorId:a.o,title:'Repetido'});
+  assert.deepEqual(repeated,first);
+  assert.equal(repeated.durationMs,first.durationMs);
+  assert.equal(f.store.db.prepare(`SELECT COUNT(*) n FROM lab_command_receipts
+    WHERE request_id=?`).get('r1-1c').n,1);
+});
+
+test('F1/R1 finish on an already finished receipt still conflicts',async t=>{
+  const f=fixture(t),a=await project(f,'Recibo finalizado');
+  const receipt=await f.call('work_create',{requestId:'r1-1d',projectId:a.p,
+    orchestratorId:a.o,title:'Finalizado'});
+  assert.throws(()=>f.service.finish(receipt.commandId,{ok:true}),
+    /orchestrator_command_state_conflict/);
+  const reread=f.service.getReceipt(f.context,receipt.commandId);
+  assert.equal(reread.status,'succeeded');
+  assert.equal(reread.durationMs,receipt.durationMs);
+});
