@@ -32,6 +32,20 @@ function processStartMatches(recorded,creationStamp) {
   return Math.abs(liveMs-recordedMs)<=PROCESS_START_TOLERANCE_MS;
 }
 
+// A lock that names this process itself — the same PID and the same process
+// start — can only have been written by this process. PID recycling cannot
+// produce our own PID while we are alive, and the start stamp rules out a
+// stale lock left by a dead process that once held the number. Recognising
+// self-ownership is a certainty, not a guess, so it needs no PowerShell
+// query — and a transient WMI failure cannot turn a live owner into an
+// unverifiable one. A lock without a start stamp is never treated as
+// self-owned: it may be a legacy stale lock from a recycled PID.
+export function isSelfOwnedLock(existing) {
+  return Number.isSafeInteger(existing?.pid)&&existing.pid===process.pid&&
+    typeof existing.processStartedAt==='string'&&
+    processStartMatches(existing.processStartedAt,ownProcessStartedAt());
+}
+
 // The Node Host command line, matched the way the edition watchdog already
 // matches it: a node process running scripts/start-host.mjs, relative or
 // absolute. The packaged Electron Host is `OrdaX Forge.exe`; a development
@@ -85,6 +99,12 @@ export async function readForgeHostProcessIdentity(pid) {
 // Any doubt throws host_profile_lock_unverifiable instead of guessing.
 async function identifyLockOwner(existing) {
   if(process.platform!=='win32')return 'live';
+  // Self-ownership is certain and needs no external query: the same PID and
+  // the same process start can only be this process. This also keeps a
+  // second acquire in the same process from depending on PowerShell/WMI,
+  // whose transient failure used to surface as host_profile_lock_unverifiable
+  // instead of host_profile_already_running.
+  if(isSelfOwnedLock(existing))return 'live';
   let identity;
   try { identity=await readForgeHostProcessIdentity(existing.pid); }
   catch { throw Error('host_profile_lock_unverifiable'); }
