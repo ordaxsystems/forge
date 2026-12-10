@@ -6,7 +6,7 @@ import fs from 'node:fs/promises';
 import {spawn} from 'node:child_process';
 import {once} from 'node:events';
 import {fileURLToPath} from 'node:url';
-import {acquireHostProfileLock,isForgeHostProcess,readForgeHostProcessIdentity} from '../src/forge-core-profile-lock.mjs';
+import {acquireHostProfileLock,isForgeHostProcess,isSelfOwnedLock,readForgeHostProcessIdentity,readProcessCreationStamp} from '../src/forge-core-profile-lock.mjs';
 import {acquireHostProfileLock as hostLock} from '../host/host-profile-lock.mjs';
 
 async function temporaryProfile(t) {
@@ -73,6 +73,26 @@ test('the Node Host and packaged Electron import the same canonical owner gate',
     assert.ok(source.indexOf('store.close();')<
       source.lastIndexOf('await releaseForgeProfileLock()'),'Core must close before unlocking');
   });
+});
+
+test('isSelfOwnedLock recognises only this process, by PID and start stamp',async t=>{
+  const root=await temporaryProfile(t);
+  const release=await acquireHostProfileLock(root);
+  const lock=JSON.parse(await fs.readFile(path.join(root,'host-process.lock'),'utf8'));
+  // The lock this process just wrote names itself: same PID, same start.
+  assert.equal(isSelfOwnedLock(lock),true);
+  // A stale stamp means a dead process that once held this PID: not self.
+  assert.equal(isSelfOwnedLock({...lock,processStartedAt:new Date(Date.now()-3600000).toISOString()}),false);
+  // A legacy lock without a stamp is never treated as self-owned.
+  const {processStartedAt:_,...legacy}=lock;
+  assert.equal(isSelfOwnedLock(legacy),false);
+  // Another PID is never self-owned, even with our own start stamp.
+  assert.equal(isSelfOwnedLock({...lock,pid:lock.pid+1}),false);
+  // Malformed input stays fail-closed.
+  assert.equal(isSelfOwnedLock(null),false);
+  assert.equal(isSelfOwnedLock({}),false);
+  assert.equal(isSelfOwnedLock({pid:'x',processStartedAt:lock.processStartedAt}),false);
+  await release();
 });
 
 test('same profile cannot be acquired twice and owner releases idempotently',async t=>{
@@ -149,6 +169,16 @@ test('isForgeHostProcess recognises only Forge Host command lines',()=>{
   assert.equal(isForgeHostProcess('"C:\\other\\app\\node_modules\\electron\\dist\\electron.exe" .','C:\\other\\app\\node_modules\\electron\\dist\\electron.exe'),false);
   assert.equal(isForgeHostProcess('',''),false);
   assert.equal(isForgeHostProcess(null,null),false);
+});
+
+test('readProcessCreationStamp describes a real process without WMI',{skip:process.platform!=='win32'},async t=>{
+  const child=spawnSleeper(t);
+  const native=await readProcessCreationStamp(child.pid);
+  assert.equal(typeof native.creationStamp,'string');
+  assert.ok(Math.abs(Date.parse(native.creationStamp)-Date.now())<60000,'creation stamp is recent');
+  assert.match(native.executablePath,/node\.exe$/i);
+  child.kill();
+  await once(child,'exit');
 });
 
 test('readForgeHostProcessIdentity describes a real non-Host process',async t=>{
