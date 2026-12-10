@@ -160,3 +160,55 @@ test('the preview supervisor identifies itself as Forge maintenance without touc
   assert.match(supervisor,/\$env:FORGE_PEN_CLIENT = 'forge-preview-supervisor'/);
   assert.doesNotMatch(supervisor,/chatLabel|claimFile/,'maintenance never relabels or splits the shared claim');
 });
+
+// F1/R1-Forge B: durationMs measured once around service.invoke.
+test('F1/R1 owner action event carries durationMs only when measured',async t=>{
+  const {store,invoke}=fixture(t);
+  const p=(await invoke('project_quick_create',{creationNonce:'r1-2a'})).result;
+  const w=(await invoke('work_create',{projectId:p.projectId,orchestratorId:p.orchestratorId,
+    title:'Com duração'})).result;
+  const measured=recordOwnerAction(store,{operation:'repository_git_status',durationMs:123,
+    args:{projectId:p.projectId,taskId:w.taskId},output:{entries:[]}});
+  assert.equal(measured.durationMs,123);
+  const stored=JSON.parse(store.db.prepare(`SELECT payload FROM events WHERE kind=? AND
+    seq=(SELECT MAX(seq) FROM events WHERE kind=?)`).get(FORGE_OWNER_ACTION_EVENT,
+    FORGE_OWNER_ACTION_EVENT).payload);
+  assert.equal(stored.durationMs,123);
+  const unmeasured=recordOwnerAction(store,{operation:'repository_git_status',
+    args:{projectId:p.projectId,taskId:w.taskId},output:{entries:[]}});
+  assert.equal('durationMs' in unmeasured,false);
+  const invalid=recordOwnerAction(store,{operation:'repository_git_status',durationMs:-5,
+    args:{projectId:p.projectId,taskId:w.taskId},output:{entries:[]}});
+  assert.equal('durationMs' in invalid,false,'negative duration is never persisted');
+});
+
+test('F1/R1 tools/call hands a measured durationMs to afterToolInvoke',async t=>{
+  const {createOrchestratorMcp}=await import('../src/orchestrator-mcp.mjs');
+  const {store}=fixture(t);
+  const context={actorId:'owner',clientId:'local-ui',workspaceSessionId:store.getWorkspaceSession().id};
+  const service=new OrchestratorService({store,authorize:({context:actual})=>actual===context});
+  let captured=null;
+  const mcp=createOrchestratorMcp({service,getContext:()=>context,
+    afterToolInvoke:value=>{captured=value;return value.output;}});
+  const init=await mcp.handle({jsonrpc:'2.0',id:1,method:'initialize',params:{
+    protocolVersion:'2025-11-25',capabilities:{},clientInfo:{name:'f1-test',version:'1'}}});
+  assert.ok(init.result?.protocolVersion);
+  await mcp.handle({jsonrpc:'2.0',method:'notifications/initialized'});
+  const result=await mcp.handle({jsonrpc:'2.0',id:2,method:'tools/call',
+    params:{name:'forge_projects_list',arguments:{}}});
+  assert.equal(result.result?.structuredContent?.projects!==undefined,true);
+  assert.ok(captured,'afterToolInvoke ran');
+  assert.equal(captured.operation,'projects_list');
+  assert.ok(Number.isInteger(captured.durationMs)&&captured.durationMs>=0);
+});
+
+test('F1/R1 loopback error path measures the call and passes it to recordOwnerCall',()=>{
+  // The Host wrapper is not constructible in a unit fixture (needs the full
+  // Host composition); the wiring is asserted by reading host-application.mjs,
+  // as the neighbouring Host-wiring test does. No fixture is invented.
+  const host=readFileSync(new URL('../host/host-application.mjs',import.meta.url),'utf8');
+  assert.match(host,/const callStartedAt=message\?\.method==='tools\/call'\?Date\.now\(\):null;/);
+  assert.match(host,/const durationMs=callStartedAt===null\?null:Math\.max\(0,Date\.now\(\)-callStartedAt\);/);
+  assert.match(host,/recordOwnerCall\(tool\.operation,tool\.name,message\.params\?\.\arguments\?\?\{\},null,\s*String\(text\)\.slice\(0,600\),clientName,durationMs\)/);
+  assert.match(host,/recordOwnerCall\(operation,tool\?\.name\?\?null,args,output,null,clientName,durationMs\)/);
+});
