@@ -997,7 +997,8 @@ export class OrchestratorService {
       return input.taskId;
     }
     if(this.development?.requiresTaskScope?.(input.projectId))
-      throw Error('forge_task_workspace_required');    return null;
+      throw Error('forge_task_workspace_required');
+    return null;
   }
 
   // F4: reserving a Task opens its isolated worktree+branch. The claim is already
@@ -1996,7 +1997,8 @@ export class OrchestratorService {
       // Any outstanding send in this project is relevant: parallel owners can
       // share a repo, and missing/invalid target receipts are fail-closed.
       const unresolved=this.db.prepare(`SELECT COUNT(*) AS total
-        FROM lab_command_receipts        WHERE project_id=? AND operation IN ('work_send','proposal_send')
+        FROM lab_command_receipts
+        WHERE project_id=? AND operation IN ('work_send','proposal_send')
           AND status IN ('running','uncertain')`).get(input.projectId);
       const blockers=[];
       if(owner.status!=='ready')blockers.push('orchestrator_paused');
