@@ -81,7 +81,7 @@ jobs:
           npm run validate --prefix apps/forge/product
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-      - name: Build portable Windows release artifact
+      - name: Build Windows release artifacts (portable + NSIS)
         shell: pwsh
         run: |
           npm run build:win --prefix apps/forge/product
@@ -98,10 +98,12 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           $dist = 'apps/forge/product/dist'
-          $candidates = @(Get-ChildItem -LiteralPath $dist -File -Filter 'OrdaX-Forge-*.exe')
-          if ($candidates.Count -ne 1) { throw 'release_portable_candidate_not_unique' }
-          $file = $candidates[0]
-          if ($file.Name -ne "OrdaX-Forge-$env:RELEASE_VERSION.exe") { throw 'release_portable_name_mismatch' }
+          $portableName = "OrdaX-Forge-$env:RELEASE_VERSION.exe"
+          $setupName = "OrdaX-Forge-$env:RELEASE_VERSION-setup.exe"
+          $portable = Join-Path $dist $portableName
+          $setup = Join-Path $dist $setupName
+          if (-not (Test-Path -LiteralPath $portable)) { throw 'release_portable_missing' }
+          if (-not (Test-Path -LiteralPath $setup)) { throw 'release_setup_missing' }
           $packagedProofFile = Join-Path $dist 'orchestrator-packaged-proof.json'
           if (-not (Test-Path -LiteralPath $packagedProofFile)) { throw 'release_packaged_identity_missing' }
           $packagedProof = Get-Content -LiteralPath $packagedProofFile -Raw | ConvertFrom-Json
@@ -110,7 +112,8 @@ jobs:
               $packagedProof.sourceCommit -ne $env:GITHUB_SHA -or
               $packagedProof.contentDigest -notmatch '^[a-f0-9]{64}$' -or
               $packagedProof.fileCount -lt 30) { throw 'release_packaged_identity_invalid' }
-          $sha = (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+          $portableSha = (Get-FileHash -LiteralPath $portable -Algorithm SHA256).Hash.ToLowerInvariant()
+          $setupSha = (Get-FileHash -LiteralPath $setup -Algorithm SHA256).Hash.ToLowerInvariant()
           $manifest = [ordered]@{
             schema = 'ordax.forge.release.v1'
             version = $env:RELEASE_VERSION
@@ -119,15 +122,18 @@ jobs:
             build_type = 'unsigned_portable'
             workflow_run_id = $env:GITHUB_RUN_ID
             checkout_sha = $env:GITHUB_SHA
-            file = $file.Name
-            sha256 = $sha
+            file = $portableName
+            sha256 = $portableSha
+            setup_file = $setupName
+            setup_sha256 = $setupSha
+            setup_build_type = 'unsigned_nsis'
             app_id = 'br.com.ordax.forge'
             runtime_source_commit = $packagedProof.sourceCommit
             runtime_content_digest = $packagedProof.contentDigest
             packaged_asar_sha256 = $packagedProof.asarSha256
           }
           $manifest | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $dist 'forge-release.json') -Encoding utf8
-          "$sha  $($file.Name)" | Set-Content -LiteralPath (Join-Path $dist 'SHA256SUMS.txt') -Encoding utf8
+          @("$portableSha  $portableName", "$setupSha  $setupName") | Set-Content -LiteralPath (Join-Path $dist 'SHA256SUMS.txt') -Encoding utf8
 
       - name: Create draft GitHub release
         if: github.ref_type == 'tag' || (github.event_name == 'workflow_dispatch' && inputs.create_draft_release == true)
@@ -137,17 +143,19 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           $dist = 'apps/forge/product/dist'
-          $notes = "OrdaX Forge $env:RELEASE_VERSION (alpha) — primeira build distribuida.`n`n" +
-            "Executavel portatil Windows x64, sem assinatura. Sem instalador, sem direitos de admin.`n" +
+          $notes = "OrdaX Forge $env:RELEASE_VERSION (alpha) — build distribuida.`n`n" +
+            "Instalador Windows x64 (recomendado): OrdaX-Forge-$env:RELEASE_VERSION-setup.exe — um clique, por usuário, sem direitos de admin.`n" +
+            "Executavel portatil Windows x64: OrdaX-Forge-$env:RELEASE_VERSION.exe — sem assinatura, sem instalador.`n`n" +
             "Instalacao e upgrade: apps/forge/docs/RELEASE-INSTALL-UPGRADE.md neste repositorio.`n`n" +
             "Confira o download antes de executar:`n" +
-            "Get-FileHash OrdaX-Forge-$env:RELEASE_VERSION.exe -Algorithm SHA256`n" +
+            "Get-FileHash OrdaX-Forge-$env:RELEASE_VERSION-setup.exe -Algorithm SHA256`n" +
             "e compare com SHA256SUMS.txt.`n`n" +
             "Limites conhecidos desta alpha: sem assinatura (o SmartScreen do Windows vai avisar), " +
             "sem atualizacao automatica (baixe a proxima release manualmente), perfil local unico, " +
             "supervisor de modelo e ingresso externo de usuarios seguem desligados."
           gh release create $env:RELEASE_TAG --draft --title "OrdaX Forge $env:RELEASE_VERSION (alpha)" --notes $notes `
             "$dist/OrdaX-Forge-$env:RELEASE_VERSION.exe" `
+            "$dist/OrdaX-Forge-$env:RELEASE_VERSION-setup.exe" `
             "$dist/SHA256SUMS.txt" `
             "$dist/forge-release.json" `
             "$dist/orchestrator-packaged-proof.json"
