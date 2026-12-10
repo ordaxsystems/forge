@@ -188,9 +188,14 @@ export function createOrchestratorMcp({service,getContext,version='0.2.0-alpha.2
             // asks for view:'full'. The App reads the full projection directly.
             const callArgs=tool.operation==='project_activity'&&!Object.hasOwn(args,'view')
               ?{...args,view:'compact'}:args;
+            // F1/R1-B: measure the Forge execution once, around service.invoke
+            // only — not input validation nor JSON-RPC serialization.
+            const callStartedAt=Date.now();
             const invoked=await service.invoke(context,tool.operation,callArgs);
+            const durationMs=Math.max(0,Date.now()-callStartedAt);
             let output=afterToolInvoke
               ?await afterToolInvoke({operation:tool.operation,args,output:invoked,
+                durationMs,
                 // A private host argument, not JSON-RPC params or clientInfo.
                 transportReceipt})
               :invoked;
