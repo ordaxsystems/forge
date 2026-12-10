@@ -11,7 +11,7 @@
 
 ## Contrato de trabalho das IAs (Forge único — F0)
 
-Vale para qualquer agente (GPT/Muse, Claude, Codex) neste repositório. Definido pelo dono no plano "Forge único"; cópia de referência no PC do dono em `C:\Users\ordax\Documents\Forge-Plano\PLANO-FORGE-UNICO.md`. Em conflito com regras mais antigas deste arquivo, a regra mais restritiva vale até o dono decidir.
+Vale para qualquer agente (GPT/Muse, Claude, Codex) neste repositório. Definido pelo dono no plano "Forge único"; fonte versionada em `docs/FORGE-UNICO-CONTRATO.md` neste repositório. Em conflito com regras mais antigas deste arquivo, a regra mais restritiva vale até o dono decidir.
 
 **Antes de começar**
 1. Entrar pelo Forge quando o repositório já for um projeto do Forge (`forge_discover` + handoff). Enquanto não for (até a fase F2), seguir a regra de transição abaixo.
