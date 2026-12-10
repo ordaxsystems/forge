@@ -6,7 +6,7 @@ import fs from 'node:fs/promises';
 import {spawn} from 'node:child_process';
 import {once} from 'node:events';
 import {fileURLToPath} from 'node:url';
-import {acquireHostProfileLock,isForgeHostProcess,isSelfOwnedLock,readForgeHostProcessIdentity} from '../src/forge-core-profile-lock.mjs';
+import {acquireHostProfileLock,isForgeHostProcess,isSelfOwnedLock,readForgeHostProcessIdentity,readProcessCreationStamp} from '../src/forge-core-profile-lock.mjs';
 import {acquireHostProfileLock as hostLock} from '../host/host-profile-lock.mjs';
 
 async function temporaryProfile(t) {
@@ -169,6 +169,16 @@ test('isForgeHostProcess recognises only Forge Host command lines',()=>{
   assert.equal(isForgeHostProcess('"C:\\other\\app\\node_modules\\electron\\dist\\electron.exe" .','C:\\other\\app\\node_modules\\electron\\dist\\electron.exe'),false);
   assert.equal(isForgeHostProcess('',''),false);
   assert.equal(isForgeHostProcess(null,null),false);
+});
+
+test('readProcessCreationStamp describes a real process without WMI',{skip:process.platform!=='win32'},async t=>{
+  const child=spawnSleeper(t);
+  const native=await readProcessCreationStamp(child.pid);
+  assert.equal(typeof native.creationStamp,'string');
+  assert.ok(Math.abs(Date.parse(native.creationStamp)-Date.now())<60000,'creation stamp is recent');
+  assert.match(native.executablePath,/node\.exe$/i);
+  child.kill();
+  await once(child,'exit');
 });
 
 test('readForgeHostProcessIdentity describes a real non-Host process',async t=>{
