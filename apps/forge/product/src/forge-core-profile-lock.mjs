@@ -68,18 +68,78 @@ export function isForgeHostProcess(commandLine,executablePath) {
 // already uses (Get-CimInstance Win32_Process). Returns null when no
 // process has this PID; throws when the identity cannot be determined, so
 // a stale lock is never reclaimed blindly.
-export async function readForgeHostProcessIdentity(pid) {
-  if(process.platform!=='win32')throw Error('forge_core_profile_lock_identity_unsupported');
-  if(!Number.isSafeInteger(pid)||pid<1)throw Error('forge_core_profile_lock_identity_unverifiable');
-  const script=`$p = Get-CimInstance Win32_Process -Filter 'ProcessId=${pid}' -ErrorAction Stop | Select-Object -First 1; if ($null -eq $p) { 'null' } else { [pscustomobject]@{ commandLine = [string]$p.CommandLine; executablePath = [string]$p.ExecutablePath; creationStamp = $p.CreationDate.ToUniversalTime().ToString('o') } | ConvertTo-Json -Compress }`;
-  const output=await new Promise((resolve,reject)=>{
+//
+// A single query can exceed its timeout when PowerShell is cold or the WMI
+// service is slow under load on the runner: the owned-windows job saw the
+// same two cross-process tests fail twice with powershell.exe killed by
+// SIGTERM at 15 s, while the same tests passed on main. The query is
+// therefore retried on execution failure (spawn error, timeout, non-zero
+// exit): a load spike that kills one attempt is usually gone a moment
+// later. The budget stays inside the suite's 90 s per-test timeout:
+// 3 attempts x 20 s + 0.5 s + 1 s backoff = ~61.5 s worst case. A parse or
+// shape failure is not retried — PowerShell exited cleanly with garbage,
+// which is not transient — and the raw execution error still propagates
+// after the last attempt, exactly as before.
+const IDENTITY_QUERY_TIMEOUT_MS=20000;
+const IDENTITY_QUERY_ATTEMPTS=3;
+const IDENTITY_QUERY_BACKOFF_MS=[500,1000];
+
+function runIdentityQuery(script) {
+  return new Promise((resolve,reject)=>{
     execFile('powershell.exe',['-NoProfile','-NonInteractive','-Command',script],
-      {timeout:15000,windowsHide:true,maxBuffer:1024*1024},
+      {timeout:IDENTITY_QUERY_TIMEOUT_MS,windowsHide:true,maxBuffer:1024*1024},
       (error,stdout)=>{
         if(error)reject(error);
         else resolve(stdout);
       });
   });
+}
+
+// WMI-free process start lookup. Get-Process reads the same kernel
+// creation time through native Win32/.NET APIs, so a slow or unavailable
+// WMI service cannot hide a live owner. Returns null when the process
+// cannot be described this way (gone, access denied, PowerShell
+// unavailable): null means "unknown", never a verdict — the caller falls
+// back to the CIM path below. Single attempt, 10 s: the CIM fallback is
+// the retry for this lookup.
+export async function readProcessCreationStamp(pid) {
+  if(process.platform!=='win32')return null;
+  if(!Number.isSafeInteger(pid)||pid<1)return null;
+  const script=`$p = Get-Process -Id ${pid} -ErrorAction Stop; [pscustomobject]@{ creationStamp = $p.StartTime.ToUniversalTime().ToString('o'); executablePath = [string]$p.Path } | ConvertTo-Json -Compress`;
+  let output;
+  try {
+    output=await new Promise((resolve,reject)=>{
+      execFile('powershell.exe',['-NoProfile','-NonInteractive','-Command',script],
+        {timeout:10000,windowsHide:true,maxBuffer:1024*1024},
+        (error,stdout)=>{
+          if(error)reject(error);
+          else resolve(stdout);
+        });
+    });
+  } catch { return null; }
+  const text=String(output??'').trim();
+  if(text===''||text==='null')return null;
+  let parsed;
+  try { parsed=JSON.parse(text); }
+  catch { return null; }
+  if(typeof parsed!=='object'||parsed===null||
+      typeof parsed.creationStamp!=='string'||
+      typeof parsed.executablePath!=='string')return null;
+  return parsed;
+}
+
+export async function readForgeHostProcessIdentity(pid) {
+  if(process.platform!=='win32')throw Error('forge_core_profile_lock_identity_unsupported');
+  if(!Number.isSafeInteger(pid)||pid<1)throw Error('forge_core_profile_lock_identity_unverifiable');
+  const script=`$p = Get-CimInstance Win32_Process -Filter 'ProcessId=${pid}' -ErrorAction Stop | Select-Object -First 1; if ($null -eq $p) { 'null' } else { [pscustomobject]@{ commandLine = [string]$p.CommandLine; executablePath = [string]$p.ExecutablePath; creationStamp = $p.CreationDate.ToUniversalTime().ToString('o') } | ConvertTo-Json -Compress }`;
+  let output;
+  for(let attempt=0;;attempt++) {
+    try { output=await runIdentityQuery(script); break; }
+    catch(error) {
+      if(attempt+1>=IDENTITY_QUERY_ATTEMPTS)throw error;
+      await new Promise(resolve=>setTimeout(resolve,IDENTITY_QUERY_BACKOFF_MS[attempt]??1000));
+    }
+  }
   const text=String(output??'').trim();
   if(text==='null'||text==='')return null;
   let parsed;
@@ -105,6 +165,21 @@ async function identifyLockOwner(existing) {
   // whose transient failure used to surface as host_profile_lock_unverifiable
   // instead of host_profile_already_running.
   if(isSelfOwnedLock(existing))return 'live';
+  if(typeof existing.processStartedAt==='string') {
+    // The creation stamp is the primary identity, and Get-Process reads it
+    // through native Win32 APIs without touching WMI. A slow or
+    // unavailable WMI service therefore cannot turn a live owner into an
+    // unverifiable one, and a stamp mismatch is the same positive
+    // identification of a recycled PID the CIM path already makes. Null
+    // means "unknown" and falls through to the CIM path below; it is never
+    // a verdict on its own.
+    const native=await readProcessCreationStamp(existing.pid);
+    if(native!==null) {
+      if(processStartMatches(existing.processStartedAt,native.creationStamp))return 'live';
+      logOrphan(existing,native,'creation_stamp_mismatch');
+      return 'orphan';
+    }
+  }
   let identity;
   try { identity=await readForgeHostProcessIdentity(existing.pid); }
   catch { throw Error('host_profile_lock_unverifiable'); }
