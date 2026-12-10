@@ -38,12 +38,12 @@ export function createForgeRemoteMcpOwner({
       {repositoryReadPortAvailable:Boolean(service.repositoryReadPort),
        repositoryWritePortAvailable:Boolean(service.repositoryWritePort),
        repositoryProcessPortAvailable:Boolean(service.repositoryProcessPort)}),authorizeFileRead,
-    afterToolInvoke:({operation,args,output,transportReceipt})=>{
+    afterToolInvoke:({operation,args,output,durationMs,transportReceipt})=>{
       try {
         observeMcpToolCall({store,operation,output,ingress:'remote_gateway',
           transportReceipt});
       }catch{}
-      return onMutation({operation,args,output,transportReceipt});
+      return onMutation({operation,args,output,durationMs,transportReceipt});
     }
   });
   let sequence=10_000;
