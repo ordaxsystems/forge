@@ -1,6 +1,6 @@
 # Forge — migração e distribuição
 
-**Conectividade externa atual:** ADR-033 (`ordax-os/docs/DECISIONS.md`) define OrdaX MCP como a única entrada MCP pública para ChatGPT. O catálogo de ferramentas Forge continua pertencendo ao Forge App e é projetado/roteado pela Platform; não publicar um segundo registro Forge MCP. Esta decisão não move Tasks, memória, recibos de domínio ou executor para outro owner.
+**Conectividade externa atual:** ADR-033 (ordax-os/docs/DECISIONS.md) define Forge MCP como a única identidade/entrada MCP pública para ChatGPT no endpoint Platform existente https://mcp.ordax.com.br/mcp, com OAuth. O Worker mantém o slug técnico ordax-mcp. O catálogo de ferramentas Forge continua pertencendo ao Forge App e é projetado/roteado pela Platform; não publicar um segundo servidor ou registro MCP. Esta decisão não move Tasks, memória, recibos de domínio ou executor para outro owner.
 
 Contrato de arquitetura: [ARCHITECTURE.md](ARCHITECTURE.md). Este documento controla somente a transição de ownership, instalações e gates de distribuição. Não é outra fonte de funcionamento.
 
