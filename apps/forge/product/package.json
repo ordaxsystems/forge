@@ -15,7 +15,7 @@
     "start": "node scripts/start-host.mjs",
     "build:worker-preload": "node scripts/build-worker-preload.mjs",
     "start:electron": "npm run build:worker-preload && electron .",
-    "build:win": "electron-builder --win portable",
+    "build:win": "electron-builder --win portable nsis",
     "test:live:ready": "node scripts/live-ui-readiness.cjs",
     "test:live:build-proof": "node scripts/live-ui-build-proof-readonly.cjs",
     "test:live:linked-thread": "node scripts/live-ui-linked-thread-smoke.cjs",
@@ -94,11 +94,29 @@
           "arch": [
             "x64"
           ]
+        },
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
         }
       ],
       "icon": "build/icon.png",
       "artifactName": "OrdaX-Forge-${version}.exe",
       "executableName": "OrdaX Forge"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "artifactName": "OrdaX-Forge-${version}-setup.exe",
+      "installerIcon": "build/installerIcon.ico",
+      "uninstallerIcon": "build/uninstallerIcon.ico",
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "OrdaX Forge",
+      "runAfterFinish": true,
+      "deleteAppDataOnUninstall": false
     },
     "compression": "normal",
     "npmRebuild": true,

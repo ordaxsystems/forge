@@ -43,3 +43,12 @@ export function assertBootstrapVersion(root, manifest) {
   assert.equal(manifest.private, true, 'lab_bootstrap_must_remain_private');
   return product;
 }
+
+export function assertProductPackageVersion(root) {
+  const product = readProductVersion(root);
+  const manifest = JSON.parse(fs.readFileSync(
+    path.join(root, 'product', 'package.json'), 'utf8'
+  ));
+  assert.equal(manifest.version, product.version, 'product_package_version_mismatch');
+  return product;
+}

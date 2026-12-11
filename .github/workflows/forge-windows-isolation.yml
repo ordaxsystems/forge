@@ -236,9 +236,11 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           $dist = 'apps/forge/product/dist'
-          $candidates = @(Get-ChildItem -LiteralPath $dist -File -Filter 'OrdaX-Forge-*.exe')
-          if ($candidates.Count -ne 1) { throw 'e2e_portable_candidate_not_unique' }
-          $file = $candidates[0]
+          $version = (Get-Content -LiteralPath 'apps/forge/product-version.json' -Raw | ConvertFrom-Json).version
+          $portableName = "OrdaX-Forge-$version.exe"
+          $portable = Join-Path $dist $portableName
+          if (-not (Test-Path -LiteralPath $portable -PathType Leaf)) { throw 'e2e_portable_missing' }
+          $file = Get-Item -LiteralPath $portable
           $packagedProofFile = Join-Path $dist 'orchestrator-packaged-proof.json'
           if (-not (Test-Path -LiteralPath $packagedProofFile)) { throw 'w8_packaged_identity_missing' }
           $packagedProof = Get-Content -LiteralPath $packagedProofFile -Raw | ConvertFrom-Json
