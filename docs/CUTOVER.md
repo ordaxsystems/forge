@@ -1,6 +1,6 @@
 # Forge — migração e distribuição
 
-**Conectividade ativa (local-first):** Forge MCP Owner-local é a única interface operacional ativa do App Forge, com SID Windows, loopback e relay stdio; não usa Supabase/OAuth e não inicia gateway remoto. A entrada pública OrdaX MCP/Platform OAuth de ADR-033 fica adiada até o Host, projetos, Tasks, grants, execução e recuperação locais estarem homologados e o dono autorizar logins. Quando reativada, será somente transporte para o mesmo Forge App/Store, nunca um segundo MCP de domínio, banco ou executor.
+**Conectividade canônica:** Forge MCP é um único produto com dois transportes para o mesmo catálogo e a mesma Store. O transporte local Owner-local usa stdio/loopback, SID do Windows e bearer efêmero em RAM; o Host local não cria sessão Product OAuth, não chama Supabase e não inicia gateway remoto. O transporte remoto mantém uma única entrada pública para ChatGPT em `https://mcp.ordax.com.br/mcp`, com OAuth/Platform e projeção tipada do catálogo Forge App. A identidade externa passa a ser Forge MCP sem criar outro Worker, endpoint, Store ou executor. A prontidão remota depende da conectividade do PostgreSQL via Hyperdrive; não contornar OAuth nem os gates de prontidão.
 
 Contrato de arquitetura: [ARCHITECTURE.md](ARCHITECTURE.md). Este documento controla somente a transição de ownership, instalações e gates de distribuição. Não é outra fonte de funcionamento.
 
