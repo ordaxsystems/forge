@@ -1,14 +1,14 @@
-# OrdaX Forge ? standalone owner
+# Forge — App e MCP
 
 Canonical source for Forge App/Core, Forge MCP, Pages, Tasks, executor and packaging. The retired `ordax-apps/forge` tree is historical only and must not be used as a product source.
 
-## Single ChatGPT MCP connection
+## Official MCP interface — local-first stage
 
-- ChatGPT App: `OrdaX MCP` (`@ordax-mcp`), App ID `asdk_app_6ad82c252584819192ac71cf3389e4a6`.
-- Public gateway: `https://mcp.ordax.com.br/mcp`.
-- The remote Forge tool projection is capped at 64 operations. Internal Desktop/Owner operations remain separate and are not published as a second ChatGPT connection.
-- `@forge-mcp` and its old App ID are retired. New requests using that identity fail closed; historical messages remain readable for audit and continuity.
-- A mention or visual selection grants no permission and proves no execution. Native Owner authorization, session binding and durable receipts remain independently required.
+- Product and interface: **Forge App + Forge MCP**, one catalog, one Store and one authority for Projects/Tasks/claims/receipts.
+- Active connection: Owner-local MCP over `127.0.0.1`, with an ephemeral bearer in RAM and the Windows SID as local Owner identity. `scripts/forge-mcp-stdio.mjs` is the supported stdio relay.
+- Start the Host with `--forge-local-only` and `--forge-edition-mcp-approve`. This path does not create Product OAuth sessions, call Supabase or start the remote gateway.
+- Direct ChatGPT public gateway (`OrdaX MCP` / Platform OAuth) is deferred until the local flow is fully working and the Owner authorizes the login phase. It must remain a transport to the same Forge App, never a second Store or executor.
+- The retired `@forge-mcp` App ID remains rejected; do not create a parallel public MCP registration. A mention or visual selection grants no permission and proves no execution. Native Owner authorization, scoped repository grants and durable receipts remain independent.
 
 ## Validation
 

@@ -1,12 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {createHostApplication} from '../host/host-application.mjs';
 import {FORGE_NATIVE_OAUTH_CLIENT_ID} from '../src/forge-product-session.mjs';
-import {readDedicatedForgeProject} from '../src/forge-dedicated-project.mjs';
+import {readDedicatedForgeProject,readUnifiedForgeProjects} from '../src/forge-dedicated-project.mjs';
 import {FORGE_REMOTE_MCP_MAX_TOOLS} from '../src/forge-remote-gateway-client.mjs';
 import {
   FORGE_NODE_REMOTE_MCP_OPERATIONS,FORGE_NODE_NATIVE_REMOTE_MCP_OPERATIONS
@@ -40,6 +41,42 @@ test('standalone Forge Core remains multi-project and does not auto-create OrdaX
   assert.match(local.endpoint,/^http:\/\/127\.0\.0\.1:/);
   await app.stopOwnerLocalMcp();
 });
+test('unified Forge edition starts Owner-local MCP with Windows identity and no OAuth session',{timeout:60000},async t=>{
+  const folder=await fsp.mkdtemp(path.join(os.tmpdir(),'forge-unified-local-owner-'));
+  const userRoot=path.join(folder,'profile'),dataRoot=path.join(userRoot,'data');
+  const repoRoot=path.resolve(product,'../../..');
+  const editionRoot=path.join(repoRoot,'editions');
+  const readEdition=id=>JSON.parse(fs.readFileSync(path.join(editionRoot,id,'edition.json'),'utf8'));
+  let app=null;
+  t.after(async()=>{
+    await app?.stopOwnerLocalMcp().catch(()=>{});
+    await app?.close();
+    await fsp.rm(folder,{recursive:true,force:true,maxRetries:4,retryDelay:100});
+  });
+  app=createHostApplication({productRoot:product,dataRoot,remoteSession:null,
+    edition:readEdition('forge'),
+    unifiedEditions:['acheguese','ordax','tonart'].map(readEdition),
+    editionCheckoutRoot:repoRoot,
+    approveEditionRepositoryRead:true,
+    approveEditionRepositoryWrite:true,
+    approveEditionRepositoryProcess:true,
+    nativeOwner:{userRoot,documentsDirectory:path.join(folder,'Documents'),
+      dedicatedProject:false,approveLocalMcp:true,
+      ownerIdentity:'windows:S-1-5-21-111111111-222222222-333333333-1001'},
+    environment:{}});
+  const projects=readUnifiedForgeProjects(app.store);
+  assert.equal(projects.length,4);
+  assert.ok(app.service.repositoryReadPort);
+  assert.ok(app.service.repositoryWritePort);
+  assert.ok(app.service.repositoryProcessPort);
+  assert.equal(app.remoteGateway,null);
+  const local=await app.startOwnerLocalMcp();
+  assert.match(local.endpoint,/^http:\/\/127\.0\.0\.1:/);
+  assert.equal(typeof local.token,'string');
+  assert.ok(local.token.length>=32);
+  await app.stopOwnerLocalMcp();
+});
+
 test('Native Node MCP exposes bounded per-repository tools, never legacy single-root operations',()=>{
   const operations=FORGE_NODE_NATIVE_REMOTE_MCP_OPERATIONS;
   assert.ok(operations.length<=FORGE_REMOTE_MCP_MAX_TOOLS,'Node native surface must fit the canonical Forge MCP tool limit');

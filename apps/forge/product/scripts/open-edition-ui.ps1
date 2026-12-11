@@ -260,7 +260,8 @@ if ($ownerAuthorizationRequested) {
 if ($null -eq $origin) {
   if ($NoHostStart.IsPresent) { throw 'forge_edition_host_not_running' }
   $argv = @('scripts/start-host.mjs',
-    '--forge-owner-core', '--forge-owner-core-approved', $expectedEditionArg)
+    '--forge-owner-core', '--forge-owner-core-approved', '--forge-local-only',
+    '--forge-edition-mcp-approve', $expectedEditionArg)
   if ($RepositoryRoot -ne '') {
     # Quote the selected path as one Windows argv item, including spaces.
     $argv += '--forge-edition-repository-root="' + $RepositoryRoot + '"'

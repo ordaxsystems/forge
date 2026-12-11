@@ -18,6 +18,7 @@ const gitOptions=()=>({encoding:'utf8',timeout:12000,maxBuffer:4096,windowsHide:
 const PROJECT=/^project_[A-Za-z0-9-]{1,100}$/;
 const SHA=/^[a-f0-9]{40}$/;
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const WINDOWS_OWNER_IDENTITY=/^windows:S-\d-(?:\d+-){1,14}\d+$/i;
 const same=sameForgePhysicalPath;
 const within=(parent,child)=>{
   const normalizedParent=process.platform==='win32'?normalizeForgeWindowsPath(parent):parent;
@@ -31,13 +32,16 @@ const identityOf=root=>{
 };
 
 export class ForgeLocalRepositoryOwnerBindings {
-  constructor({store,ownerTrust,repositoryCatalog,session,
+  constructor({store,ownerTrust,repositoryCatalog,session=null,ownerIdentity=null,
     forbiddenRoots=[],git=execFileSync,clock=Date.now}={}){
+    const localIdentity=typeof ownerIdentity==='string'&&WINDOWS_OWNER_IDENTITY.test(ownerIdentity);
+    const remoteIdentity=session!==null&&typeof session?.status==='function'&&
+      typeof ownerTrust?.remoteOwnerIdentity==='function';
     if(!store?.db||typeof store.getWorkspaceSession!=='function'||
       typeof ownerTrust?.isAppTrusted!=='function'||
-      typeof ownerTrust?.remoteOwnerIdentity!=='function'||
       typeof repositoryCatalog?.read!=='function'||
-      typeof session?.status!=='function'||
+      (localIdentity===remoteIdentity)||
+      (ownerIdentity!==null&&!localIdentity)||
       !Array.isArray(forbiddenRoots)||typeof git!=='function'||
       typeof clock!=='function')
       throw Error('forge_local_repository_owner_ports_required');
@@ -46,12 +50,19 @@ export class ForgeLocalRepositoryOwnerBindings {
     this.trust=ownerTrust;
     this.catalog=repositoryCatalog;
     this.session=session;
+    this.ownerIdentity=localIdentity?ownerIdentity:null;
     this.git=git;
     this.gitAsync=git===execFileSync?async (...args)=>(await execFileAsync(...args)).stdout:git;
     this.clock=clock;
     this.forbidden=forbiddenRoots.filter(p=>typeof p==='string'&&path.isAbsolute(p))
       .map(p=>path.resolve(p));
-    this.db.exec('CREATE TABLE IF NOT EXISTS forge_local_repository_roots (project_id TEXT NOT NULL REFERENCES lab_projects(id) ON DELETE CASCADE, workspace_session_id TEXT NOT NULL REFERENCES workspace_sessions(id), repository TEXT NOT NULL, canonical_root TEXT NOT NULL COLLATE NOCASE UNIQUE, physical_identity TEXT NOT NULL, owner_subject_id TEXT NOT NULL, approved_at TEXT NOT NULL, PRIMARY KEY(project_id,repository))');
+    this.db.exec('CREATE TABLE IF NOT EXISTS forge_local_repository_roots (project_id TEXT NOT NULL REFERENCES lab_projects(id) ON DELETE CASCADE, workspace_session_id TEXT NOT NULL REFERENCES workspace_sessions(id), repository TEXT NOT NULL, canonical_root TEXT NOT NULL COLLATE NOCASE UNIQUE, physical_identity TEXT NOT NULL, owner_identity TEXT NOT NULL, approved_at TEXT NOT NULL, PRIMARY KEY(project_id,repository))');
+    let columns=this.db.prepare('PRAGMA table_info(forge_local_repository_roots)').all().map(column=>column.name);
+    if(columns.includes('owner_subject_id')&&!columns.includes('owner_identity')){
+      this.db.exec('ALTER TABLE forge_local_repository_roots RENAME COLUMN owner_subject_id TO owner_identity');
+      columns=this.db.prepare('PRAGMA table_info(forge_local_repository_roots)').all().map(column=>column.name);
+    }
+    if(!columns.includes('owner_identity'))throw Error('forge_local_repository_identity_schema_invalid');
     // Same consent table. Existing READ grants remain READ-ONLY.
     if(!this.db.prepare('PRAGMA table_info(forge_local_repository_roots)').all()
       .some(column=>column.name==='write_approved_at'))
@@ -59,6 +70,32 @@ export class ForgeLocalRepositoryOwnerBindings {
     if(!this.db.prepare('PRAGMA table_info(forge_local_repository_roots)').all()
       .some(column=>column.name==='process_approved_at'))
       this.db.exec('ALTER TABLE forge_local_repository_roots ADD COLUMN process_approved_at TEXT');
+    if(this.ownerIdentity!==null)this.migrateExistingOwnerIdentity();
+  }
+  migrateExistingOwnerIdentity(){
+    const session=this.store.getWorkspaceSession();
+    const projectId=readDedicatedForgeProject(this.store)?.projectId;
+    if(session?.status!=='active'||!projectId||!this.trust.isAppTrusted())return 0;
+    const catalog=this.catalog.read();
+    if(catalog?.available!==true||catalog.checkedOrigin!==true)return 0;
+    const rows=this.db.prepare(`SELECT repository,canonical_root AS root,
+      physical_identity AS identity,owner_identity AS ownerIdentity
+      FROM forge_local_repository_roots WHERE project_id=? AND workspace_session_id=?
+      AND owner_identity<>?`).all(projectId,session.id,this.ownerIdentity);
+    let migrated=0;
+    for(const row of rows){
+      if(!catalog.repositories?.some(item=>item.repo===row.repository))continue;
+      try{
+        const current=this.verifiedRoot(row.repository,row.root);
+        if(current.identity!==row.identity)continue;
+        migrated+=this.db.prepare(`UPDATE forge_local_repository_roots SET owner_identity=?
+          WHERE project_id=? AND workspace_session_id=? AND repository=?
+          AND owner_identity=? AND physical_identity=?`)
+          .run(this.ownerIdentity,projectId,session.id,row.repository,
+            row.ownerIdentity,row.identity).changes;
+      }catch{}
+    }
+    return migrated;
   }
   owner(projectId,repository){return this.ownerFromCatalog(projectId,repository,this.catalog.read());}
   async ownerForRequest(projectId,repository){
@@ -73,15 +110,20 @@ export class ForgeLocalRepositoryOwnerBindings {
     if(catalog?.available!==true||catalog.checkedOrigin!==true||
        !catalog.repositories?.some(x=>x.repo===repository))
       throw forgeCatalogUnavailableError(catalog,'forge_local_repository_catalog_unverified');
+    if(this.ownerIdentity!==null){
+      if(!this.trust.isAppTrusted())
+        throw Error('forge_local_repository_owner_app_approval_required');
+      return {sessionId:ws.id,ownerIdentity:this.ownerIdentity};
+    }
     const state=this.session.status();
-    if(!this.trust.isAppTrusted()||state?.connected!==true||
-       state.mode!=='oauth'||state.clientId!==FORGE_NATIVE_OAUTH_CLIENT_ID)
+    if(!this.trust.isAppTrusted()||state?.connected!==true||state.mode!=='oauth'||
+       state.clientId!==FORGE_NATIVE_OAUTH_CLIENT_ID)
       throw Error('forge_local_repository_owner_oauth_required');
     const owner=this.trust.remoteOwnerIdentity();
     if(!owner||!UUID.test(owner.subjectId)||
        owner.issuer!=='https://jhfphsjptrpmtnzkpwud.supabase.co/auth/v1')
       throw Error('forge_local_repository_owner_identity_required');
-    return {sessionId:ws.id,ownerSubjectId:owner.subjectId.toLowerCase()};
+    return {sessionId:ws.id,ownerIdentity:owner.subjectId.toLowerCase()};
   }
   checkedPhysicalRoot(selectedRoot,access='read'){
     if(!['read','write','process'].includes(access))
@@ -123,8 +165,8 @@ export class ForgeLocalRepositoryOwnerBindings {
   status({projectId,repository}={}){
     try{
       const owner=this.owner(projectId,repository);
-      const row=this.db.prepare('SELECT canonical_root AS root,physical_identity AS identity,write_approved_at AS writeApprovedAt,process_approved_at AS processApprovedAt FROM forge_local_repository_roots WHERE project_id=? AND workspace_session_id=? AND repository=? AND owner_subject_id=?')
-        .get(projectId,owner.sessionId,repository,owner.ownerSubjectId);
+      const row=this.db.prepare('SELECT canonical_root AS root,physical_identity AS identity,write_approved_at AS writeApprovedAt,process_approved_at AS processApprovedAt FROM forge_local_repository_roots WHERE project_id=? AND workspace_session_id=? AND repository=? AND owner_identity=?')
+        .get(projectId,owner.sessionId,repository,owner.ownerIdentity);
       if(!row)return {projectId,repository,configured:false,verified:false,
         reason:'forge_local_repository_owner_binding_required'};
       try{
@@ -156,9 +198,9 @@ export class ForgeLocalRepositoryOwnerBindings {
     const conflicting=this.db.prepare('SELECT canonical_root AS root FROM forge_local_repository_roots')
       .all().some(row=>within(row.root,proof.root)||within(proof.root,row.root));
     if(conflicting)throw Error('forge_local_repository_overlap_denied');
-    this.db.prepare('INSERT INTO forge_local_repository_roots (project_id,workspace_session_id,repository,canonical_root,physical_identity,owner_subject_id,approved_at) VALUES(?,?,?,?,?,?,?)')
+    this.db.prepare('INSERT INTO forge_local_repository_roots (project_id,workspace_session_id,repository,canonical_root,physical_identity,owner_identity,approved_at) VALUES(?,?,?,?,?,?,?)')
       .run(projectId,owner.sessionId,repository,proof.root,proof.identity,
-        owner.ownerSubjectId,new Date(this.clock()).toISOString());
+        owner.ownerIdentity,new Date(this.clock()).toISOString());
     return {schema:'ordax.forge.local-owner-repository/1',
       projectId,repository,configured:true,originVerified:true,
       rootIdentityVerified:true,readGranted:true,writeGranted:false,processGranted:false,
@@ -168,50 +210,50 @@ export class ForgeLocalRepositoryOwnerBindings {
   // confirmation. A prior read/root approval never escalates automatically.
   approveWrite({projectId,repository}={}) {
     const owner=this.owner(projectId,repository);
-    const row=this.db.prepare('SELECT canonical_root AS root,physical_identity AS identity,write_approved_at AS approvedAt FROM forge_local_repository_roots WHERE project_id=? AND workspace_session_id=? AND repository=? AND owner_subject_id=?')
-      .get(projectId,owner.sessionId,repository,owner.ownerSubjectId);
+    const row=this.db.prepare('SELECT canonical_root AS root,physical_identity AS identity,write_approved_at AS approvedAt FROM forge_local_repository_roots WHERE project_id=? AND workspace_session_id=? AND repository=? AND owner_identity=?')
+      .get(projectId,owner.sessionId,repository,owner.ownerIdentity);
     if(!row)throw Error('forge_local_repository_owner_binding_required');
     const current=this.verifiedRoot(repository,row.root);
     if(current.identity!==row.identity)
       throw Error('forge_local_repository_physical_identity_changed');
     if(row.approvedAt)return {projectId,repository,writeGranted:true,unchanged:true};
-    const changed=this.db.prepare('UPDATE forge_local_repository_roots SET write_approved_at=? WHERE project_id=? AND workspace_session_id=? AND repository=? AND owner_subject_id=? AND physical_identity=? AND write_approved_at IS NULL')
+    const changed=this.db.prepare('UPDATE forge_local_repository_roots SET write_approved_at=? WHERE project_id=? AND workspace_session_id=? AND repository=? AND owner_identity=? AND physical_identity=? AND write_approved_at IS NULL')
       .run(new Date(this.clock()).toISOString(),projectId,owner.sessionId,
-        repository,owner.ownerSubjectId,row.identity).changes;
+        repository,owner.ownerIdentity,row.identity).changes;
     if(changed!==1)throw Error('forge_local_repository_write_authorization_conflict');
     return {projectId,repository,writeGranted:true,headSha:current.head};
   }
   revokeWrite({projectId,repository}={}) {
     const owner=this.owner(projectId,repository);
-    const changed=this.db.prepare('UPDATE forge_local_repository_roots SET write_approved_at=NULL WHERE project_id=? AND workspace_session_id=? AND repository=? AND owner_subject_id=? AND write_approved_at IS NOT NULL')
-      .run(projectId,owner.sessionId,repository,owner.ownerSubjectId).changes;
+    const changed=this.db.prepare('UPDATE forge_local_repository_roots SET write_approved_at=NULL WHERE project_id=? AND workspace_session_id=? AND repository=? AND owner_identity=? AND write_approved_at IS NOT NULL')
+      .run(projectId,owner.sessionId,repository,owner.ownerIdentity).changes;
     return {projectId,repository,writeRevoked:changed===1};
   }
   // Full user-process execution is never implicitly granted by file WRITE.
   approveProcess({projectId,repository}={}){
     const owner=this.owner(projectId,repository);
-    const row=this.db.prepare('SELECT canonical_root AS root,physical_identity AS identity,process_approved_at AS approvedAt FROM forge_local_repository_roots WHERE project_id=? AND workspace_session_id=? AND repository=? AND owner_subject_id=?')
-      .get(projectId,owner.sessionId,repository,owner.ownerSubjectId);
+    const row=this.db.prepare('SELECT canonical_root AS root,physical_identity AS identity,process_approved_at AS approvedAt FROM forge_local_repository_roots WHERE project_id=? AND workspace_session_id=? AND repository=? AND owner_identity=?')
+      .get(projectId,owner.sessionId,repository,owner.ownerIdentity);
     if(!row)throw Error('forge_local_repository_owner_binding_required');
     const current=this.verifiedRoot(repository,row.root);
     if(current.identity!==row.identity)throw Error('forge_local_repository_physical_identity_changed');
     if(row.approvedAt)return {projectId,repository,processGranted:true,unchanged:true};
-    const changed=this.db.prepare('UPDATE forge_local_repository_roots SET process_approved_at=? WHERE project_id=? AND workspace_session_id=? AND repository=? AND owner_subject_id=? AND physical_identity=? AND process_approved_at IS NULL')
+    const changed=this.db.prepare('UPDATE forge_local_repository_roots SET process_approved_at=? WHERE project_id=? AND workspace_session_id=? AND repository=? AND owner_identity=? AND physical_identity=? AND process_approved_at IS NULL')
       .run(new Date(this.clock()).toISOString(),projectId,owner.sessionId,
-        repository,owner.ownerSubjectId,row.identity).changes;
+        repository,owner.ownerIdentity,row.identity).changes;
     if(changed!==1)throw Error('forge_local_repository_process_authorization_conflict');
     return {projectId,repository,processGranted:true,headSha:current.head};
   }
   revokeProcess({projectId,repository}={}){
     const owner=this.owner(projectId,repository);
-    const changed=this.db.prepare('UPDATE forge_local_repository_roots SET process_approved_at=NULL WHERE project_id=? AND workspace_session_id=? AND repository=? AND owner_subject_id=? AND process_approved_at IS NOT NULL')
-      .run(projectId,owner.sessionId,repository,owner.ownerSubjectId).changes;
+    const changed=this.db.prepare('UPDATE forge_local_repository_roots SET process_approved_at=NULL WHERE project_id=? AND workspace_session_id=? AND repository=? AND owner_identity=? AND process_approved_at IS NOT NULL')
+      .run(projectId,owner.sessionId,repository,owner.ownerIdentity).changes;
     return {projectId,repository,processRevoked:changed===1};
   }
   revoke({projectId,repository}={}){
     const owner=this.owner(projectId,repository);
-    const changed=this.db.prepare('DELETE FROM forge_local_repository_roots WHERE project_id=? AND workspace_session_id=? AND repository=? AND owner_subject_id=?')
-      .run(projectId,owner.sessionId,repository,owner.ownerSubjectId).changes;
+    const changed=this.db.prepare('DELETE FROM forge_local_repository_roots WHERE project_id=? AND workspace_session_id=? AND repository=? AND owner_identity=?')
+      .run(projectId,owner.sessionId,repository,owner.ownerIdentity).changes;
     return {projectId,repository,revoked:changed===1};
   }
   // Evaluate at native Host startup. A port is not advertised merely because
@@ -223,7 +265,7 @@ export class ForgeLocalRepositoryOwnerBindings {
       const ws=this.store.getWorkspaceSession();
       if(ws?.status!=='active')return false;
       const rows=this.db.prepare(
-        'SELECT repository,canonical_root AS root,physical_identity AS identity,owner_subject_id AS ownerSubjectId,write_approved_at AS writeApprovedAt,process_approved_at AS processApprovedAt FROM forge_local_repository_roots WHERE project_id=? AND workspace_session_id=?'
+        'SELECT repository,canonical_root AS root,physical_identity AS identity,owner_identity AS ownerIdentity,write_approved_at AS writeApprovedAt,process_approved_at AS processApprovedAt FROM forge_local_repository_roots WHERE project_id=? AND workspace_session_id=?'
       ).all(projectId,ws.id);
       for(const row of rows){
         if(access==='write'&&(!Number.isFinite(Date.parse(row.writeApprovedAt||''))||
@@ -232,7 +274,7 @@ export class ForgeLocalRepositoryOwnerBindings {
           Date.parse(row.processApprovedAt)>this.clock()))continue;
         try{
           const verified=this.owner(projectId,row.repository);
-          if(verified.ownerSubjectId!==row.ownerSubjectId)continue;
+          if(verified.ownerIdentity!==row.ownerIdentity)continue;
           const current=this.verifiedRoot(row.repository,row.root,access);
           if(current.identity===row.identity)return true;
         }catch{}
@@ -243,8 +285,8 @@ export class ForgeLocalRepositoryOwnerBindings {
   async resolve({projectId,taskId,repository,access}={}){
     if(!['read','write','process'].includes(access))throw Error('forge_local_repository_access_denied');
     const owner=await this.ownerForRequest(projectId,repository);
-    const row=this.db.prepare('SELECT canonical_root AS root,physical_identity AS identity,write_approved_at AS writeApprovedAt,process_approved_at AS processApprovedAt FROM forge_local_repository_roots WHERE project_id=? AND workspace_session_id=? AND repository=? AND owner_subject_id=?')
-      .get(projectId,owner.sessionId,repository,owner.ownerSubjectId);
+    const row=this.db.prepare('SELECT canonical_root AS root,physical_identity AS identity,write_approved_at AS writeApprovedAt,process_approved_at AS processApprovedAt FROM forge_local_repository_roots WHERE project_id=? AND workspace_session_id=? AND repository=? AND owner_identity=?')
+      .get(projectId,owner.sessionId,repository,owner.ownerIdentity);
     if(!row)throw Error('forge_local_repository_owner_binding_required');
     if(access==='write'&&(!Number.isFinite(Date.parse(row.writeApprovedAt||''))||
        Date.parse(row.writeApprovedAt)>this.clock()))
@@ -256,9 +298,9 @@ export class ForgeLocalRepositoryOwnerBindings {
     if(current.identity!==row.identity)throw Error('forge_local_repository_physical_identity_changed');
     // Async Git must not mint a grant if Owner consent changed while waiting.
     const freshOwner=await this.ownerForRequest(projectId,repository);
-    const fresh=this.db.prepare('SELECT canonical_root AS root,physical_identity AS identity,write_approved_at AS writeApprovedAt,process_approved_at AS processApprovedAt FROM forge_local_repository_roots WHERE project_id=? AND workspace_session_id=? AND repository=? AND owner_subject_id=?')
-      .get(projectId,freshOwner.sessionId,repository,freshOwner.ownerSubjectId);
-    if(freshOwner.sessionId!==owner.sessionId||freshOwner.ownerSubjectId!==owner.ownerSubjectId||!fresh||!same(fresh.root,row.root)||fresh.identity!==row.identity||fresh.writeApprovedAt!==row.writeApprovedAt||fresh.processApprovedAt!==row.processApprovedAt)
+    const fresh=this.db.prepare('SELECT canonical_root AS root,physical_identity AS identity,write_approved_at AS writeApprovedAt,process_approved_at AS processApprovedAt FROM forge_local_repository_roots WHERE project_id=? AND workspace_session_id=? AND repository=? AND owner_identity=?')
+      .get(projectId,freshOwner.sessionId,repository,freshOwner.ownerIdentity);
+    if(freshOwner.sessionId!==owner.sessionId||freshOwner.ownerIdentity!==owner.ownerIdentity||!fresh||!same(fresh.root,row.root)||fresh.identity!==row.identity||fresh.writeApprovedAt!==row.writeApprovedAt||fresh.processApprovedAt!==row.processApprovedAt)
       throw Error('forge_local_repository_owner_binding_changed');
     const now=this.clock();
     return {projectId,taskId,repository,authority:'forge_native_owner',
@@ -271,7 +313,7 @@ export class ForgeLocalRepositoryOwnerBindings {
           'ordax.forge.owner-repository-read-attestation/1',
         source:'forge_native_local_owner',forgeClientId:FORGE_NATIVE_OAUTH_CLIENT_ID,
         projectId,taskId,repository,ownerConfirmed:true,ownerIdentityBound:true,
-        ownerSubjectId:owner.ownerSubjectId,
+        ownerIdentity:owner.ownerIdentity,
         localHostVerified:true,deviceBindingAttested:false,
         repositoryReadGranted:access==='read',
         repositoryWriteGranted:access==='write',

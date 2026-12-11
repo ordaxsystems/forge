@@ -65,6 +65,47 @@ async function fixture(t){
     catalog,trust,session,roots,setConnected(value){connected=value}};
 }
 
+test('Windows local Owner identity authorizes the Forge repository without OAuth or Supabase',async t=>{
+  const f=await fixture(t),projectId=f.scope.projectId;
+  const ownerIdentity='windows:S-1-5-21-111111111-222222222-333333333-1001';
+  f.trust.trustApp({expectedScopeHash:f.trust.appScopeHash()});
+  const local=new ForgeLocalRepositoryOwnerBindings({
+    store:f.store,ownerTrust:f.trust,repositoryCatalog:f.catalog,ownerIdentity});
+  local.bindSelected({projectId,repository:REPO,selectedRoot:f.root});
+  assert.equal(local.status({projectId,repository:REPO}).readGranted,true);
+  assert.equal(local.status({projectId,repository:REPO}).writeGranted,false);
+  local.approveWrite({projectId,repository:REPO});
+  local.approveProcess({projectId,repository:REPO});
+  const read=await local.resolve({projectId,taskId:f.taskId,repository:REPO,access:'read'});
+  const write=await local.resolve({projectId,taskId:f.taskId,repository:REPO,access:'write'});
+  const process=await local.resolve({projectId,taskId:f.taskId,repository:REPO,access:'process'});
+  assert.equal(read.root,f.root);
+  assert.equal(write.root,f.root);
+  assert.equal(process.root,f.root);
+  assert.equal(local.hasApprovedRoot(projectId,{access:'process'}),true);
+});
+
+test('local Owner migration renames old identity column and preserves only verified scoped grants',async t=>{
+  const f=await fixture(t),projectId=f.scope.projectId;
+  const ownerIdentity='windows:S-1-5-21-111111111-222222222-333333333-1001';
+  f.trust.trustApp({expectedScopeHash:f.trust.appScopeHash()});
+  f.trust.bindRemoteOwnerIdentity({subjectId:SUBJECT,issuer:ISSUER});
+  f.roots.bindSelected({projectId,repository:REPO,selectedRoot:f.root});
+  f.roots.approveWrite({projectId,repository:REPO});
+  f.roots.approveProcess({projectId,repository:REPO});
+  f.store.db.exec('ALTER TABLE forge_local_repository_roots RENAME COLUMN owner_identity TO owner_subject_id');
+  const migrated=new ForgeLocalRepositoryOwnerBindings({
+    store:f.store,ownerTrust:f.trust,repositoryCatalog:f.catalog,ownerIdentity});
+  const columns=f.store.db.prepare('PRAGMA table_info(forge_local_repository_roots)').all().map(x=>x.name);
+  assert.ok(columns.includes('owner_identity'));
+  assert.equal(columns.includes('owner_subject_id'),false);
+  const status=migrated.status({projectId,repository:REPO});
+  assert.equal(status.readGranted,true);
+  assert.equal(status.writeGranted,true);
+  assert.equal(status.processGranted,true);
+  assert.equal(migrated.hasApprovedRoot(projectId,{access:'process'}),true);
+});
+
 test('unapproved local paths remain invisible and OAuth alone does not grant a repo',async t=>{
   const f=await fixture(t);
   const args={projectId:f.scope.projectId,repository:REPO,selectedRoot:f.root};

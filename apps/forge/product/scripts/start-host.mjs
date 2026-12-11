@@ -4,7 +4,8 @@ import {fileURLToPath} from 'node:url';
 import {createHostApplication} from '../host/host-application.mjs';
 import {PRODUCT_NAME} from '../src/product-brand.mjs';
 import {acquireHostProfileLock} from '../host/host-profile-lock.mjs';
-import {resolveForgeNodeHostMode,resolveForgeNodeOwnerDocumentsDirectory} from '../host/host-owner-mode.mjs';
+import {resolveForgeNodeHostMode,resolveForgeNodeOwnerDocumentsDirectory,
+  resolveForgeNodeOwnerIdentity} from '../host/host-owner-mode.mjs';
 import {createForgeWindowsSafeStorage} from '../src/forge-windows-safe-storage.mjs';
 import {createForgeProductSession,FORGE_NATIVE_OAUTH_CLIENT_ID} from '../src/forge-product-session.mjs';
 import {ForgeMcpOwnerTrust} from '../src/forge-mcp-owner-trust.mjs';
@@ -16,13 +17,13 @@ if(process.versions.electron)throw Error('node_host_must_not_run_inside_electron
 const productRoot=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 const mode=resolveForgeNodeHostMode({productRoot});
 const {dataRoot}=mode;
-// The Node Core reads the SAME Windows Chromium DPAPI profile as Electron;
-// no bearer passes through environment, argv, UI IPC or a second credential DB.
-const remoteSession=mode.owner?createForgeProductSession({
+// Remote gateway mode reuses Electron's Windows Chromium DPAPI profile.
+// Local-only Owner mode deliberately skips Product login and uses the Windows SID.
+const remoteSession=mode.owner&&!mode.localOnly?createForgeProductSession({
   userRoot:mode.credentialRoot,
   safeStorage:createForgeWindowsSafeStorage({userRoot:mode.credentialRoot})
 }):null;
-if(mode.owner){
+if(mode.owner&&!mode.localOnly){
   // The same Windows profile can be temporarily unavailable while DPAPI
   // starts. Retry only storage availability, never missing/invalid identity.
   let state=remoteSession.status();
@@ -43,6 +44,9 @@ if(mode.owner){
     throw Error('forge_node_owner_session_not_ready');
   startupStage('owner_session_ready');
 }
+// Local-only Owner mode is bound to the interactive Windows account, not a
+// Product login. The SID is resolved by the native launcher process itself.
+const ownerIdentity=mode.localOnly?resolveForgeNodeOwnerIdentity():null;
 // Acquire the single on-disk profile lock BEFORE creating the SQLite Store.
 const releaseLock=await acquireHostProfileLock(dataRoot);
 startupStage('profile_lock_acquired');
@@ -79,12 +83,16 @@ try {
     approveEditionRepositoryProcess:mode.approveEditionRepositoryProcess??false,
     revokeEditionRepositoryWrite:mode.revokeEditionRepositoryWrite??false,
     revokeEditionRepositoryProcess:mode.revokeEditionRepositoryProcess??false,
-    nativeOwner:mode.owner&&mode.edition===null?{userRoot:mode.userRoot,dedicatedProject:false,approveLocalMcp:true,
-      documentsDirectory:resolveForgeNodeOwnerDocumentsDirectory()}:null});
+    nativeOwner:mode.owner&&(mode.edition===null||mode.localOnly)?{
+      userRoot:mode.userRoot,dedicatedProject:false,
+      approveLocalMcp:mode.edition===null||mode.approveEditionMcp,
+      ownerIdentity,
+      documentsDirectory:resolveForgeNodeOwnerDocumentsDirectory()
+    }:null});
   startupStage('host_application_create_completed');
   // An explicit native Owner launch flag is the ONLY path to grant this
   // edition's SQLite-only MCP access. Identity alone does not imply consent.
-  if(mode.owner&&mode.edition&&mode.approveEditionRemoteMcp){
+  if(mode.owner&&mode.edition&&mode.approveEditionMcp&&!mode.localOnly){
     const trust=new ForgeMcpOwnerTrust({
       store:application.store,appIdentity:mode.userRoot,
       scopeSignature:projectId=>'app-private:'+projectId
@@ -107,16 +115,18 @@ try {
   process.stdout.write(`ORDAX_HOST_BROWSER_URL=${url}\n`);
   process.stdout.write(`ORDAX_HOST_BROWSER_PORT=${port}\n`);
   if(usedFallback)process.stderr.write(`ORDAX_HOST_BROWSER_PORT_FALLBACK=${preferredPort}->${port}\n`);
-  process.stdout.write(`${PRODUCT_NAME} Node host iniciado. Core único; gateway remoto: ${mode.owner?'reconectando':'desativado'}. Nenhum executor GPT no App.\n`);
+  process.stdout.write(`${PRODUCT_NAME} Node host iniciado. Core único; gateway remoto: ${remoteSession===null?'desativado':'reconectando'}. Nenhum executor GPT no App.\n`);
   process.once('SIGINT',()=>{void shutdown().finally(()=>process.exit(0));});
   process.once('SIGTERM',()=>{void shutdown().finally(()=>process.exit(0));});
-  if(mode.owner){
+  if(remoteSession!==null){
     void application.startRemoteGateway().catch(error=>{
       const reason=String(error?.message||'forge_remote_gateway_start_failed');
       const code=/^[a-z][a-z0-9_]{1,119}$/i.test(reason)
         ?reason:'forge_remote_gateway_start_failed';
       process.stderr.write(`FORGE_REMOTE_GATEWAY_START_DEFERRED=${code}\n`);
     });
+  }
+  if(mode.owner){
     // Owner-local Forge MCP: every action the Owner's local agent takes goes
     // through this Forge and is recorded on the Task, like the GPT gateway.
     try{

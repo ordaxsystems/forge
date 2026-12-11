@@ -7,6 +7,7 @@ import {resolveHostProfileRoot} from './host-profile-lock.mjs';
 import {resolveEdition} from '../src/forge-edition-config.mjs';
 
 const OWNER='--forge-owner-core',APPROVED='--forge-owner-core-approved';
+const LOCAL_ONLY='--forge-local-only';
 const EDITION_APPROVAL='--forge-edition-mcp-approve';
 const REPO_PREFIX='--forge-edition-repository-root=';
 const REPO_READ_APPROVAL='--forge-edition-repository-read-approve';
@@ -45,6 +46,17 @@ export function resolveForgeNodeOwnerDocumentsDirectory({
   return root;
 }
 
+export function resolveForgeNodeOwnerIdentity({platform=process.platform,run=spawnSync}={}){
+  if(platform!=='win32')throw Error('forge_node_owner_identity_windows_required');
+  const result=run('whoami.exe',['/user','/fo','csv','/nh'],
+    {windowsHide:true,timeout:10000,encoding:'utf8',maxBuffer:4096,
+      stdio:['ignore','pipe','pipe']});
+  const matches=String(result?.stdout||'').match(/S-1-(?:5-21|12-1)-\d+(?:-\d+){2,14}/gi)||[];
+  if(result?.status!==0||result?.error||matches.length!==1)
+    throw Error('forge_node_owner_identity_unavailable');
+  return 'windows:'+matches[0].toLowerCase();
+}
+
 export function resolveForgeNodeHostMode({
   argv=process.argv,environment=process.env,productRoot,platform=process.platform
 }={}){
@@ -52,7 +64,9 @@ export function resolveForgeNodeHostMode({
     throw Error('forge_node_host_mode_invalid');
   const selected=argv.filter(arg=>arg===OWNER).length;
   const approved=argv.filter(arg=>arg===APPROVED).length;
+  const localOnly=argv.filter(arg=>arg===LOCAL_ONLY).length;
   const editionApproval=argv.filter(arg=>arg===EDITION_APPROVAL).length;
+  if(localOnly>1)throw Error('forge_node_local_mode_ambiguous');
   if(editionApproval>1)throw Error('forge_edition_mcp_approval_ambiguous');
   const editions=argv.filter(arg=>typeof arg==='string'&&arg.startsWith('--forge-edition='));
   if(editions.length>1)throw Error('forge_edition_selection_ambiguous');
@@ -92,7 +106,7 @@ export function resolveForgeNodeHostMode({
       processRevocations.length>0)&&edition===null)
     throw Error('forge_edition_repository_requires_edition');
   if(selected===0&&approved===0){
-    if(editionApproval!==0||repositoryRoot!==null||readApprovals.length!==0||
+    if(localOnly!==0||editionApproval!==0||repositoryRoot!==null||readApprovals.length!==0||
        writeApprovals.length!==0||processApprovals.length!==0||
        writeRevocations.length!==0||processRevocations.length!==0)
       throw Error('forge_edition_repository_requires_native_owner');
@@ -105,6 +119,7 @@ export function resolveForgeNodeHostMode({
   }
   if(platform!=='win32'||selected!==1||approved!==1||
      (edition===null&&editionApproval!==0)||
+     (localOnly===1&&edition!==null&&editionApproval!==1)||
      environment.ORDAX_ORCHESTRATOR_HOST_PROFILE_DIR||
      argv.some(arg=>typeof arg==='string'&&(
        arg.startsWith('--ordax-lab-staged-')||
@@ -115,13 +130,13 @@ export function resolveForgeNodeHostMode({
     throw Error('forge_node_owner_localappdata_unavailable');
   const {userRoot,staged}=resolveLabUserRoot({argv:[],localAppData});
   if(staged)throw Error('forge_node_owner_staged_profile_forbidden');
-  // The existing DPAPI-sealed login is account identity, not a project grant.
-  // The standalone Core and each edition own separate SQLite workspaces.
+  // Remote mode reuses the DPAPI-sealed Product identity. Local-only mode
+  // uses the interactive Windows SID; repository grants remain independent.
   const editionRoot=edition===null?path.join(userRoot,'profiles','forge-core'):
     path.join(userRoot,'editions',edition.profile.key);
-  return Object.freeze({owner:true,edition,unifiedEditions,userRoot:editionRoot,
+  return Object.freeze({owner:true,localOnly:localOnly===1,edition,unifiedEditions,userRoot:editionRoot,
     credentialRoot:userRoot,dataRoot:path.join(editionRoot,'data'),
-    approveEditionRemoteMcp:editionApproval===1,
+    approveEditionMcp:editionApproval===1,approveEditionRemoteMcp:editionApproval===1,
     repositoryRoot,approveEditionRepositoryRead:readApprovals.length===1,
     approveEditionRepositoryWrite:writeApprovals.length===1,
     approveEditionRepositoryProcess:processApprovals.length===1,

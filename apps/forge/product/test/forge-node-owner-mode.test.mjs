@@ -4,7 +4,8 @@ import path from 'node:path';
 import fs from 'node:fs';
 import os from 'node:os';
 import {fileURLToPath} from 'node:url';
-import {resolveForgeNodeHostMode,resolveForgeNodeOwnerDocumentsDirectory} from '../host/host-owner-mode.mjs';
+import {resolveForgeNodeHostMode,resolveForgeNodeOwnerDocumentsDirectory,
+  resolveForgeNodeOwnerIdentity} from '../host/host-owner-mode.mjs';
 
 const product=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 const local='C:\\Users\\dev\\AppData\\Local';
@@ -59,6 +60,32 @@ test('Node owner resolves actual Windows Known Documents folder and rejects inva
       /forge_node_documents_windows_required/);
   }finally{fs.rmSync(target,{recursive:true,force:true})}
 });
+test('local-only Owner edition uses the Windows profile and requires explicit local MCP approval',()=>{
+  const args=[...selected,'--forge-local-only','--forge-edition=forge'];
+  assert.throws(()=>resolveForgeNodeHostMode({productRoot:product,
+    argv:argv(...args),environment:env,platform:'win32'}),
+    /forge_node_owner_explicit_windows_profile_required/);
+  const mode=resolveForgeNodeHostMode({productRoot:product,
+    argv:argv(...args,'--forge-edition-mcp-approve'),environment:env,platform:'win32'});
+  assert.equal(mode.owner,true);
+  assert.equal(mode.localOnly,true);
+  assert.equal(mode.approveEditionMcp,true);
+  assert.equal(mode.edition.id,'forge');
+  assert.throws(()=>resolveForgeNodeHostMode({productRoot:product,
+    argv:argv('--forge-local-only','--forge-edition=forge','--forge-edition-mcp-approve'),
+    environment:env,platform:'win32'}),/forge_edition_repository_requires_native_owner/);
+});
+test('local Owner identity comes from the interactive Windows SID, not Product OAuth',()=>{
+  const identity=resolveForgeNodeOwnerIdentity({platform:'win32',run:()=>({
+    status:0,stdout:'"DESKTOP\\\\Owner","S-1-5-21-111111111-222222222-333333333-1001"'
+  })});
+  assert.equal(identity,'windows:s-1-5-21-111111111-222222222-333333333-1001');
+  assert.throws(()=>resolveForgeNodeOwnerIdentity({platform:'linux'}),
+    /forge_node_owner_identity_windows_required/);
+  assert.throws(()=>resolveForgeNodeOwnerIdentity({platform:'win32',run:()=>({status:1,stdout:''})}),
+    /forge_node_owner_identity_unavailable/);
+});
+
 test('Node edition repository permissions remain distinct explicit Owner approvals',()=>{
   const root=path.resolve(product,'../../..');
   const base=[...selected,'--forge-edition=acheguese',

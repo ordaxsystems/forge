@@ -88,14 +88,15 @@ export function createHostApplication({productRoot,dataRoot,environment=process.
       (approveEditionRepositoryWrite&&revokeEditionRepositoryWrite)||
       (approveEditionRepositoryProcess&&revokeEditionRepositoryProcess))
     throw Error('forge_edition_repository_owner_approval_invalid');
+  const localOwnerIdentity=typeof nativeOwner?.ownerIdentity==='string'
+    ?nativeOwner.ownerIdentity:null;
   if((approveEditionRepositoryRead||approveEditionRepositoryWrite||
       approveEditionRepositoryProcess||revokeEditionRepositoryWrite||
       revokeEditionRepositoryProcess)&&
-     (remoteSession===null||editionCheckoutRoot===null))
+     ((remoteSession===null&&localOwnerIdentity===null)||editionCheckoutRoot===null))
     throw Error('forge_edition_repository_read_owner_required');
-  // Edtion-specific remote session uses the EXISTING sealed Windows OAuth
-  // identity; it never creates a native Owner workspace/file/process grant.
-  if(selectedEdition!==null&&nativeOwner!==null)
+  if(selectedEdition!==null&&nativeOwner!==null&&
+     (localOwnerIdentity===null||nativeOwner.dedicatedProject===true))
     throw Error('forge_edition_native_authority_not_configured');
   const assetsRoot=path.join(resolvedDataRoot,'assets');
   fs.mkdirSync(assetsRoot,{recursive:true});
@@ -119,11 +120,10 @@ export function createHostApplication({productRoot,dataRoot,environment=process.
     ?store.getWorkspaceSession().metadata.observer_mode:'auto';
   // The browser Host has no verified GPT Web executor. Never fall back
   // to an external model API or to a second model.
-  // Native ports are only composed in the explicitly selected Node Owner
-  // process, after the one profile lock and with the existing remote session.
+  // Native ports are composed only in the explicitly selected Windows Owner
+  // process, after the one profile lock. Local-only mode uses the Windows SID;
+  // remote login is not a prerequisite for the Owner-local MCP.
   // Ordinary Host/browser clients never gain workspace or terminal authority.
-  if(nativeOwner!==null&&remoteSession===null)
-    throw Error('forge_node_native_owner_session_required');
   const native=nativeOwner===null?null:createForgeNodeNativeOwnerPorts({
     store,dataRoot:resolvedDataRoot,userRoot:nativeOwner.userRoot,
     documentsDirectory:nativeOwner.documentsDirectory,
@@ -247,10 +247,11 @@ export function createHostApplication({productRoot,dataRoot,environment=process.
     }));
   startupStage('remote_owner_trust_create_completed');
   startupStage('edition_owner_bindings_create_started');
-  const editionOwnerRoots=selectedEdition!==null&&remoteSession!==null&&
-    editionCheckoutRoot!==null?
+  const editionOwnerRoots=selectedEdition!==null&&editionCheckoutRoot!==null&&
+    (remoteSession!==null||localOwnerIdentity!==null)?
     new ForgeLocalRepositoryOwnerBindings({
-      store,ownerTrust:remoteOwnerTrust,session:remoteSession,
+      store,ownerTrust:remoteOwnerTrust,
+      ...(localOwnerIdentity!==null?{ownerIdentity:localOwnerIdentity}:{session:remoteSession}),
       repositoryCatalog:service.repositoryCatalogPort,
       forbiddenRoots:[resolvedDataRoot,path.dirname(resolvedDataRoot),
         environment.SystemRoot,environment.ProgramFiles,
@@ -300,6 +301,9 @@ export function createHostApplication({productRoot,dataRoot,environment=process.
     if(canvasParentOrigin&&service.repositoryProcessPort)
       service.repositoryProcessPort.setCanvasParentOrigin(canvasParentOrigin);
   };
+  // In local-only mode the native Windows Owner identity is already known;
+  // restore the existing per-repository grants before publishing local MCP.
+  if(remoteSession===null&&localOwnerIdentity!==null)restoreEditionOwnerPorts();
   const remoteVersion=remoteSession===null?null:
     JSON.parse(fs.readFileSync(path.join(resolvedProductRoot,'package.json'),'utf8')).version;
   if(remoteSession!==null&&(typeof remoteVersion!=='string'||remoteVersion.length>80))

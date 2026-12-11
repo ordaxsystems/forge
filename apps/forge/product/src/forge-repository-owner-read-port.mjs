@@ -62,18 +62,20 @@ export class ForgeRepositoryOwnerReadPort {
       !catalog.repositories?.some(row=>row.repo===repository))
       throw forgeCatalogUnavailableError(catalog,'forge_repository_ownership_contract_unavailable');
     // This is a trusted local Owner port, NOT an MCP argument or manifest field.
-    // A trusted Owner/Runtime adapter must recheck its signed Forge OAuth
-    // device binding and repository-specific grant for EACH call. It may
-    // perform network I/O. We never infer or cache permission from SQLite.
+    // A local Windows Owner adapter rechecks its SID-bound repository grant
+    // and physical Git identity for EACH call. A remote Runtime adapter uses
+    // its signed device binding instead. Neither permission is inferred from
+    // an MCP argument or a project manifest.
     const grant=await this.resolveOwnerBinding({projectId,taskId,repository,access});
     const now=this.clock(),proof=grant?.attestation;
     // Independent local Owner approval is a physical Windows/Node authority,
     // not a claimed Runtime device attestation. Remote Runtime proof remains
     // a distinct, stricter branch; neither can impersonate the other.
+    const localIdentity=typeof proof?.ownerIdentity==='string'&&
+      (UUID.test(proof.ownerIdentity)||/^windows:S-\d-(?:\d+-){1,14}\d+$/i.test(proof.ownerIdentity));
     const localOwner=(proof?.source==='forge_native_local_owner'&&
       proof.localHostVerified===true&&proof.deviceBindingAttested===false&&
-      proof.ownerIdentityBound===true&&
-      typeof proof.ownerSubjectId==='string'&&UUID.test(proof.ownerSubjectId));
+      proof.ownerIdentityBound===true&&localIdentity);
     const runtimeOwner=(proof?.source==='forge_platform_runtime'&&
       proof.deviceBindingAttested===true&&
       typeof proof.deviceId==='string'&&UUID.test(proof.deviceId));
